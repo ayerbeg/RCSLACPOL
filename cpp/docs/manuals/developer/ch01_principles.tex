@@ -1,0 +1,65 @@
+\chapter{Design principles}
+\label{ch:principles}
+
+\RCcpp is a translation, not a rewrite. Its first duty is to compute what the 2012 Fortran
+version of RCSLACPOL computes, so that results already published with that program can be
+reproduced and every difference can be explained. Its second duty is to be readable and
+extensible. The original Fortran is not part of \RCcpp; it is kept as a separate, frozen
+reference package and is no longer developed.
+This manual therefore describes the C++ on its own terms, and mentions the Fortran only
+where its history explains a choice.
+
+\section{The principles}
+\begin{description}[font=\sffamily\bfseries\color{rcaccent}]
+\item[Faithful first, modern second.] The translation was done in two phases. Phase~1
+  reproduced the Fortran bit for bit: single-precision constants, gfortran's order of
+  operations, static local variables. Phase~2 modernised the code in small steps. Each step
+  was either \emph{bit-identical} to the previous one (renaming, moving, comments,
+  interfaces) or a deliberate numerical change, measured on all validation cases (the
+  change to double precision). Keep to this rule: never mix a refactoring and a numerical
+  change in one step. Chapter~\ref{ch:testing} explains how to check each kind of step.
+\item[Defects are reproduced, documented and switchable.] A defect of the original is not
+  silently corrected. It gets an identifier (\bugref{B01}, \bugref{B02}, \ldots), listed in
+  the \emph{Translation guide} with its location, effect and evidence. The default
+  behaviour stays that of the original. A correction that changes physics results becomes a
+  \emph{selectable fix}, enabled by the user with \key{fixes.enable} or \code{--fix}
+  (section~\ref{sec:fixes}).
+\item[No global state.] The Fortran COMMON blocks became one \code{Context} object passed
+  by reference to every component. The Fortran's static (SAVEd) local variables became class
+  members. Some components still write into the shared state during a calculation, as the
+  Fortran did; those places are commented.
+\item[Names say what a quantity is.] Variables carry physics names with units
+  (\code{E\_beam}, \code{theta\_deg}, \code{t\_after\_X0}). The Fortran name of every routine
+  and of most variables is kept in brackets in the comments (\code{[SIGMAR]},
+  \code{[RADA]}), so that a routine discussed in old notes or theses can be found in the
+  C++.
+\item[C++17, no external dependencies.] The standard library only, plus the header-only
+  toml++ (included) for the run file and, optionally, ROOT for the ROOT and PDF output. The
+  repository contains no Python and no shell script that the build or the tests need.
+\end{description}
+
+\section{Reading the code: where to start}
+\begin{enumerate}
+\item \file{driver/program.cpp}, function \code{run()}: what happens from the command line
+  to the output files (chapter~\ref{ch:flow}).
+\item \file{driver/engine.cpp}, \code{Engine::compute()}: one kinematic point, from the
+  input to the corrections.
+\item \file{rc/internal\_rc.hpp}: the internal correction; the header lists every function
+  with its role and the equation it implements.
+\item \file{models/structure\_function\_model.hpp}: the interface between the radiative
+  correction and the hadronic physics, the place to plug in a model
+  (chapter~\ref{ch:models}).
+\item \file{io/run\_file.cpp}: the table of all run-file settings with their help texts,
+  the place to add a setting (chapter~\ref{ch:io}).
+\end{enumerate}
+The \emph{Physics manual} gives the formulas, and every function that implements one cites
+the paper and equation in its comment.
+
+\section{The companion documents}
+\begin{description}
+\item[User manual] installation, run file, kinematics, output, worked examples.
+\item[Physics manual] the formalism and the models as implemented.
+\item[Translation guide] how the Fortran was translated, the validation against it, and
+  the list of defects of the original with their identifiers.
+\item[This manual] code organisation, extension, testing and conventions.
+\end{description}

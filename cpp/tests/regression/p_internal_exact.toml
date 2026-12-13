@@ -1,0 +1,12 @@
+# Regression case: proton (NH3), exact internal RC (no peaking approximation), EG1b radiators.
+[run]
+title = "regression: NH3 exact internal RC"
+output_formats = ["table"]
+[target]
+material = "NH3"
+[geometry]
+model = "EG1b"
+[radiative_correction]
+internal = "exact"
+[kinematics]
+points = [[2.3, 1.2, 20.0]]

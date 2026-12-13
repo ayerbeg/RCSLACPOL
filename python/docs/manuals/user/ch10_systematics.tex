@@ -1,0 +1,117 @@
+\chapter{Systematic uncertainty and corrected defects}
+\label{ch:syst}
+
+\section{Model dependence of the correction}
+
+The radiative correction is computed from models, so its uncertainty is the change of
+$A_{\mathrm{rc}}$ (and $f_{\mathrm{rc}}$) when the inputs are varied ``within reasonable
+limits'', with the contributions added in quadrature for each bin. That is how E143 did
+it~\cite{E143:1998}. The run file provides the standard variations:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.55\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textsf{\bfseries Setting} & \textsf{\bfseries Varies}\\
+\midrule
+\key{models.unpolarized\_variation = "F2\_error"} & $F_2$ by $+1\sigma$ of its fit\\
+\key{models.unpolarized\_variation = "R\_error"} & $R$ by $-1\sigma$\\
+\key{models.resonance\_asymmetry} = \code{"A1\_column2"}, \code{"A1\_column1"} &
+  resonance-region $A_1$: alternative model columns of the tables\\
+\key{models.resonance\_asymmetry} = \code{"A2\_column2"}, \code{"A2\_column1"} & resonance-region $A_2$\\
+\key{models.dis\_A1\_variation} = \code{"plus\_1sigma"}, \code{"minus\_1sigma"} & DIS $A_1$ fit by $\pm1\sigma$\\
+\key{models.g2} & DIS $g_2$ model (\code{zero}, \code{ww\_plus\_twist3}, \ldots)\\
+\key{models.quasielastic\_suppression} & Pauli suppression of the quasi-elastic peak (nuclear targets)\\
+\key{systematics.radiator\_scale} = 0.95, 1.05 & $t_b$ and $t_a$ by $\pm5\,\%$\\
+\key{radiative\_correction.internal = "exact"} & method: exact instead of peaking internal RC\\
+\key{numerics.integration\_tolerance = 1e-5} & numerical precision (should be negligible)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The model settings act only where the model is used: \key{models.g2} and
+\key{dis\_A1\_variation} change nothing if neither the points nor the radiative integrals
+reach $W>2$~GeV or $Q^2>10$~GeV$^2$; \key{resonance\_asymmetry} acts only below.
+
+The variations are run one by one, each into its own output directory, with
+\code{--set} on the command line; example~6 (section~\ref{sec:ex6}) contains a complete
+script that does this and tabulates the differences.
+
+\paragraph{An example} Table~\ref{tab:syst} shows the changes of
+$A^{f}_{\mathrm{rc}}$ (column \code{A\_rc\_with\_frc}) for the quick-start kinematics
+(EG1b NH$_3$, $E=2.3$~GeV, $\theta=20^\circ$). Three features are typical of the resonance
+region at low $Q^2$:
+\begin{itemize}
+\item Near threshold ($W=1.10$~GeV) everything is dominated by the elastic tail:
+  $f_{\mathrm{rc}}=0.16$, $A^f_{\mathrm{rc}}=-1.40$, and the $F_2$ and radiator variations
+  move it by 0.04 and 0.026. Such points carry little information.
+\item Above the $\Delta$ the unpolarized-model and radiator variations become small
+  ($<10^{-3}$) and the resonance-asymmetry model dominates (up to 0.014 at
+  $W=1.40$~GeV).
+\item The method (exact vs peaking internal RC, 120 times slower) and the integration
+  precision contribute less than $10^{-3}$.
+\end{itemize}
+
+\begin{table}[tbp]
+\centering\small
+\caption{Change of $A^f_{\mathrm{rc}}$ relative to the nominal run, for the quick-start
+kinematics. Nominal $A^f_{\mathrm{rc}}$ in the first row.}
+\label{tab:syst}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+$W$ [GeV] & 1.10 & 1.25 & 1.50 & 1.70 & 1.95 & max $|\Delta|$ (at $W$)\\
+\midrule
+nominal $A^f_{\mathrm{rc}}$ & $-1.3959$ & $-0.0221$ & $0.0005$ & $-0.0307$ & $-0.0546$ & \\
+$f_{\mathrm{rc}}$ & 0.157 & 0.890 & 0.893 & 0.855 & 0.652 & \\
+\midrule
+$F_2+1\sigma$ & 0.0406 & 0.0009 & 0.0008 & 0.0009 & 0.0017 & 0.0406 (1.10)\\
+$R-1\sigma$ & 0.0127 & 0.0003 & 0.0009 & 0.0002 & 0.0005 & 0.0127 (1.10)\\
+$A_1$ column 2 & 0.0001 & 0.0005 & $-0.0076$ & 0.0008 & 0.0034 & 0.0140 (1.40)\\
+$A_1$ column 1 & 0.0000 & $-0.0047$ & $-0.0039$ & $-0.0057$ & $-0.0065$ & 0.0065 (1.95)\\
+$A_2$ column 2 & 0.0000 & 0.0005 & $-0.0018$ & 0.0001 & 0.0013 & 0.0018 (1.50)\\
+$t_{a,b}\times0.95$ & 0.0261 & 0.0003 & $-0.0001$ & 0.0003 & 0.0003 & 0.0261 (1.10)\\
+$t_{a,b}\times1.05$ & $-0.0263$ & $-0.0003$ & 0.0001 & $-0.0003$ & $-0.0003$ & 0.0263 (1.10)\\
+exact internal RC & 0.0000 & $-0.0001$ & $-0.0001$ & $-0.0003$ & $-0.0007$ & 0.0007 (1.95)\\
+tolerance $10^{-5}$ & $-0.0001$ & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0.0001 (1.10)\\
+$g_2=0$ (DIS only) & 0 & 0 & 0 & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Corrections of defects of the original code}
+\label{sec:fixes}
+
+The translation found about fifty defects in the original code; the \emph{Translation
+guide} lists them with the evidence and the size of their effect. By default the program
+reproduces the original, so that its results can be compared with those of the original
+program and of published analyses. The defects that change results in normal use can be
+corrected one by one, with \key{fixes.enable = ["B38", \ldots]} in the run file or
+\code{--fix=B38} on the command line; \code{all} enables every one:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+\textsf{\bfseries ID} & \textsf{\bfseries Defect corrected} & \textsf{\bfseries Affects}\\
+\midrule
+B02 & resonance $A_2^p$ scaled twice and $A_2^n$ never below $Q^2=0.01$~GeV$^2$ & $Q^2<0.01$\\
+B03 & \code{g2 = "A\_perp\_zero"} uses a wrong angle ($25\theta$ instead of radians) & that $g_2$ option\\
+B18 & $^3$He in the resonance region: neutron dropped from $A_1,A_2$ & $^3$He, $W^2<6$, $Q^2<4$\\
+B22, B23 & $\pm1\sigma$ of the DIS $A_1$ fit uses variances instead of standard deviations & d, $^3$He, \key{dis\_A1\_variation}\\
+B25 & deuteron smearing: one term of $F_L^d$ is always zero & ND$_3$, LiD\\
+B26 & $\sigma_n/\sigma_p$ fit mixes $x$ and $x_{\mathrm{eff}}$ & n, d, $^3$He, $Q^2<0.4$\\
+B28 & $^3$He DIS $A_1$: neutron dropped for $4<W^2<6$, $Q^2<4$ & $^3$He\\
+B32, B33 & full external integration: wrong energy-loss weight after the vertex & \key{external = "full"}\\
+B38 & EG1a/b: radiator after the vertex always for an electron along the beam & EG1a, EG1b\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Every run records the enabled fixes in \file{run\_info.toml}. The other defects are
+either reproduced because they do not change results in normal use, or replaced by a clear
+error message where the original would crash or corrupt memory (for instance more than 499
+points in a run). The new output formats write \code{nan} where the original printed a
+value left over from the previous point; the legacy tables keep the original behaviour.
+
+\begin{rcnote}[Recommendation]
+For comparisons with published results of the original code, use the default. For new
+results, enable the fixes that concern your configuration (at least B38 for EG1 and B25
+for deuterium) and look at the size of the change: it belongs in the systematic
+uncertainty of the correction if it is not negligible. The correction B32/B33 of the full external
+integration was derived during the translation and has not yet been checked against an
+independent calculation.
+\end{rcnote}

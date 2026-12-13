@@ -1,0 +1,603 @@
+\chapter{Defects of the Fortran code}\label{ch:defects}
+
+\newcommand{\defect}[4]{\par\medskip\noindent
+  {\sffamily\bfseries\color{rcsecond}#1}\quad{\sffamily\bfseries #2}\hfill\cls{#3}\ \ \trt{#4}%
+  \par\nopagebreak\smallskip\label{def:#1}}
+\newcommand{\dpart}[1]{\textit{#1.}\ }
+
+This chapter is the catalogue of everything found wrong, fragile or doubtful in the
+Fortran RCSLACPOL while translating it. Each record has an identifier \bugref{Bnn} in the
+order of discovery; the same identifier marks the place in the C++ code and appears in the
+program's warnings. Section~\ref{sec:def-summary} lists all records in one table; the
+following sections describe each one, grouped by the part of the program it belongs to.
+
+\section{How to read the catalogue}\label{sec:def-read}
+
+Each record has a \emph{class}, which says what kind of defect it is, and a
+\emph{treatment}, which says what the C++ does with it.
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.80\linewidth}@{}}
+\toprule
+Class & Meaning\\\midrule
+\cls{BUG} & gives a wrong result in a configuration the program can run\\
+\cls{LATENT} & wrong code on a path that the 2012 program never reaches\\
+\cls{TYPO} & wrong, but with a negligible numerical effect\\
+\cls{HAZARD} & fragile construction (unset variable, silent override, unchecked bound) that gives wrong results or garbage only under some conditions\\
+\cls{I/O} & problem of input or output only, no effect on the numbers\\
+\cls{PHYSICS} & a questionable physics treatment rather than a coding error\\
+\cls{MODEL} & a property of a model fit that the user should know\\
+\cls{DATA} & problem of a data file\\
+\cls{NOTE} & not a defect, but behaviour worth knowing\\
+\cls{OPEN} & not yet understood\\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{tabular}{@{}>{\raggedright}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.80\linewidth}@{}}
+\toprule
+Treatment & Meaning\\\midrule
+\trt{FIX} & reproduced by default; a selectable correction exists (chapter~\ref{ch:fixes})\\
+\trt{CHANGED} & the C++ always behaves differently from the Fortran (chapter~\ref{ch:deviations})\\
+\trt{KEPT} & reproduced and documented; no correction\\
+\trt{N/A} & not in the translated code\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two pairs of records describe the same defect, found twice: \bugref{B01} is
+\bugref{B32}, and \bugref{B09} is \bugref{B35}. Locations are given as
+\file{file.f:line} in the 2012 distribution.
+
+\section{Summary}\label{sec:def-summary}
+
+{\small
+\begin{longtable}{@{}l>{\raggedright}p{0.20\linewidth}ll>{\raggedright\arraybackslash}p{0.46\linewidth}@{}}
+\caption{All defect records.}\label{tab:defects}\\
+\toprule
+Id & Where & Class & C++ & Summary\\\midrule\endfirsthead
+\toprule Id & Where & Class & C++ & Summary\\\midrule\endhead
+\bottomrule\endfoot
+B01 & \multicolumn{4}{l}{same as B32}\\
+B02 & newSFs.f:1011 & \cls{BUG} & \trt{FIX} & resonance $A_2$ of p scaled twice, of n never, for $Q^2 < 0.0101$\\
+B03 & newSFs.f:709 & \cls{BUG} & \trt{FIX} & $g_2$ option ``$A_\perp = 0$'' uses angle $\times25$ instead of degrees to radians\\
+B04 & newSFs.f:104, 112 & \cls{HAZARD} & \trt{KEPT} & form-factor model setting overwritten\\
+B05 & newSFs.f (\fort{F1F2new}) & \cls{HAZARD} & \trt{KEPT} & unknown \fort{SFchoice}: $F_1=F_2=0$ silently\\
+B06 & newSFs.f (\fort{G1G2new}) & \cls{HAZARD} & \trt{KEPT} & unknown \fort{AsymChoice}: $g_1=g_2=0$ silently\\
+B07 & newSFs.f:38--52 & \cls{HAZARD} & \trt{KEPT} & unknown \fort{IA1}: $A_1=0$, message at every call\\
+B08 & sigmarNEW.f:358 & \cls{TYPO} & \trt{KEPT} & sign of $4m^2M^2$ in $\lambda_X$\\
+B09 & \multicolumn{4}{l}{same as B35}\\
+B10 & sigmarNEW.f:1089 & \cls{TYPO} & \trt{CHANGED} & Spence series coefficients in single precision ($\le2\times10^{-12}$)\\
+B11 & sigmarNEW.f:248 & \cls{NOTE} & \trt{KEPT} & \fort{IUNPOL} forced to 12 (unused)\\
+B12 & rcslacpol.f:293--295 & \cls{I/O} & \trt{KEPT} & $A_\text{rc}$ printed as $-$Infinity below the pion threshold\\
+B13 & rcslacpol.f:341--345 & \cls{HAZARD} & \trt{CHANGED} & unknown target: array index undefined\\
+B14 & rcslacpol.f:184, 208 & \cls{I/O} & \trt{CHANGED} & ``high'' mode writes a header to an unopened unit\\
+B15 & rcslacpol.f (\fort{RADCROSS}) & \cls{HAZARD} & \trt{CHANGED} & $x_\text{cut}\ge1$: $f_\text{rc}$ from the previous point\\
+B16 & rcslacpol.f:501--506 & \cls{HAZARD} & \trt{KEPT} & E142: radiators undefined outside the angle windows\\
+B17 & instruct.inc & \cls{TYPO} & \trt{N/A} & comment says 4\,\%, code uses 5\,\%\\
+B18 & newSFs.f:1038--1039 & \cls{BUG} & \trt{FIX} & $^3$He resonance $A_1$, $A_2$: neutron dropped\\
+B19 & newSFs.f (2021) & \cls{I/O} & \trt{N/A} & 2021 version would close the main output file\\
+B20 & inte155.f:107 & \cls{BUG} & \trt{CHANGED} & single-precision constant passed as double: exit angle read from garbage\\
+B21 & data files, sek\_me.f:62--71 & \cls{DATA} & \trt{CHANGED} & neutron DIS $A_1$ fit file incomplete\\
+B22 & sek\_me.f:172 & \cls{LATENT} & \trt{FIX} & deuteron $A_1$ error uses variances as standard deviations\\
+B23 & sek\_me.f:179 & \cls{BUG} & \trt{FIX} & $^3$He $A_1$ error: neutron variance, proton ignored\\
+B24 & Yoni.f:130--137, 191 & \cls{I/O} & \trt{CHANGED} & deuteron runs close the main output file\\
+B25 & Yoni.f:118 & \cls{BUG} & \trt{FIX} & deuteron: one kernel of $F_L$ never accumulated\\
+B26 & newSFs.f:540 & \cls{BUG} & \trt{FIX} & $\sigma_n/\sigma_p$ fit mixes $x$ and $x_\text{eff}$\\
+B27 & newSFs.f:1136--1139 & \cls{HAZARD} & \trt{KEPT} & polarized-only call skips the resonance-suppression setting\\
+B28 & sek\_me.f:177--179 & \cls{LATENT} & \trt{FIX} & $^3$He $A_1$ uses an unset $\sigma_n/\sigma_p$\\
+B29 & newSFs.f:39, sek\_me.f:88--91 & \cls{TYPO} & \trt{KEPT} & nucleon mass 0.939 vs 0.93827 between caller and fit\\
+B30 & sigmarNEW.f:55, 73 & \cls{PHYSICS} & \trt{KEPT} & ND$_3$: most of the quasi-elastic tail missing\\
+B31 & sigmarNEW.f:55, 73 & \cls{PHYSICS} & \trt{KEPT} & LiD: quasi-elastic tail treated differently from ND$_3$\\
+B32 & externnew.f:455, 477 & \cls{BUG} & \trt{FIX} & full external correction: $E'$-side spectrum at an unset variable\\
+B33 & externnew.f & \cls{BUG} & \trt{FIX} & full external correction: Jacobian $1/(1-y)$ missing\\
+B34 & sigmarNEW.f:262--267 & \cls{HAZARD} & \trt{KEPT} & neutron target: mass unset with multi-soft photons\\
+B35 & sigmarNEW.f:940--941 & \cls{LATENT} & \trt{KEPT} & peaking polarized integrand lacks $1/\nu$ in an unused branch\\
+B36 & util\_opt3.f:834--864 & \cls{HAZARD} & \trt{KEPT} & Runge--Kutta derivative cache never reset\\
+B37 & extern.f:70 & \cls{NOTE} & \trt{KEPT} & \code{GAMMA} is the compiler's intrinsic, not the local function\\
+B38 & integ1.f, integ1b.f & \cls{BUG} & \trt{FIX} & EG1 radiators always evaluated at exit angle 0\\
+B39 & rleg1.f, rleg1b.f & \cls{TYPO} & \trt{KEPT} & radius compared with a radiation length\\
+B40 & rleg1.f, rleg1b.f & \cls{LATENT} & \trt{KEPT} & carbon and empty targets use the wrong variables\\
+B41 & inte143.f:252 & \cls{TYPO} & \trt{KEPT} & NH$_3$ uses the ND$_3$ packing fraction\\
+B42 & rle155.f:476--481, 506 & \cls{NOTE} & \trt{KEPT} & unset limit on a set of measure zero; compiler folding\\
+B43 & rcslacpol.f:259--281 & \cls{HAZARD} & \trt{KEPT} & unknown experiment: nothing calculated\\
+B44 & rcslacpol.f:571--580 & \cls{BUG} & \trt{KEPT} & E154 angle windows do not match E154\\
+B45 & prinplot.inc:7 & \cls{HAZARD} & \trt{CHANGED} & more than 499 points overwrite memory\\
+B46 & inte143.f:42 and others & \cls{NOTE} & \trt{KEPT} & dead radiator constants\\
+B47 & rcslacpol.f, control file & \cls{HAZARD} & \trt{CHANGED} & dead settings, obsolete comments, position-dependent reading\\
+B48 & sigmarNEW.f & \cls{BUG} & \trt{KEPT} & 0/0 at $t = Y$: NaN at one point of the full external integration\\
+B49 & F1F209.f:743, 853 & \cls{MODEL} & \trt{KEPT} & deuteron model has a step at $W^2 = 1.30$\\
+B50 & util\_opt3.f:948--962 & \cls{NOTE} & \trt{KEPT} & only the left half gets the tighter tolerance\\
+B51 & newSFs.f:117--118 & \cls{MODEL} & \trt{KEPT} & $^3$He nucleon polarizations differ between tails and asymmetries\\
+B52 & newSFs.f:121--142 & \cls{BUG} & \trt{KEPT} & $^3$He quasi-elastic spin structure: proton with the wrong sign\\
+B53 & sigmarNEW.f:132--135 & \cls{NOTE} & \trt{KEPT} & radiated asymmetry divided without guard (scratch row only)\\
+\end{longtable}}
+
+Counting each defect once: 51 records, of which 11 have a selectable correction, 9 are
+handled differently by the C++ in every run, 29 are reproduced and documented, and 2
+concern code that was not translated.
+
+%-----------------------------------------------------------------------------------------
+\section{Input, main program and output}\label{sec:def-io}
+
+\defect{B12}{$A_\text{rc}$ printed as $-$Infinity}{I/O}{KEPT}
+\dpart{Fortran} rcslacpol.f:293--295 computes $f_\text{rc} = \sigma_\text{rad,no
+tails}/\sigma_\text{rad}$ and $A_\text{rc} = (A_0 - A_\text{rad}/f_\text{rc})\times100$.
+Below the pion threshold (non-deuteron targets) the cross section without tails is zero, so
+$f_\text{rc} = 0$ and $A_\text{rc}$ is printed as \code{-Infinity}, which breaks programs
+that read the file. \dpart{C++} The legacy output reproduces it. In the new outputs the
+value is the IEEE result of the same formula ($\pm\infty$ or NaN) and the meaning is
+documented in the User manual.
+
+\defect{B13}{Unknown target: undefined array index}{HAZARD}{CHANGED}
+\dpart{Fortran} rcslacpol.f:341--345 sets an index for the five known target names only;
+for any other name the footer prints an element of an array with an undefined index.
+\dpart{C++} The run file accepts only the five targets; a control file with another name
+gives a warning.
+
+\defect{B14}{``High'' mode writes to an unopened unit}{I/O}{CHANGED}
+\dpart{Fortran} With the option \code{high}, the main output is opened on unit 20
+(rcslacpol.f:184), but the date header is written to unit 10 (line 208), which is not
+open: gfortran creates a stray file \file{fort.10}. \dpart{C++} No stray file.
+
+\defect{B15}{$x_\text{cut} \ge 1$: stale $f_\text{rc}$}{HAZARD}{CHANGED}
+\dpart{Fortran} \fort{RADCROSS} computes the cross section without tails only if
+$x_\text{cut}<1$; otherwise the variable keeps the value of the previous point (static
+locals), and $f_\text{rc}$ and $A_\text{rc}$ of the point are computed from it.
+\dpart{C++} The legacy output reproduces the stale value (it is part of the byte-identical
+comparison). The new outputs write NaN for $f_\text{rc}$ and set status bit 2.
+
+\defect{B17}{Comment says 4\,\%}{TYPO}{N/A}
+\dpart{Fortran} The comments of \fort{TARGNEG}/\fort{TARGPOS} (instruct.inc and the
+control file) say that they change the radiator thicknesses by 4\,\%; the code uses 5\,\%.
+\dpart{C++} The documentation says 5\,\%; the run file has a general
+\key{systematics.radiator\_scale}.
+
+\defect{B19}{The 2021 version would close the output file}{I/O}{N/A}
+\dpart{Fortran} The 2021 \file{newSFs.f} (not buildable, not translated) opens its data
+files on units 7--10; unit 10 is the main output file, which would be closed.
+
+\defect{B24}{Deuteron runs close the main output file}{I/O}{CHANGED}
+\dpart{Fortran} The first call of the deuteron smearing (Yoni.f:130--137, 191) closes units
+2, 3, 4, 5, 7, 8, 9 and 10 instead of its own units 62--70. Unit 10 is the main output
+file and unit 5 the standard input. In every deuteron run (ND$_3$, LiD), \file{test.out}
+keeps only its header; all result lines and the footer go to a stray file \file{fort.10}.
+\dpart{C++} All lines go to the output file.
+
+\defect{B43}{Unknown experiment: nothing is calculated}{HAZARD}{KEPT}
+\dpart{Fortran} The main program (rcslacpol.f:259--281) calls a target integration only
+for the experiment names it knows (E80, E130, E142, E143\_$n$, E154, E155\_$n$,
+EG1A\_$n$, EG1B\_$n$). For any other name, e.g.\ \code{NONE}, which the comment of the
+control file suggests, no routine is called: not even the internal correction, which is
+called from inside the target integrations. All outputs are zero or NaN.
+\dpart{C++} Reproduced, with a warning; in the run file this is \key{geometry.model =
+"none"}, and the points get status bit 1.
+
+\defect{B45}{More than 499 points overwrite memory}{HAZARD}{CHANGED}
+\dpart{Fortran} The result arrays have 500 entries (prinplot.inc:7), and entry 500 is the
+scratch slot used while the external correction calls \fort{SIGMAR} (rcslacpol.f:448, 498,
+569, 645). The number of points is not checked: point 500 is overwritten, and later points
+write beyond the arrays. \dpart{C++} The program stops with an error for more than 499
+points; split the kinematics into several runs.
+
+\defect{B47}{Control file: dead settings, obsolete comments, fragile reading}{HAZARD}{CHANGED}
+\dpart{Fortran} (a) Five of the 26 settings have no effect in the 2012 code: \fort{IFFMOD}
+(overwritten, \bugref{B04}), \fort{IPOLRES} (forced to 1), \fort{NMC}, \fort{BODEK1} and
+\fort{ERROR} (used only by the unreachable old model layer). (b) The comments in the
+control file describe values of \fort{IA1} (0--3), \fort{AsymChoice} (1--9) and
+\fort{SFchoice} (1--6) that the 2012 code no longer implements and that give zero physics
+without warning (\bugref{B05}--\bugref{B07}); the control file of the distribution uses
+such values. (c) Comment lines are skipped by counting, so an added comment line shifts
+every later value without an error. \dpart{C++} The run file has named settings with
+checked values; the control-file reader warns about dead settings and obsolete values.
+
+%-----------------------------------------------------------------------------------------
+\section{Internal correction}\label{sec:def-internal}
+
+\defect{B08}{Sign in $\lambda_X$}{TYPO}{KEPT}
+\dpart{Fortran} sigmarNEW.f:358:
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+       LAMBDAX   = X*X + 4.D0*ML2*M2
+\end{fortrancode}
+The definition (comment in radvarfix.inc, Kukhto--Shumeiko) is $\lambda_X = X^2 - 4m^2M^2$,
+as for $\lambda_S$ two lines above. \dpart{Effect} $4m^2M^2/X^2$ is of order $10^{-7}$ or
+smaller; negligible. \dpart{C++} Reproduced, commented.
+
+\defect{B10}{Spence series coefficients in single precision}{TYPO}{CHANGED}
+\dpart{Fortran} The series of the dilogarithm (sigmarNEW.f:1089) uses
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+          TERM = TERM*Y*FLOAT((I-1)*(I-1))/FLOAT(I*I)
+\end{fortrancode}
+\code{FLOAT} converts to single precision;
+the expression is evaluated left to right, so the multiplication and division are done in
+double precision, and the only rounding is that of the integers, which are exact in single
+precision up to $2^{24}$, i.e.\ for $I \le 4097$. More terms are needed only for
+$|y| > 0.999$. \dpart{Effect} Measured: identical for $|y|\le0.999$, at most
+$1.6\times10^{-12}$ relative as $|y|\to1$ (an earlier estimate of $10^{-7}$ was too
+pessimistic). \dpart{C++} Version 0.2 uses double-precision coefficients.
+
+\defect{B11}{\fort{IUNPOL} forced to 12}{NOTE}{KEPT}
+\fort{GETREADY} (sigmarNEW.f:248) sets \fort{IUNPOL} = 12 whatever the input; the variable
+is not used afterwards. No effect.
+
+\defect{B30}{ND$_3$: most of the quasi-elastic radiative tail is missing}{PHYSICS}{KEPT}
+\dpart{Fortran} For ND$_3$ the separate quasi-elastic tail (sigmarNEW.f:73) was switched
+off (comment CSK), because the deuteron structure functions of the smearing model already
+contain the smeared quasi-elastic peak. But those ``inelastic'' structure functions are
+radiated only over $M_X^2$ from the pion threshold \fort{MPITHR} = 1.1\,GeV$^2$ (for
+nuclear targets) up to $W^2$, while the quasi-elastic peak sits at $M_X^2 \approx M^2 =
+0.88$\,GeV$^2$ with a width of order $2|\vec q|p_F$. Most of the radiative tail of the
+quasi-elastic peak is therefore never computed. \dpart{Effect} The quasi-elastic tail of
+ND$_3$ (EG1, E143 deuteron) is underestimated; it matters at high $y$ and low $x$, where
+the tails are large. Not yet quantified. \dpart{C++} Reproduced.
+
+\defect{B31}{LiD: quasi-elastic tail inconsistent with ND$_3$}{PHYSICS}{KEPT}
+\dpart{Fortran} The change of \bugref{B30} tests only for \code{TARG.NE.'ND3'}
+(sigmarNEW.f:55, 73). For LiD the separate quasi-elastic tail is still added, and the
+smeared quasi-elastic peak is radiated again in the inelastic tail above $M_X^2 = 1.1$
+(double counting there); also, below \fort{MPITHR} the Born cross section is not computed
+for LiD but is for ND$_3$. \dpart{Effect} LiD (E155) and ND$_3$ results treat the
+quasi-elastic part differently. \dpart{C++} Reproduced.
+
+\defect{B34}{Neutron target: mass unset with multi-soft photons}{HAZARD}{KEPT}
+\dpart{Fortran} For the elastic tail of the nucleus \fort{GETREADY} sets the target mass
+only for ND$_3$, LiD and $^3$He (sigmarNEW.f:262--267); for the neutron target it keeps the
+previous value, which is 0 at the first call. Without multi-soft photons this is harmless
+(the neutron has no nuclear elastic tail). With multi-soft photons the soft factor contains
+$1/M^2$, and the first point gets NaN in its elastic tail. In the same first call
+the Bjorken variable $Q^2/(S-X)$ and the flux factor $2\alpha^2/\sqrt{\lambda_S}$ are infinite,
+since $S-X = 2M\nu = 0$; without multi-soft photons they do not reach the result. \dpart{C++} Reproduced. (The Python port, where a
+division by zero raises an exception instead of giving IEEE $\infty$, found these divisions
+again.)
+
+\defect{B35}{Peaking polarized integrand lacks $1/\nu$ (unused branch)}{LATENT}{KEPT}
+\dpart{Fortran} In \fort{RFPEAKP} (sigmarNEW.f:940--941), the branch for ``tails off'' adds
+two terms without the factor $1/\nu$ that the unpolarized twin \fort{RFPEAKA} has
+(lines 887--888). \dpart{Effect} None: the program switches the tails off only for the
+unpolarized calculation. \dpart{C++} Reproduced, commented. Also recorded as
+\bugref{B09}.
+
+\defect{B53}{Radiated asymmetry divided without guard}{NOTE}{KEPT}
+\dpart{Fortran} \fort{SIGMAR} computes the internally radiated asymmetry as
+\code{PP\_ARAD\_I(NPTS) = PP\_SIGRADP(NPTS)/PP\_SIGRADA(NPTS)} (sigmarNEW.f:132) and divides
+by it in the next line only after a test for zero. In the polarization-only calls of the
+external correction the unpolarized part is not computed, \fort{SIGRADA} = 0, and the
+quotient is $\pm\infty$ or NaN. \dpart{Effect} None observed: those calls write the scratch
+row 500 of \fort{/PRINPLOT/} (\bugref{B45}), which is never printed; a printed point would need
+a radiated unpolarized cross section of exactly zero. Found by the Python port (division by
+zero raises an exception in Python). \dpart{C++} Reproduced (IEEE division).
+
+%-----------------------------------------------------------------------------------------
+\section{External correction and numerics}\label{sec:def-external}
+
+\defect{B32}{$E'$-side bremsstrahlung spectrum evaluated at an unset variable}{BUG}{FIX}
+\dpart{Fortran} In the inner integrand of the double convolution of the new external code
+(\fort{EXTERNI5NEW}, externnew.f), the weight of the energy loss after the vertex is
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+       IB_E = BREMS(Y,Z,FZ,BZ)
+       IB_EP= BREMS(YEP,Z,FZ,BZ)
+\end{fortrancode}
+\code{YEP} is declared (line 455) but never assigned: it was removed from a COMMON block in
+April 2000 and its use was left behind. With static locals it is zero, so the weight is
+always \code{BREMS(0)} $= 1 + F(Z)$ instead of the bremsstrahlung spectrum at the actual
+fractional loss $y' = 1 - E'_\text{f}/E'$. \dpart{Effect} Only the full (non-peaking)
+external correction with $t_b>0$, in its double-convolution term. See \bugref{B33} and the
+measured effect in chapter~\ref{ch:fixes}. \dpart{C++} Fix \code{B32} (together with
+\bugref{B33}). Also recorded as \bugref{B01}.
+
+\defect{B33}{Missing Jacobian $1/(1-y)$ in the full external correction}{BUG}{FIX}
+\dpart{Fortran} The new external code changes the integration variable from the energy to
+$u = y^{bt}$ with $y$ the fractional loss. The loss probability $I(E, E', t)\,\dd E'$ is a
+density in the \emph{final} energy, and with this change of variable it becomes
+$\phi(y)/(1-y)\,\dd u$ divided by the normalisation, where $\phi$ is the bremsstrahlung
+spectrum. The integrands \fort{EXTERNI2NEW}, \fort{EXTERNI4NEW} and \fort{EXTERNI5NEW}
+omit $1/(1-y)$. A comment by LMS (March 1997) notes that the new code ``yields slightly
+different results'' from the old one: this factor is the difference. With \bugref{B32}
+the code uses $1+F(Z)$ where $\phi(y)/(1-y) = 1+F(Z)+0.75\,y^2/(1-y)$, so the two defects
+partly compensate; the error grows with $y$. \dpart{C++} Fix \code{B33} (same switch as
+\bugref{B32}).
+
+\defect{B36}{Runge--Kutta derivative cache never reset}{HAZARD}{KEPT}
+\dpart{Fortran} The Runge--Kutta integrator of the old external code keeps the last ten
+integrand values in a COMMON block keyed on $x$ only (util\_opt3.f:834--864). The cache is
+never cleared and is shared by all integrands and all kinematic points, so a stale value
+is returned whenever the same $x$ recurs with another integrand or another point; and since
+the stored $x$ start at 0, a call at $x = 0$ returns 0. \dpart{Effect} Only the old
+external code (\fort{IEXTERNAL} = 1); part of its poor reproducibility
+(section~\ref{sec:accuracy}). \dpart{C++} Reproduced (\code{RungeKuttaQuadrature}).
+
+\defect{B37}{\code{GAMMA} is the intrinsic function}{NOTE}{KEPT}
+In extern.f the call \code{GAMMA(1.D0+BT)} resolves to the Fortran~2008 intrinsic Gamma
+function (checked in the object code), not to the polynomial \fort{GAMMA} of eloss\_prob.f,
+which is not declared external. The factor cancels in the ratio where it is used. The C++
+uses \code{std::tgamma}, as gfortran does.
+
+\defect{B48}{0/0 at $t = Y$: NaN at one point of the full external integration}{BUG}{KEPT}
+\dpart{Fortran} The auxiliary functions of the Kukhto--Shumeiko tail (\fort{VARDEF},
+sigmarNEW.f:1205--1212) contain divided differences such as
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+       TD       = T - Y
+       ID     = (I(1) - IHAT(1))/TD
+\end{fortrancode}
+(and \fort{A0D}, \fort{AD}, \fort{AAD}). They have a finite limit at $t = Y$, where $Y$ is
+the $Q^2$ of the kinematics at which the internal correction is evaluated, but the code
+evaluates them literally. In the full external integration the internal correction is
+computed at many vertex kinematics, and in the validation case with the exact internal
+and full external correction (EG1b, NH$_3$, first point $x = 0.404$,
+$Q^2 = 2.075$\,GeV$^2$, $\theta = 20^\circ$) one node of the $t$ integration lands exactly
+on $t = Y = 2.5624535457779$\,GeV$^2$. Numerator and \fort{TD} are then both exactly zero,
+the result is NaN, and it propagates into the fully radiated unpolarized cross section and
+asymmetry of that point.
+\dpart{Effect} One point of one validation case; any configuration in which a node meets
+$t = Y$ exactly is affected in the same way.
+\dpart{Translation} Kept: the C++ divides as the Fortran, the Python with
+\code{fmath.div} (version 0.2.0 stopped there with \code{ZeroDivisionError}). The origin
+was located by printing the arguments of the division in an instrumented build. A fix
+would use the limit at $t = Y$ (or move the node); it is not implemented.
+
+\defect{B50}{Only the left half gets the tighter tolerance}{NOTE}{KEPT}
+\dpart{Fortran} In the adaptive Simpson integrator (util\_opt3.f:948--962) the tolerance of
+a bisected interval is saved \emph{before} it is divided by 1.4, so the left half is
+integrated with tolerance/1.4 and the right half with the parent's tolerance:
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+         EPSX(LEVEL) = EPS
+         EPS = EPS/1.4
+         ...
+  500    ...
+         EPS = EPSX(LEVEL)
+\end{fortrancode}
+Adaptive Simpson schemes normally tighten both halves. \dpart{Effect} No bias; right-hand
+intervals are accepted somewhat earlier. Part of the $10^{-4}$ accuracy of all integrals.
+\dpart{C++} Kept (it defines the numbers).
+
+%-----------------------------------------------------------------------------------------
+\section{Structure functions and asymmetries}\label{sec:def-models}
+
+\defect{B02}{Resonance $A_2$ below the table: proton scaled twice, neutron never}{BUG}{FIX}
+\dpart{Fortran} Below the lowest $Q^2$ of the resonance tables ($Q^2_0 = 0.0100786$
+GeV$^2$), $A_2$ is scaled by $\sqrt{Q^2/Q^2_0}$ (newSFs.f:1011--1012). A copy-paste error
+applies it twice to the proton and never to the neutron:
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+          A2pRESnew = A2pRESnew*DSQRT(Q2/0.0100786D0)
+          A2pRESnew = A2pRESnew*DSQRT(Q2/0.0100786D0)
+\end{fortrancode}
+\dpart{Effect} $A_2$ of p and n in the resonance region at $Q^2 < 0.0101$\,GeV$^2$ (very
+forward angles); large for a transverse target (chapter~\ref{ch:fixes}). \dpart{C++} Fix
+\code{B02}.
+
+\defect{B03}{$g_2$ option ``$A_\perp = 0$'': wrong angle}{BUG}{FIX}
+\dpart{Fortran} With \fort{IPOL} = 6, $g_2$ is chosen so that $A_\perp = 0$; the formula
+needs $\sin^2(\theta/2)$, but newSFs.f:709 computes \code{DSIN(TH*25.0/2.D0)}: the angle in
+degrees times 25 instead of times $\pi/180$. \dpart{Effect} That option gives a meaningless
+$g_2$: with the fix the transverse Born asymmetry is zero, as intended
+(chapter~\ref{ch:fixes}). \dpart{C++} Fix \code{B03}.
+
+\defect{B04}{Form-factor setting overwritten}{HAZARD}{KEPT}
+\dpart{Fortran} The elastic structure functions (\fort{ELASnew}, newSFs.f:104 and 112) set
+the form-factor model to 22 for $W_1$, $W_2$ and to 21 for $G_1$, $G_2$ whatever the input,
+and since the argument is passed by reference, this overwrites the global setting.
+\dpart{Effect} The input setting has no effect; the printout shows the overwritten value.
+\dpart{C++} Reproduced; the run file does not offer the setting.
+
+\defect{B05}{Unknown \fort{SFchoice}: $F_1 = F_2 = 0$}{HAZARD}{KEPT}
+\dpart{Fortran} \fort{F1F2new} returns zero structure functions for \fort{SFchoice}
+outside 11--19 (the error message is commented out). The control file of the distribution
+uses \fort{SFchoice} = 1, so with it the inelastic cross section is zero.
+\dpart{C++} Reproduced for control files, with a warning; the run file accepts only valid
+choices.
+
+\defect{B06}{Unknown \fort{AsymChoice}: $g_1 = g_2 = 0$}{HAZARD}{KEPT}
+The same as \bugref{B05} for the polarized structure functions (\fort{AsymChoice} outside
+11--15; the distribution's control file uses 1).
+
+\defect{B07}{Unknown \fort{IA1}: $A_1 = 0$ and a message at every call}{HAZARD}{KEPT}
+\fort{A1new} (newSFs.f:38--52) implements only \fort{IA1} = 4--6; any other value gives
+$A_1 = 0$ and prints an error message at every call, i.e.\ millions of times in a run
+(the distribution's control file uses 3). Reproduced for control files, with a warning.
+
+\defect{B18}{$^3$He resonance asymmetries: neutron dropped}{BUG}{FIX}
+\dpart{Fortran} In the resonance region, the $^3$He asymmetries are combined from the
+nucleon ones as (newSFs.f:1038--1039)
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+	  A2 = (0.87D0*A2n*dum1 - 2.D0*0.027D0*A2p)/(2.0D0 + dum1)
+	  A1 = (0.87D0*A1n*dum1 - 2.D0*0.027D0*A1p)/(2.0D0 + dum1)
+\end{fortrancode}
+where \code{dum1} should be $F_1^n/F_1^p$. It is instead the $\sigma_n/\sigma_p$ returned
+by the last unpolarized call for the neutron, which that routine sets only in its
+deep-inelastic branch: in the resonance region it is 0. Then $A_{1,2}(^3\text{He}) =
+-0.027\,A_{1,2}^p$: the neutron, which carries the $^3$He polarization, is dropped. (The
+deep-inelastic branch, lines 937 and 959, uses $F_1^n$, $F_1^p$ correctly.)
+\dpart{Effect} Large: the $^3$He Born asymmetry in the resonance region changes sign
+(chapter~\ref{ch:fixes}). \dpart{C++} Fix \code{B18}: $A = (0.87\,F_1^nA^n -
+2\cdot0.027\,F_1^pA^p)/(F_1^n + 2F_1^p)$, set to 0 below the pion threshold where both
+$F_1$ vanish.
+
+\defect{B21}{Neutron DIS $A_1$ fit file incomplete}{DATA}{CHANGED}
+\dpart{Fortran} The fit of the deep-inelastic $A_1$ (\fort{sek\_me}, sek\_me.f:62--71)
+reads 7 parameters and a $7\times7$ error matrix for the proton and for the neutron. The
+neutron files of the distribution contain only 6 parameters and a $6\times6$ matrix. The
+Fortran reads all four files at its first call, whatever the target, so every run with a
+valid \fort{IA1} stops with an end-of-file error at the first point that reaches the
+deep-inelastic $A_1$ (resonance-only kinematics are not affected). No 7-parameter file
+exists in the distribution. \dpart{C++} The fits are read only when first needed, one
+nucleon at a time. For NH$_3$ (proton) an incomplete neutron file only gives a warning:
+proton results do not depend on it (checked). Other targets stop with a clear message when
+the neutron fit is needed; for ND$_3$ this happens from $W \approx 1.85$\,GeV, because the
+smearing samples nucleon masses above the resonance region. The tests use a padded copy of
+the neutron file (7th parameter 0), which is not physics data.
+
+\defect{B22}{Deuteron $A_1$ error: variances used as standard deviations}{LATENT}{FIX}
+\dpart{Fortran} sek\_me.f:172:
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+            delA1 = scale/(F1p+F1n) *dsqrt(F1p*F1p*delA1p*delA1p+F1n*F1n*delA1n*delA1n)
+\end{fortrancode}
+\code{delA1p}, \code{delA1n} hold variances at this point (the square root is taken only in
+the proton and neutron branches), so they should not be squared again.
+\dpart{Effect} None in the program: the deuteron reaches the $A_1$ fit only nucleon by
+nucleon (through the smearing), never with target `D'. Checked: an ND$_3$ point at
+$Q^2 = 13.3$\,GeV$^2$ with the $+1\sigma$ variation is identical with and without the
+fix. \dpart{C++} Fix \code{B22} (same switch as \bugref{B23}).
+
+\defect{B23}{$^3$He $A_1$ error: neutron variance, proton ignored}{BUG}{FIX}
+\dpart{Fortran} sek\_me.f:179 computes the error of the $^3$He $A_1$ as
+\code{0.87*delA1n*signp/(signp+2)}: the neutron \emph{variance} instead of its square root,
+and no proton term. \dpart{Effect} The $\pm1\sigma$ variations of the DIS $A_1$
+(\fort{IA1} = 5, 6) for $^3$He, in the one situation where $^3$He reaches the fit
+directly: $Q^2$ above the resonance tables (about 12.0\,GeV$^2$). There the error band is
+far too narrow (chapter~\ref{ch:fixes}). \dpart{C++} Fix \code{B22}/\code{B23}.
+
+\defect{B25}{Deuteron: one kernel of $F_L$ never accumulated}{BUG}{FIX}
+\dpart{Fortran} The smearing tables are integrated once at the first call (Yoni.f:118):
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+	    f12sum(I,J) = f90sum(I,J-1)+(f90in(I,J-1)+f90in(I,J))*0.001
+	    ...
+	    f12sum(I,J) = f12sum(I,J-1)+(f12in(I,J-1)+f12in(I,J))*0.001
+\end{fortrancode}
+The first line should assign \code{f90sum(I,J)}; it is immediately overwritten by the
+correct \code{f12sum} line, so \code{f90sum} stays zero. \dpart{Effect} The term of the
+deuteron $F_L$ that comes from $F_2$ through this kernel is missing, which biases $F_1^d$,
+$R^d$ and, through $F_1^d$, $A_1^d$ and $A_2^d$ wherever the inelastic convolution
+contributes. Measured: 0.06--0.09\,\% on the ND$_3$ Born cross section in the EG1b
+resonance region (chapter~\ref{ch:fixes}). The quasi-elastic part is not affected.
+\dpart{C++} Fix \code{B25}.
+
+\defect{B26}{$\sigma_n/\sigma_p$ fit mixes $x$ and $x_\text{eff}$}{BUG}{FIX}
+\dpart{Fortran} newSFs.f:538--540:
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+	    X2 = Xeff*Xeff
+	    X3 = X2*Xeff
+	    A = 0.979 -1.692*X +2.797*X2 -4.313*X3 +3.075*X3*X
+\end{fortrancode}
+The powers use $x_\text{eff}$, the linear term and the last factor use $x$.
+\dpart{Effect} Only where $x_\text{eff} \ne x$, i.e.\ $Q^2 < 0.4$\,GeV$^2$, and only in the
+deep-inelastic branch ($W^2 > 6$\,GeV$^2$): $\sigma_n/\sigma_p$, hence $F_2$ of the neutron,
+deuteron and $^3$He. Measured on $^3$He: up to 0.9\,\% on the Born cross section
+(chapter~\ref{ch:fixes}). \dpart{C++} Fix \code{B26}.
+
+\defect{B27}{Polarized-only call skips the resonance-suppression setting}{HAZARD}{KEPT}
+\dpart{Fortran} \fort{INELnew} (newSFs.f:1136--1139) jumps over the line that sets the
+local \code{SUPPRESS} from the \fort{NORES} switch when only the polarized structure
+functions are requested; the deuteron routines then receive whatever value the variable
+had from the previous call. \dpart{Effect} Polarized-only deuteron calculations can ignore
+\fort{NORES}; with the default \fort{NORES} = false there is no effect.
+\dpart{C++} Reproduced (the value is kept as a member).
+
+\defect{B28}{$^3$He $A_1$ fit uses an unset $\sigma_n/\sigma_p$}{LATENT}{FIX}
+\dpart{Fortran} For $^3$He the $A_1$ fit (sek\_me.f:177--179) weights the neutron with the
+$\sigma_n/\sigma_p$ returned by the unpolarized routine, which is zero for $W^2 < 6$ and
+$Q^2 < 4$\,GeV$^2$ (same mechanism as \bugref{B18}). \dpart{Effect} In the program none:
+$^3$He reaches the fit directly only for $Q^2 \gtrsim 12.0$\,GeV$^2$, where the ratio is set.
+Checked: changes below $10^{-8}$. \dpart{C++} Fix \code{B28} ($\sigma_n/\sigma_p =
+F_1^n/F_1^p$).
+
+\defect{B29}{Nucleon mass 0.939 vs 0.93827}{TYPO}{KEPT}
+\fort{A1new} builds $W^2$ with $M = 0.939$\,GeV (newSFs.f:39) and \fort{sek\_me} converts
+it back with $M = 0.93827$\,GeV (sek\_me.f:88--91): $\nu$ inside the fit is shifted by
+0.73\,MeV and its $x$ differs from the caller's. Negligible except very close to $x=1$.
+Kept: changing it would change the definition of the fit.
+
+\defect{B49}{Deuteron model step at $W^2 = 1.30$}{MODEL}{KEPT}
+\dpart{Fortran} The Christy--Bosted deuteron smearing (F1F209.f:743 and 853) sums over 20
+momentum bins for $W^2 > 1.30$\,GeV$^2$ and over 200 below. The two do not agree: $F_1^d$
+jumps by $+0.4$\,\% ($Q^2 = 1$), $-1.0$\,\% ($Q^2 = 3$) and $-5.3$\,\% ($Q^2 = 8.4$
+GeV$^2$) between $W^2 = 1.3$ and $1.3+10^{-9}$. \dpart{Effect} A step in the deuteron model,
+seen by the inelastic-tail integrals of ND$_3$ and LiD. \dpart{C++} Kept (it is the
+model); see section~\ref{sec:double} for the position of the threshold.
+
+\defect{B51}{$^3$He nucleon polarizations differ}{MODEL}{KEPT}
+The effective polarizations of the nucleons in $^3$He are $P_p = -0.028$, $P_n = 0.86$ in
+the quasi-elastic tail (newSFs.f:117--118, the 0.86 being a single-precision constant) and
+$P_p = -0.027$, $P_n = 0.87$ in the inelastic asymmetries. About 1\,\% on the polarized
+quasi-elastic tail relative to the inelastic model. Kept.
+
+\defect{B52}{$^3$He quasi-elastic spin structure: proton with the wrong sign}{BUG}{KEPT}
+\dpart{Fortran} The quasi-elastic spin structure functions of $^3$He weight the nucleon
+form factors with $\sqrt{P\,\cdot}$ of the effective polarizations. To avoid the square
+root of the negative $P_p$, a later change (newSFs.f:121--131) uses $\sqrt{-P_p}$:
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+         IF(Z.LT.0) THEN
+           GMP = GMP*DSQRT((-Z)*PS2)
+           GEP = GEP*DSQRT((-Z)*PS2)
+\end{fortrancode}
+$G_1$ and $G_2$ are products of two form factors (lines 139--142), so the proton
+contribution enters with $|P_p|$ instead of $P_p$: with the wrong sign.
+\dpart{Effect} The polarized $^3$He quasi-elastic tail (E142, E154). With dipole form
+factors and $G_E^n = 0$, the proton-to-neutron ratio of $G_1$ is about 0.32 at
+$\tau = 0.1$ and 0.09 at $\tau = 1$, so $G_1$ of the quasi-elastic peak is too large by a
+factor of about 1.9 at $\tau=0.1$ and 20\,\% at $\tau=1$ (estimate; the effect on $A_\text{rc}$ has
+not been measured). \dpart{C++} Reproduced; a selectable fix (sign of $P_p$ on the proton
+term) is not yet implemented.
+
+%-----------------------------------------------------------------------------------------
+\section{Target models}\label{sec:def-targets}
+
+\defect{B16}{E142: radiators undefined outside the angle windows}{HAZARD}{KEPT}
+\fort{INTE142} (rcslacpol.f:501--506) sets the radiators for $\theta < 5.5^\circ$ and
+$5.5^\circ < \theta < 8.5^\circ$ only; at exactly 5.5$^\circ$ or above 8.5$^\circ$ the
+previous point's values are used (zero at the first point). Reproduced.
+
+\defect{B20}{Single-precision constant passed as a double: exit angle read from garbage}{BUG}{CHANGED}
+\dpart{Fortran} inte155.f:107 (and 119, 153):
+\begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
+         CALL RLE155(TA,TB,0.D0,1.5D0,0.D0,THET,0.,
+\end{fortrancode}
+The seventh argument, \fort{PHIA}, is the vertical angle of the outgoing track, a
+double-precision variable in \fort{RLE155}, but the constant \code{0.} is single precision: the routine reads eight
+bytes, four of which are whatever lies next in memory. This is the only argument-type
+mismatch in the linked program (checked by compiling all sources as one file).
+\dpart{Effect} The original 2012 executable reads an angle of $5.07\times10^{58}$\,rad;
+its E155 fully radiated cross sections differ by up to 10\,\% from those with the intended
+value 0, and $A_\text{rc}$ by up to 0.01 (printed by the Fortran in percent: 1.0) at some points. A gfortran~16 build
+happens to read 0 (checked with a debugger, and identical to a build with \code{0.D0}).
+\dpart{C++} Uses 0, the intended value. E155 results of the original executable are
+therefore not reproducible and should be treated with caution. The Fortran reference
+package of the suite passes \code{0.D0} (its outputs are unchanged by this).
+
+\defect{B38}{EG1 radiators always evaluated at exit angle 0}{BUG}{FIX}
+\dpart{Fortran} In \fort{INTEG1} and \fort{INTEG1B} the horizontal exit angle passed to the
+radiator model (\code{THET}) is never assigned: it is always 0, so the material after the
+vertex is computed for an electron leaving along the beam axis. In \fort{INTE143} and
+\fort{INTE155} the angle and the spectrometer index are assigned only inside the
+spectrometer windows and keep the previous values outside them. \dpart{Effect} EG1a/EG1b:
+$t_a$ too small. For a vertex on the axis at the cell centre (NH$_3$): $t_a = 0.0233$\,$X_0$
+at 0$^\circ$ against 0.0246 (10$^\circ$), 0.0255 (20$^\circ$), 0.0267 (30$^\circ$), 0.0287
+(40$^\circ$), 0.0321 (50$^\circ$): 6--38\,\% too small. Effect on the corrections in
+chapter~\ref{ch:fixes}. \dpart{C++} Fix \code{B38} (exit angle = scattering angle).
+
+\defect{B39}{Radius compared with a radiation length}{TYPO}{KEPT}
+In the EG1 radiator models the test for the hole in the super-insulation compares a radius
+in cm with a radiation length (\code{SUPERINSRL1} instead of \code{SUPERINSR1}), so the
+13-sheet value is always used. $+3.5\times10^{-5}$\,$X_0$ on $t_a$: negligible.
+
+\defect{B40}{Carbon and empty targets use the wrong variables}{LATENT}{KEPT}
+In the EG1 radiator models the carbon target uses the radiation length of the polarized
+target (never set for carbon) and the exit position of the polarized cell, and the empty
+target uses the polarized-target value too. Not reached: the program uses only the ND$_3$
+and NH$_3$ materials.
+
+\defect{B41}{NH$_3$ helium term uses the ND$_3$ packing fraction}{TYPO}{KEPT}
+inte143.f:252 uses $(1-f_{\text{ND}_3})$ in the NH$_3$ branch; both fractions are 0.54, so
+there is no effect. The target models also use different radiation lengths for the same
+materials (NH$_3$: 40.99 in \fort{RLE143}, 43.26\,g/cm$^2$ in \fort{RLE155} and
+\fort{RLEG1}; ND$_3$: 48.22 vs 50.50\,g/cm$^2$) and packing fractions (0.54 vs 0.58).
+Documented, not changed.
+
+\defect{B42}{Unset limit; compiler folding}{NOTE}{KEPT}
+In \fort{RLE155}, (a) a chamber limit is not assigned when a radius equals a boundary
+exactly (a set of measure zero); (b) gfortran replaces \code{COS(ATAN(x))} by
+$1/\sqrt{x^2+1}$ (line 506), which the C++ reproduces (\code{fc::cos\_atan\_gfortran});
+with \code{std::cos(std::atan(x))} 16 of 6078 test points differ by $3\times10^{-15}$.
+
+\defect{B44}{E154 angle windows do not match E154}{BUG}{KEPT}
+\dpart{Fortran} The active \fort{INTE154} (rcslacpol.f:571--580) selects its radiators for
+angles 15--16$^\circ$, 18--19$^\circ$, 34.5--35.5$^\circ$ and 44.5--45.5$^\circ$, which are
+not the E154 spectrometer angles (2.75$^\circ$ and 5.5$^\circ$; those are handled by
+\fort{INTE154\_ORIG}, which is not called). For real E154 kinematics it prints ``bad
+scattering angle'' and uses $t_b = t_a = 0$. \dpart{Effect} No external correction at all
+for E154 kinematics. \dpart{C++} Reproduced; use fixed radiators (\key{geometry.model =
+"fixed"}) for E154.
+
+\defect{B46}{Dead radiator constants}{NOTE}{KEPT}
+The initial values of $t_a$ and $t_b$ in \fort{INTE143}, \fort{INTE155} and
+\fort{INTEG1B} are overwritten by the radiator model before use; \fort{INTEG1B} carries
+comments and values copied from E155. No effect.

@@ -1,0 +1,44 @@
+# ---- build products ----
+fortran/build/
+cpp/build*/
+python/tests/oracle/build/
+__pycache__/
+*.pyc
+*.o
+*.mod
+
+# ---- LaTeX by-products of the manuals (the PDFs are committed) ----
+*/docs/manuals/*/*.aux
+*/docs/manuals/*/*.bbl
+*/docs/manuals/*/*.blg
+*/docs/manuals/*/*.log
+*/docs/manuals/*/*.out
+*/docs/manuals/*/*.toc
+*/docs/manuals/*/build.log
+*/docs/manuals/*/aux_old/
+fortran/doc/*.aux
+fortran/doc/*.log
+fortran/doc/*.out
+fortran/doc/*.toc
+fortran/doc/aux_old/
+
+# ---- outputs of example runs and of the runs behind the Physics-manual figures ----
+python/examples/*_out/
+python/examples/test.out
+python/examples/test.top
+python/examples/run_info.toml
+*/docs/manuals/physics/figures/*_out/
+*/docs/manuals/physics/figures/*.log
+
+# ---- not part of the distribution: originals, papers, working areas, project log ----
+/farm_copy/
+/rcslacpol.tar
+/*.pdf
+/work/
+/agent/
+/launch_slac_rc_director.sh
+/docs/LOG.md
+/docs/PHASE2_*.md
+/docs/IO_DESIGN.md
+/docs/io_examples/
+/.cache/

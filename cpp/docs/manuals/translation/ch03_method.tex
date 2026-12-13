@@ -1,0 +1,202 @@
+\chapter{How the translation was done}\label{ch:method}
+
+\section{Principles}
+
+Four rules were followed throughout.
+\begin{enumerate}
+\item \textbf{The Fortran is the reference and is never changed.} Every C++ result is
+  compared with the Fortran compiled from the unmodified 2012 sources. When the two
+  differ, the C++ is wrong until shown otherwise.
+\item \textbf{Faithful first, modern second.} The first C++ version (0.1) reproduces the
+  Fortran bit for bit, including its defects. Only when that was proven was the code
+  modernised, and every modernisation step was compared with the step before it.
+\item \textbf{Defects are reproduced, recorded and made correctable.} Each defect found
+  received an identifier \bugref{Bnn} (chapter~\ref{ch:defects}). The default behaviour of
+  the C++ is the Fortran behaviour; where a correction is clear, it can be switched on
+  (chapter~\ref{ch:fixes}). A user therefore always gets the numbers of the original
+  program unless a correction is asked for explicitly.
+\item \textbf{Nothing is accepted without numbers.} A port, a refactoring or a correction
+  is finished when a comparison says so, with the tolerance stated.
+\end{enumerate}
+
+\section{The Fortran reference}\label{sec:oracle}
+
+\paragraph{Build} The 2012 sources were compiled with gfortran 16.2 (GCC 16.2.1, Fedora 44,
+x86-64) with the options of the original build file:
+\begin{shellcode}
+-ffixed-line-length-none -fno-automatic -O2 -funroll-loops -std=legacy
+\end{shellcode}
+\code{-fno-automatic} makes every local variable static, which the code requires
+(section~\ref{sec:sharedstate}); \code{-std=legacy} only silences warnings about old
+constructs. The object list is that of the build file, minus the two objects without
+sources, plus the old model layer (to keep the list complete; it is never reached) and two
+empty functions that the main program declares but never calls.
+
+\paragraph{Check against the original executable} The distribution contains the
+executable built on 16 April 2012 with gcc~4.6.1. It needs the run-time library of that
+compiler generation (\file{libgfortran.so.3}), which was taken from a CentOS~7 package and
+used only for this check. On the control file of the distribution and on a control file
+with the 2012 model options (\fort{SFchoice} = 11, \fort{AsymChoice} = 11, \fort{IA1} = 4),
+the original executable and the new build give \emph{byte-identical} output files. The new
+build is therefore a valid reference.
+
+\paragraph{One exception} In the E155 configuration the two differ: the original
+executable gives fully radiated cross sections up to 10\,\% different. The cause is
+\bugref{B20}: a single-precision constant is passed where the called routine expects a
+double-precision number, so the routine reads four bytes of whatever lies next in memory.
+The 2012 executable reads an azimuth of $5.07\times10^{58}$\,rad there, the new build reads
+0 (checked with a debugger). A build in which the constant is written as a double-precision
+zero (the evident intention) is byte-identical to the new build, so the new build
+represents the intended program and is the reference.
+
+\paragraph{Debug build} A second build with \code{-O0 -g -fcheck=all
+-ffpe-trap=invalid,zero,overflow} was used to find uninitialised variables, array
+overruns and the origin of NaN values.
+
+\paragraph{The oracle library} All Fortran objects were also collected in a static library
+with the main program renamed. C++ test programs link this library and call each Fortran
+routine directly with the same arguments as its C++ twin, so that the two can be compared
+point by point (section~\ref{sec:val-l1}).
+
+\section{Order of the work}\label{sec:phases}
+
+\begin{longtable}{@{}>{\raggedright}p{0.05\linewidth}>{\raggedright}p{0.50\linewidth}>{\raggedright\arraybackslash}p{0.37\linewidth}@{}}
+\caption{The steps of the translation and the check that closed each of them.}\label{tab:phases}\\
+\toprule
+Step & Work & Check\\\midrule\endfirsthead
+\toprule Step & Work & Check\\\midrule\endhead
+\bottomrule\endfoot
+1 & Inventory: files, build file, reachable routines, call graph, COMMON blocks
+  (chapter~\ref{ch:original}) & linker analysis of the reachable code\\
+2 & Fortran reference build & byte-identical to the 2012 executable\\
+3a & Port of the numerical integrators (\fort{QUADMO}, \fort{ODEINT\_EX1}) & routine tables, zero difference\\
+3b & Port of the model fits: R1998, ALLM, Christy--Bosted 2009 (both variants), form factors & \num{650000} comparisons, zero difference\\
+3c & Port of the 2012 structure-function layer (\file{newSFs.f}, \file{DSFs.f},
+  \file{Yoni.f}, \file{sek\_me.f}) & \num{600000} comparisons, zero difference\\
+3d & Port of the radiative-correction core (\file{sigmarNEW.f}, \file{eloss\_prob.f},
+  \file{externnew.f}, \file{extern.f}) & 132 quantities, zero difference\\
+3e & Port of the target models and integrations & \num{45000} radiator evaluations, zero difference\\
+3f & Port of the main program, with output written exactly as gfortran writes it & complete runs\\
+4 & Complete runs: 22 control files covering every target, experiment and major option &
+  output files byte-identical\\
+5 & New input and output module: TOML run file, converter for control files, table, CSV,
+  ROOT and legacy writers & byte-identical through both input routes\\
+6a & Phase 2: all arithmetic in double precision & measured: $\sim\!10^{-7}$ relative
+  (section~\ref{sec:val-double})\\
+6b & Phase 2: physical names, comments on every function, recursive integrator & bit-identical after every sub-step\\
+6c & Phase 2: source layout in modules & bit-identical\\
+6d & Repository: tables copied into \file{data/}, regression tests, examples, manuals &
+  regression suite, isolated build\\
+\end{longtable}
+
+The order of step 3 is bottom-up: a routine was ported only after everything it calls had
+been ported and proven, so that a difference could always be located in the routine being
+ported.
+
+\section{Rules of the faithful port}\label{sec:rules}
+
+Fortran~77 code compiled with gfortran differs from C++ in many small ways that change
+numbers. Table~\ref{tab:pitfalls} lists the ones met in RCSLACPOL and how each was
+handled. Appendix~\ref{app:fortran} explains the Fortran terms.
+
+\begin{longtable}{@{}>{\raggedright}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.69\linewidth}@{}}
+\caption{Fortran features that needed care, and their treatment in the C++.}\label{tab:pitfalls}\\
+\toprule
+Fortran feature & Treatment\\\midrule\endfirsthead
+\toprule Fortran feature & Treatment\\\midrule\endhead
+\bottomrule\endfoot
+Implicit typing (names beginning with I--N are integers, others real) &
+  Every variable was given its actual Fortran type explicitly. Integer division
+  (e.g.\ \code{1/2 = 0}) was kept where the Fortran has it.\\
+Arrays: 1-based, column-major, arbitrary lower bounds (\code{I(-1:2)}) &
+  Index arithmetic translated explicitly. Arrays whose indices appear in the physics
+  formulas (four-vectors with index 1--4, the coefficient arrays of the Kukhto--Shumeiko
+  appendix) keep the Fortran index range, with an unused element 0; the mapping is
+  stated in a comment next to the declaration.\\
+Static local variables (\code{-fno-automatic}), \code{SAVE}, \code{DATA}, first-call initialisation &
+  Became members of the class that owns the routine, initialised in the constructor or on
+  first use. Values that the Fortran carries from one call or one kinematic point to the
+  next are kept as members on purpose and documented (\bugref{B15}, \bugref{B16},
+  \bugref{B27}, \bugref{B36}).\\
+COMMON blocks &
+  Became structures passed by reference (\code{Context}: \code{Flags},
+  \code{RunConstants}, \code{Fixes}) or members of the classes that own them
+  (chapter~\ref{ch:map}). There are no global variables in the C++.\\
+\code{ENTRY} (a second entry point into a routine) &
+  A separate method (\fort{Q\_E\_VANORDEN\_INITnew}).\\
+\code{GOTO}, arithmetic \code{IF} &
+  Rewritten as loops and conditionals with the same order of evaluation. The adaptive
+  Simpson integrator, written in the Fortran with an explicit stack and jumps, became a
+  recursive function that visits the intervals in the same order (bit-identical).\\
+Single-precision constants (\code{0.085} is a 4-byte real) and \code{REAL*4} variables &
+  Version 0.1: written as \code{float} constants and variables, so that the rounding was
+  identical. Version 0.2: double precision (chapter~\ref{ch:numerics}).\\
+Integer powers \code{x**n} &
+  gfortran turns \code{x**n} with a constant $n$ into a fixed chain of multiplications,
+  and \code{x**i} with a variable $i$ into a call of a run-time routine with a different
+  chain. Both are reproduced (\code{fc::ipow}, \code{fc::powi\_rt}) because
+  \code{std::pow} rounds differently.\\
+Compiler transformations &
+  At \code{-O2}, gfortran~16 vectorises one loop of the Christy--Bosted deuteron model and
+  calls the vectorised \code{pow} of the C library, which can round differently from the
+  scalar one; and it replaces \code{COS(ATAN(x))} in the E155 radiator model by
+  $1/\sqrt{x^2+1}$. Both were found by reading the object code and are reproduced
+  (\code{fc::pow\_simd2}, \code{fc::cos\_atan\_gfortran}).\\
+Fused multiply--add &
+  The C++ is compiled with \code{-ffp-contract=off}: the compiler may not fuse
+  \code{a*b+c} into one instruction, which gfortran does not do either for this target.\\
+Intrinsic functions &
+  \code{SIGN}, \code{MOD}, \code{NINT}, \code{INT}, \code{DSQRT}, \ldots\ mapped one by one to
+  their exact C++ equivalents (\code{std::copysign}, \code{std::fmod}, \ldots).\\
+Character variables (fixed length, blank padded) &
+  Comparisons such as \code{TARG.EQ.'NH3'} on a 4-character variable compare with blanks
+  appended; reproduced where it matters (control-file reader).\\
+\code{DATA} statements with large tables &
+  Converted once into C++ tables (\file{models/christy\_bosted09\_tables.inc},
+  \file{models/sf2012\_yoni\_tables.hpp}) by a conversion script that keeps each
+  constant's precision. The script is not part of the C++ suite.\\
+Formatted input and output &
+  The output edit descriptors (\code{F}$w.d$, \code{E}$w.d$, \code{A}$w$) and the
+  list-directed input of gfortran are reproduced (\file{io/fortran\_format.cpp},
+  \file{io/list\_directed.cpp}), so that the legacy output files are byte-identical.\\
+Argument type mismatch, uninitialised variables &
+  Reproduced with the value that gfortran actually uses, found with the debugger and in
+  the object code, and recorded as defects (\bugref{B20}, \bugref{B32}, \bugref{B38},
+  \bugref{B27}).\\
+\end{longtable}
+
+\section{What was not translated}\label{sec:notported}
+
+\begin{itemize}
+\item Routines that the 2012 program cannot reach (section~\ref{sec:distribution}), the
+  other main programs, and the 2021 version of \file{newSFs.f} (it cannot be built).
+\item The intermediate-point storage of the Runge--Kutta integrator (a feature that is
+  never switched on).
+\item Diagnostic side effects: the files \file{nhd.tbl1} and \file{nhd.tbl2} written by the
+  Christy--Bosted deuteron routine on its first call, and the messages that the deuteron
+  smearing writes to \file{Yoni.out} and to unit 66. The C++ can print the latter on
+  request; they are off by default.
+\end{itemize}
+
+\section{Phase 2: modernisation}\label{sec:phase2}
+
+After the faithful port was proven, four steps turned it into maintainable code:
+\begin{description}
+\item[Double precision.] All single-precision constants and variables became double
+  precision. This is the only step that changed numbers; its effect was measured routine
+  by routine and on complete runs (section~\ref{sec:val-double}).
+\item[Names and comments.] Every variable, function and class received a physical name
+  (e.g.\ \fort{FL\_POL} $\to$ \code{do\_polarized}, \fort{SIGMAR} $\to$
+  \code{sigma\_radiated}, \fort{PP\_SIGA} $\to$ \code{results.born\_unpol}); the Fortran
+  name is kept in square brackets in the comment next to it. Every function received a
+  comment with its purpose, its units and the equation it implements. The renaming was
+  done by a tool that changes code tokens only, one module at a time, and each step was
+  checked to give bit-identical results on all tests and 19 complete runs.
+\item[Layout.] The sources were organised in modules (chapter~\ref{ch:style}), again
+  without changing a bit.
+\item[Repository.] The model tables were copied into the repository, the regression tests,
+  examples and manuals were written, and the build was made independent of any local
+  file.
+\end{description}
+The faithful version 0.1 is not needed to use the program. It is kept by the maintainers as
+the reference for bit-level comparisons with the Fortran (appendix~\ref{app:compare}).

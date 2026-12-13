@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rcslacpol"
+version = "0.2.1"
+description = "Radiative corrections for polarized inclusive electron scattering (Python translation of RCSLACPOL, 2012)"
+readme = "README.md"
+requires-python = ">=3.11"          # tomllib
+dependencies = ["numpy"]
+license = { text = "research code; see README.md" }
+
+[project.optional-dependencies]
+plots = ["matplotlib"]              # output format "pdf"
+root = ["uproot"]                   # output format "root"
+
+[project.scripts]
+rcslacpol-py = "rcslacpol.program:command_line"
+
+[tool.setuptools.packages.find]
+include = ["rcslacpol*"]
+
+[tool.setuptools.package-data]
+rcslacpol = ["data/*.dat", "data/*.ful", "data/F2ALLM07.inp1", "data/F2ALLM07.inp2", "data/README.md"]

@@ -1,0 +1,160 @@
+\chapter{What RCSLACPOL does}
+\label{ch:intro}
+
+\section{The problem in one paragraph}
+
+In an inclusive electron-scattering experiment one counts the electrons scattered into a
+small solid angle around the angle $\theta$ with energies around $E'$, for a beam of energy
+$E$. The theory of the target structure (structure functions, asymmetries) is formulated
+for the \emph{Born} process, in which the electron exchanges exactly one virtual photon with
+the target and nothing else happens. A real electron, however, also emits and reabsorbs
+photons. A photon emitted before the scattering lowers the energy at which the electron
+actually scatters; a photon emitted after the scattering lowers the energy that is
+measured. As a consequence the electrons counted at $(E,E',\theta)$ include electrons that
+scattered at other kinematics, in particular elastically or quasi-elastically, and the
+counting rate of the Born process itself is changed by virtual-photon loops. The
+\emph{radiative correction} is the factor (for cross sections) or the additive term (for
+asymmetries) that undoes these effects and turns the measured quantity into the Born
+quantity. \RC computes it for polarized and unpolarized inclusive scattering.
+
+\section{What goes in and what comes out}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=rcaccent,thick,rounded corners=2pt,fill=rcnotebg,align=center,
+              font=\sffamily\small,minimum height=10mm,text width=33mm},
+  core/.style={box,fill=rcaccent,text=white,text width=36mm,minimum height=22mm},
+  arr/.style={-{Stealth[length=2.5mm]},thick,rcaccent}]
+\node[box] (kin) at (0,2.4) {kinematic points\\$(E,E',\theta)$};
+\node[box] (tgt) at (0,1.2) {target, polarization,\\material (radiators)};
+\node[box] (mod) at (0,0)   {structure-function\\models (tables)};
+\node[box] (opt) at (0,-1.2){method and model\\choices};
+\node[core] (rc) at (4.6,0.6) {\textbf{rcslacpol}\\[2pt]internal RC\\external RC\\tails};
+\node[box] (o1) at (9.2,1.8) {cross sections:\\Born, radiated};
+\node[box] (o2) at (9.2,0.6) {asymmetries:\\Born, radiated};
+\node[box] (o3) at (9.2,-0.6) {corrections\\$\delta$, $f_{\mathrm{rc}}$, $A_{\mathrm{rc}}$};
+\foreach \n in {kin,tgt,mod,opt} \draw[arr] (\n.east) -- (rc.west);
+\foreach \n in {o1,o2,o3} \draw[arr] (rc.east) -- (\n.west);
+\node[font=\sffamily\scriptsize,text=rcgrey] at (0,-2.1) {run file (TOML) + data directory};
+\node[font=\sffamily\scriptsize,text=rcgrey] at (9.2,-1.5) {tables, CSV, PDF, ROOT};
+\end{tikzpicture}
+\caption{Inputs and outputs of a run.}
+\label{fig:io}
+\end{figure}
+
+A \emph{run} is described by a text file, the \emph{run file}
+(chapter~\ref{ch:runfile}). It names
+\begin{itemize}
+\item the kinematic points: beam energy $E$, scattered energy $E'$, scattering angle
+  $\theta$ (or equivalent variables such as $x$ and $Q^2$);
+\item the target: which polarized nucleus (proton, deuteron, $^3$He, neutron) and the
+  direction of its polarization;
+\item the material traversed by the electrons before and after the scattering (the
+  \emph{radiators}), either through the built-in model of an experiment or as two numbers;
+\item the method of calculation and, optionally, variations of the structure-function
+  models used to estimate the uncertainty of the correction.
+\end{itemize}
+The program reads the structure-function models from a set of data tables that come with
+it (section~\ref{sec:data}) and writes, for every kinematic point, the Born cross sections
+and asymmetry, the radiated cross sections and asymmetry, the pieces that make up the
+difference, and the corrections to apply to a measured asymmetry
+(chapter~\ref{ch:output}).
+
+\section{What the program computes}
+
+For each kinematic point the program evaluates, in this order:
+\begin{enumerate}
+\item the Born cross sections from the models: the unpolarized one, $\sigma^\unp_\Born$, the
+  spin-dependent one, $\sigma^\pol_\Born$, and their ratio, the Born asymmetry
+  $A_\Born=\sigma^\pol_\Born/\sigma^\unp_\Born$;
+\item the \emph{internal} radiative correction, i.e.\ the effect of photons emitted and
+  absorbed in the scattering process itself, following Kukhto and
+  Shumeiko~\cite{KukhtoShumeiko:1983}: the correction factor for virtual photons and soft
+  real photons, and the \emph{radiative tails} of the elastic peak, of the quasi-elastic
+  peak (nuclear targets) and of the inelastic continuum;
+\item the \emph{external} radiative correction, i.e.\ the energy lost by bremsstrahlung in
+  the material before and after the scattering vertex, following Mo and
+  Tsai~\cite{MoTsai:1969} and Tsai~\cite{Tsai:1971,Tsai:1974};
+\item the corrections derived from these cross sections: the relative corrections
+  $\delta=\sigma_{\mathrm{rad}}/\sigma_\Born-1$, the radiative dilution $f_{\mathrm{rc}}$ and
+  the asymmetry corrections $A_{\mathrm{rc}}$ (chapter~\ref{ch:concepts} explains each of
+  them, chapter~\ref{ch:using} how to use them).
+\end{enumerate}
+
+\section{Scope}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Item} & \textsf{\bfseries Supported}\\
+\midrule
+Lepton & electron (the muon mass enters only in the vacuum polarization)\\
+Targets & polarized protons in NH$_3$; deuterons in ND$_3$ or $^6$LiD; $^3$He; a free
+  neutron (for studies)\\
+Target polarization & along the beam (longitudinal), perpendicular to it in the scattering
+  plane (transverse), or in any direction (arbitrary)\\
+Kinematics & from the quasi-elastic peak through the resonance region ($W<2$~GeV) to
+  deep-inelastic scattering; any beam energy and angle for which the models are valid
+  (section~\ref{sec:validity})\\
+Radiators & built-in material models of SLAC E80, E130, E142, E143, E154, E155 and of the
+  CLAS EG1a, EG1b experiments at Jefferson Lab, or two thicknesses given by the user\\
+Structure functions & the model set of the 2012 version of the original program
+  (Physics manual): Christy--Bosted 2009 for $F_1,F_2$ in the resonance region, ALLM07 and
+  R1998 in DIS, tables of $A_1,A_2$ in the resonance region, a parametrization of $A_1$ in
+  DIS, the Wandzura--Wilczek relation for $g_2$, nuclear effects for the deuteron and
+  $^3$He\\
+Not included & two-photon exchange, Coulomb distortion, hadronic final states (the
+  calculation is for inclusive scattering only)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Origin of the code}
+
+\RC was written in Fortran at SLAC for the polarized deep-inelastic experiments E142, E143,
+E154 and E155 (L.~Stuart, then D.~Reyna) and developed further at Jefferson Lab for the CLAS
+EG1 experiments (S.~Kuhn, F.~Wesselmann, K.~Griffioen). Its 2012 version was translated
+first into C++17 and then into Python; the Python package \texttt{rcslacpol} described here
+is the second translation. Both compute in double precision throughout, where the original
+mixed single and double precision; this changes the results by a few parts in $10^7$
+(chapter~\ref{ch:expect}). Every routine of the Python was checked against the compiled
+Fortran routine, and complete runs against the outputs of the Fortran program and of the
+C++, with which the Python agrees to the last printed digit. The Python needs 13 to 25
+times the time of the C++ and needs nothing but Python and NumPy; the two programs read the
+same run files and write the same outputs, so they can be used interchangeably.
+
+Errors of the original code found during the translation are, by default, kept, so that
+results can be compared with those of the original program and of published analyses.
+The ones that matter can be corrected individually (section~\ref{sec:fixes}). Each is
+identified by a short code such as \bugref{B38}; the full list, with the evidence and the
+size of the effect, is in the \emph{Translation guide}.
+
+Compared with the original program, \texttt{rcslacpol} adds a self-explaining run file with a
+template generator, a converter for the old control files, command-line overrides of any
+setting, several ways of giving the kinematics, output as text table, CSV, PDF plots and
+ROOT tree,
+a complete record of every run, user-defined radiators, and a check of the whole input
+before the calculation starts.
+
+\section{The documentation}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries}p{0.24\linewidth}X@{}}
+\toprule
+User manual & this book: concepts, installation, input, output, worked examples,
+  practical use\\
+Physics manual & the formalism of the radiative corrections and the structure-function
+  models, with equations and references\\
+Developer manual & organisation of the code, how to add a model, a radiator geometry or an
+  output format, how to test changes\\
+Translation guide & how the Fortran was translated, the validation, and the defects found
+  in the original code\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Paths in this manual such as \file{examples/quickstart.toml} are relative to the top
+directory of the Python distribution (the folder that contains \file{rcslacpol/},
+\file{examples/} and \file{tests/}); the command \RCpy is written \code{python} where
+your system calls it \code{python3}.

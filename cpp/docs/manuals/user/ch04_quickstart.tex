@@ -1,0 +1,192 @@
+\chapter{Quick start}
+\label{ch:quick}
+
+This chapter goes through a complete run: the radiative corrections for 18 points in the
+resonance region of a polarized proton target, as in the CLAS EG1b experiment at Jefferson
+Lab, at a beam energy of 2.3~GeV and a scattering angle of $20^\circ$. The files are in
+\file{examples/01\_quickstart}.
+
+\section{The run file}
+
+A run file is a text file in TOML format: settings are written as \code{key = value} and
+grouped under section headers in square brackets; text values are in double quotes, lists
+in square brackets, and everything after \code{\#} is a comment. The quick-start file is:
+\begin{tomlcode}
+# Example 1 -- quick start.
+[run]
+title          = "Quick start: EG1b NH3, E = 2.3 GeV, theta = 20 deg"
+output_dir     = "quickstart_out"
+output_formats = ["table", "csv", "root", "pdf"]   # root and pdf need a build with ROOT
+
+[target]
+material     = "NH3"            # polarized protons
+polarization = "longitudinal"   # target spin along the beam: A_parallel
+
+[geometry]
+model           = "EG1b"        # radiators of the CLAS EG1b target and of the beam line
+vertex_sampling = "center"      # scattering vertex at the target centre
+
+[radiative_correction]
+internal = "peaking"            # internal bremsstrahlung: peaking approximation
+external = "peaking"            # external bremsstrahlung: peaking approximation
+
+[models]
+unpolarized              = "CB09"              # F1, F2: Christy-Bosted 2009
+g2                       = "wandzura_wilczek"  # g2 = g2^WW in the DIS region
+dis_A1                   = "sek_me"            # DIS A1 fit
+quasielastic_suppression = "tsai"              # (only for nuclear targets)
+
+[kinematics.grid]
+beam_energy_GeV = [2.3]
+theta_deg       = [20.0]
+W_GeV           = {from = 1.10, to = 1.95, step = 0.05}
+\end{tomlcode}
+Section by section:
+\begin{description}[font=\normalfont\ttfamily\bfseries\color{rcsecond!85!black},leftmargin=1.2em]
+\item[[run]] general settings: a title copied into every output file, the directory
+  for the output (created if needed), and the output files to write.
+\item[[target]] the polarized nucleus and the direction of its spin.
+\item[[geometry]] the material crossed by the electrons. \code{EG1b} selects the built-in
+  description of the EG1b target cell and beam line; the program computes from it the
+  radiator thicknesses $t_b$ and $t_a$ for every point. \code{center} places the
+  scattering vertex at the centre of the target.
+\item[[radiative\_correction]] how to compute the internal and external corrections.
+\item[[models]] the structure-function models; the values written here are the defaults
+  and are given only for clarity.
+\item[[kinematics.grid]] the kinematic points: every combination of the listed beam
+  energies, angles and values of $W$. Here: one energy, one angle and $W=1.10$, 1.15,
+  \ldots, 1.95~GeV, i.e.\ 18 points.
+\end{description}
+Every setting that is not written takes its default value. All settings, with their
+explanations and defaults, are in chapter~\ref{ch:runfile}; the program writes them into a
+commented template with
+\begin{shellcode}
+$ rcslacpol_cpp --template my_run.toml
+\end{shellcode}
+(appendix~\ref{app:template}).
+
+\section{Running it}
+
+\begin{shellcode}
+$ cd examples/01_quickstart
+$ rcslacpol_cpp quickstart.toml
+\end{shellcode}
+(with the full path of the executable if it is not in the \code{PATH}, e.g.\
+\file{../../build/rcslacpol\_cpp}). The program first checks the whole input and then
+prints one line per point as soon as it is computed:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+ --- RCSLACPOL: input quickstart.toml (TOML run file) ---
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    2.300   20.000   0.6090   0.5134    2.83113   12.90047  0.15653  -0.165416     0.06   (1/18)
+     2    2.300   20.000   0.5302   0.4989    0.00427   -1.56420  0.66192  -0.115959     0.06   (2/18)
+     3    2.300   20.000   0.4637   0.4838   -0.18103   -0.51276  0.87671  -0.047248     0.07   (3/18)
+     4    2.300   20.000   0.4069   0.4680   -0.04084   -0.41007  0.88972  -0.027529     0.09   (4/18)
+   ...
+    10    2.300   20.000   0.1912   0.3598    0.18379    0.07577  0.87714   0.014139     0.17   (10/18)
+   ...
+    17    2.300   20.000   0.0696   0.2043    0.70098  -57.25000  0.70845  -0.038946     0.29   (17/18)
+    18    2.300   20.000   0.0579   0.1795    0.87755   11.72848  0.65158  -0.033562     0.32   (18/18)
+ --- done: 18 points in 3.4 s; files: quickstart_out/results.txt quickstart_out/results.csv
+     quickstart_out/results.root quickstart_out/rc_plots.pdf quickstart_out/run_info.toml
+\end{plaincode}
+The columns of the console line are:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}lX@{}}
+\toprule
+point & number of the point, in input order\\
+E, theta & beam energy [GeV] and scattering angle [deg]\\
+x, Q2 & Bjorken $x$ and $Q^2$ [GeV$^2$] of the point\\
+delta\_u & $\delta_u=\sigma^\unp_{\mathrm{rad}}/\sigma^\unp_\Born-1$, total correction of the
+  unpolarized cross section (a fraction: 0.18 means 18\,\%)\\
+delta\_p & the same for the polarized cross section\\
+f\_rc & radiative dilution $f_{\mathrm{rc}}$\\
+A\_rc\_add & asymmetry correction $A_\Born-A_{\mathrm{rad}}$\\
+time[s] & computing time of the point\\
+\bottomrule
+\end{tabularx}
+\end{center}
+If the output directory already contains results, the program stops without overwriting
+them; add \code{--force} to the command, or set \key{run.overwrite = true}.
+
+\section{The output files}
+
+\begin{description}[font=\normalfont\ttfamily\bfseries,leftmargin=1.2em]
+\item[results.txt] one row per point with 39 columns: the kinematics, the radiator
+  thicknesses, the Born, internally radiated and fully radiated cross sections and
+  asymmetries, each radiative tail, and the corrections. The header describes every
+  column with its unit (section~\ref{sec:columns}).
+\item[results.csv] the same table with comma-separated values and a single header row, for
+  spreadsheets, Python (pandas) or R.
+\item[results.root] the same values as a ROOT tree, plus graphs and summary canvases
+  (section~\ref{sec:rootfile}).
+\item[rc\_plots.pdf] the summary canvases (figure~\ref{fig:quickplots}).
+\item[run\_info.toml] the complete configuration of the run, defaults included, with the
+  program version, start and end time and the warnings. It is itself a valid run file:
+  running it again reproduces the run.
+\end{description}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[page=2,width=0.82\linewidth]{figures/quickstart_rc_plots.pdf}
+\caption{Second page of \file{rc\_plots.pdf} of the quick-start run: corrections, tail
+fractions and asymmetries versus $W$ (the abscissa is $W$ because all points are in the
+resonance region; otherwise it is $x$).}
+\label{fig:quickplots}
+\end{figure}
+
+\section{Reading the results}
+
+Three points of \file{results.txt} illustrate the typical behaviour in the resonance region
+at low $Q^2$ (cross sections in nb/(sr\,GeV)):
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{1}{c}{point 1} & \multicolumn{1}{c}{point 4} & \multicolumn{1}{c}{point 10} & \multicolumn{1}{c}{point 17}\\
+ & $W=1.10$ & $W=1.25$ & $W=1.55$ & $W=1.90$\\
+\midrule
+$\sigma^\unp_\Born$ & 32.3 & 581.8 & 343.7 & 213.1\\
+$\sigma^\pol_\Born$ & 2.03 & $-41.6$ & 53.3 & $-0.24$\\
+$A_\Born$ & 0.063 & $-0.072$ & 0.155 & $-0.001$\\
+elastic tail (internal, unpol.) & 82.4 & 47.5 & 39.1 & 84.5\\
+$\sigma^\unp_{\mathrm{rad}}$ & 123.6 & 558.0 & 406.9 & 362.5\\
+$A_{\mathrm{rad}}$ & 0.228 & $-0.044$ & 0.141 & 0.038\\
+\midrule
+$\delta_u$ & 2.83 & $-0.041$ & 0.184 & 0.701\\
+$\delta_p$ & 12.9 & $-0.41$ & 0.076 & $-57.2$\\
+$f_{\mathrm{rc}}$ & 0.157 & 0.890 & 0.877 & 0.708\\
+$A_\Born-A_{\mathrm{rad}}$ & $-0.165$ & $-0.028$ & 0.014 & $-0.039$\\
+$A_\Born-A_{\mathrm{rad}}/f_{\mathrm{rc}}$ & $-1.396$ & $-0.022$ & $-0.006$ & $-0.055$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item \textbf{Near the pion threshold} (point 1) the elastic radiative tail alone is 2.5
+  times the Born cross section; the radiated cross section is 3.8 times the Born one
+  ($\delta_u=2.83$) and only 16\,\% of it comes from inelastic scattering
+  ($f_{\mathrm{rc}}=0.16$). A measurement here is dominated by the tail and the correction
+  is large and model dependent.
+\item \textbf{In the $\Delta(1232)$ peak} (point 4) the radiated cross section is
+  \emph{smaller} than the Born one ($\delta_u<0$): radiation moves events from the peak to
+  lower $E'$ (higher $W$) faster than the tails bring events in.
+\item \textbf{Where $\sigma^\pol_\Born$ changes sign} (point 17) the ratio
+  $\delta_p=\sigma^\pol_{\mathrm{rad}}/\sigma^\pol_\Born-1$ becomes meaningless ($-57$), while
+  the asymmetry correction stays small and smooth. Asymmetries are always corrected with
+  $A_{\mathrm{rc}}$ (section~\ref{sec:correct}).
+\end{itemize}
+
+\section{Changing a setting without editing the file}
+
+Any setting can be overridden on the command line with \code{--set section.key=value}:
+\begin{shellcode}
+$ rcslacpol_cpp quickstart.toml --set models.g2=zero --set run.output_dir=g2zero
+$ rcslacpol_cpp quickstart.toml --set radiative_correction.internal=exact \
+                                --set run.output_dir=exact
+\end{shellcode}
+To see the complete configuration that a run file produces, defaults included, without
+running it:
+\begin{shellcode}
+$ rcslacpol_cpp --print-config quickstart.toml
+\end{shellcode}
+Chapter~\ref{ch:examples} continues with six more examples: a proton in DIS, a deuteron,
+a user-defined radiator, the old input format, a systematic-error study and a user-defined
+model.

@@ -1,0 +1,14 @@
+# Regression case: proton (NH3), full external integration, user-given radiator.
+[run]
+title = "regression: NH3 full external RC, fixed radiator"
+output_formats = ["table"]
+[target]
+material = "NH3"
+[geometry]
+model = "fixed"
+t_before_X0 = 0.02
+t_after_X0 = 0.04
+[radiative_correction]
+external = "full"
+[kinematics]
+points = [[2.3, 1.2, 20.0]]

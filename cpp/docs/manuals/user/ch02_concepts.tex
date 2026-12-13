@@ -1,0 +1,200 @@
+\chapter{Concepts needed to use the program}
+\label{ch:concepts}
+
+This chapter explains, without derivations, the quantities that appear in the input and
+in the output. The \emph{Physics manual} gives the formulas behind each of them.
+
+\section{Kinematics}
+\label{sec:kinvars}
+
+An electron of energy $E$ scatters by the angle $\theta$ and leaves with energy $E'$. The
+target nucleon (mass $M=0.938$~GeV) is at rest. From these three numbers follow
+\begin{align}
+\nu&=E-E' && \text{energy transferred to the target,}\\
+Q^2&=4EE'\sin^2\tfrac{\theta}{2} && \text{four-momentum transfer squared (``virtuality''),}\\
+x&=\frac{Q^2}{2M\nu} && \text{Bjorken scaling variable, }0<x\le1\text{ for a nucleon,}\\
+W^2&=M^2+2M\nu-Q^2 && \text{invariant mass squared of the hadronic final state,}\\
+y&=\nu/E && \text{fraction of the beam energy transferred,}\\
+\epsilon&=\Bigl[1+2\Bigl(1+\frac{\nu^2}{Q^2}\Bigr)\tan^2\frac{\theta}{2}\Bigr]^{-1}
+  && \text{polarization of the exchanged virtual photon.}
+\end{align}
+$W$ tells what the target was turned into:
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+$W=M$ ($x=1$) & elastic scattering: the nucleon stays intact\\
+$W\approx M$, broadened & quasi-elastic scattering on a nucleon bound in a nucleus\\
+$W>M+m_\pi\approx1.07$~GeV & pion production starts (``pion threshold'')\\
+$1.1\lesssim W\lesssim2$~GeV & \emph{resonance region}: $\Delta(1232)$ and higher nucleon resonances\\
+$W\gtrsim2$~GeV & \emph{deep-inelastic scattering} (DIS): scattering on quarks\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Cross sections, structure functions, asymmetries}
+\label{sec:xs}
+
+The inclusive cross section $\dd^2\sigma/\dd\Omega\,\dd E'$ (in this program: nb per
+steradian per GeV, \emph{per nucleus} of the polarized species) is, in the Born
+approximation, determined by four functions of $x$ and $Q^2$:
+\begin{itemize}
+\item two unpolarized structure functions, $F_1$ and $F_2$ (equivalently $F_2$ and the
+  ratio $R=\sigma_L/\sigma_T$ of the absorption cross sections of longitudinal and
+  transverse virtual photons);
+\item two spin structure functions, $g_1$ and $g_2$, which appear only if both the beam
+  and the target are polarized. Instead of $g_1,g_2$ one often uses the virtual-photon
+  asymmetries $A_1\approx g_1/F_1$ and $A_2$.
+\end{itemize}
+With a polarized beam and a polarized target the cross section is written as
+\begin{equation}
+\sigma=\sigma^\unp-P_bP_t\,\sigma^\pol ,
+\end{equation}
+where $P_b$ and $P_t$ are the beam and target polarizations ($\pm1$ for full polarization
+parallel or antiparallel to the reference directions). $\sigma^\unp$ is the unpolarized
+cross section and $\sigma^\pol$ the spin-dependent part, so that the experimental asymmetry
+for antiparallel and parallel spins is
+\begin{equation}
+A=\frac{\sigma^{\uparrow\downarrow}-\sigma^{\uparrow\uparrow}}
+       {\sigma^{\uparrow\downarrow}+\sigma^{\uparrow\uparrow}}
+ =\frac{\sigma^\pol}{\sigma^\unp}.
+\end{equation}
+For a target polarized along the beam this is $A_\parallel$; for a target polarized
+perpendicular to the beam, in the scattering plane, it is $A_\perp$. The program reports
+$\sigma^\unp$, $\sigma^\pol$ and $A$ for whichever orientation was requested.
+
+\begin{rcnote}[Which nucleus]
+For NH$_3$ the program computes the cross sections of the polarized protons only; for
+ND$_3$ and $^6$LiD those of the deuteron; for $^3$He those of the whole $^3$He nucleus,
+whose polarization is carried mostly by the neutron. Unpolarized material in the target
+(nitrogen, helium coolant, the $^4$He core of $^6$Li, windows) changes the measured
+asymmetry by the \emph{dilution factor}, which is not part of this program; it does,
+however, add to the radiators of the external correction.
+\end{rcnote}
+
+\section{What radiation does}
+\label{sec:radiation}
+
+\paragraph{Internal radiation} Photons emitted or absorbed in the scattering process itself
+are the \emph{internal} radiation. Two effects result:
+\begin{itemize}
+\item \emph{virtual corrections}: the exchange of an extra photon between the incoming and
+  outgoing electron (vertex correction) and the creation of virtual lepton and quark pairs
+  in the exchanged photon (vacuum polarization) multiply the Born cross section by a factor
+  $1+\delta_{VR}$, which depends logarithmically on $Q^2$;
+\item \emph{real emission}: if a photon of energy $k$ is emitted, the electron scatters at
+  different kinematics than those measured. All the processes at lower $W$ that end up at
+  the measured $(E',\theta)$ contribute: the elastic peak, the quasi-elastic peak (for
+  nuclei) and the inelastic continuum. Their contributions are called the elastic,
+  quasi-elastic and inelastic \emph{radiative tails}.
+\end{itemize}
+The emission of very soft photons and the virtual corrections are each infinite, but their
+sum is finite; the program uses the formalism of Kukhto and Shumeiko, in which the
+infinities cancel analytically and the remainder is finite.
+
+\paragraph{External radiation} Before reaching the scattering vertex the electron crosses
+the beam-line windows and part of the target; after it, the rest of the target, the target
+walls, windows and air on the way to the detector. In all this material it radiates
+bremsstrahlung (and loses a little energy by ionization). This is the \emph{external}
+radiation. Its size is set by the thickness of the material in units of the
+\emph{radiation length} $X_0$, the distance over which an energetic electron loses all but
+$1/e$ of its energy by bremsstrahlung. The thickness before the vertex is called $t_b$ and
+the thickness after it $t_a$; typical values are a few per cent of $X_0$ each
+(table~\ref{tab:radiators}). Because the energy loss before the vertex changes the
+kinematics of the scattering, $t_b$ usually matters more than $t_a$.
+
+\paragraph{The tails} Elastic scattering has a much larger cross section than inelastic
+scattering at the same angle when $Q^2$ is small. The elastic tail can therefore be larger
+than the Born cross section near the pion threshold and at small $x$ (large $y$): in the
+quick-start example (chapter~\ref{ch:quick}) the radiated cross section is 3.8 times the Born
+one at $W=1.10$~GeV. The tails carry little or no information about the structure
+functions at the measured point and must be subtracted, and their statistical fluctuation
+dilutes the measured asymmetry.
+
+\section{The approximations of the method}
+\label{sec:peaking}
+
+\paragraph{Peaking approximation} A photon emitted by an electron goes mostly along the
+direction of the incoming or of the outgoing electron. In the \emph{peaking approximation}
+the angular distribution of the photons is replaced by two sharp peaks along these two
+directions, which turns a two-dimensional integral into a one-dimensional one. The program
+can use it for the internal and for the external correction separately
+(\key{radiative\_correction.internal}, \key{.external}). The exact calculations are about 100 to 2000
+times slower; their difference from the peaking approximation is usually below $10^{-3}$ in
+$A_{\mathrm{rc}}$ (chapter~\ref{ch:syst}), and they serve to check the approximation for a
+few points.
+
+\paragraph{Models} To compute the tails the program needs the cross section at all
+kinematics below the measured point, which have not necessarily been measured. It takes
+them from the models of chapter~\ref{ch:intro} (the 2012 model set). The correction is
+therefore only as good as the models, and its uncertainty is estimated by varying them
+(chapter~\ref{ch:syst}). In an analysis one usually iterates: correct the data with a
+model, refit the model to the corrected data, and recompute the correction until it no
+longer changes.
+
+\section{The corrections}
+\label{sec:corrections}
+
+The program computes the cross sections at three levels:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Born & one-photon exchange; $\sigma_\Born$, $A_\Born$\\
+internally radiated & Born $\times(1+\delta_{VR})$ plus the three internal tails;
+  $\sigma_{\mathrm{int}}$, $A_{\mathrm{int}}$\\
+fully radiated & the internally radiated cross section folded with the energy-loss
+  distributions in $t_b$ and $t_a$; $\sigma_{\mathrm{rad}}$, $A_{\mathrm{rad}}$. This is what
+  a detector sees.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+From them it derives:
+\begin{description}[font=\normalfont\bfseries,leftmargin=1.2em]
+\item[$\delta_u$, $\delta_p$] the relative corrections of the unpolarized and polarized
+  cross sections, $\delta=\sigma_{\mathrm{rad}}/\sigma_\Born-1$ (and the same for the
+  internal level). A measured cross section is corrected as
+  $\sigma_\Born=\sigma_{\mathrm{meas}}/(1+\delta)$. $\delta_p$ becomes huge where
+  $\sigma^\pol_\Born$ crosses zero and is then useless.
+\item[$f_{\mathrm{rc}}$] the \emph{radiative dilution}: the fraction of the radiated
+  unpolarized cross section that does not come from the elastic and quasi-elastic tails,
+  \begin{equation}
+  f_{\mathrm{rc}}=\frac{\sigma^\unp_{\mathrm{rad}}-\text{(elastic and quasi-elastic tails)}}
+                     {\sigma^\unp_{\mathrm{rad}}} .
+  \end{equation}
+  The tails add events whose asymmetry has nothing to do with the structure functions at
+  the measured point; $f_{\mathrm{rc}}$ is their complement, and it acts on the measured
+  asymmetry like a dilution factor.
+\item[$A_{\mathrm{rc}}$] the additive asymmetry correction. In the prescription of SLAC E143
+  (Ref.~\cite{E143:1998}, Eq.~54), $A_\Born=A_{\mathrm{meas}}+A_{\mathrm{rc}}$ with
+  $A_{\mathrm{rc}}=A_\Born-A_{\mathrm{rad}}$ computed from the model. In the prescription of
+  the original Fortran code and of the CLAS EG1 analyses,
+  $A_\Born=A_{\mathrm{meas}}/f_{\mathrm{rc}}+A_{\mathrm{rc}}$ with
+  $A_{\mathrm{rc}}=A_\Born-A_{\mathrm{rad}}/f_{\mathrm{rc}}$. Both are reported; section~\ref{sec:correct}
+  explains the difference.
+\end{description}
+
+\section{Glossary}
+
+\begin{center}\small
+\begin{longtable}{@{}>{\bfseries}p{0.24\linewidth}p{0.70\linewidth}@{}}
+\toprule
+Born & lowest order of QED: one photon exchanged, no other photon\\
+DIS & deep-inelastic scattering, $W\gtrsim2$~GeV\\
+elastic tail & elastic scattering with emission of a photon, seen at $W>M$\\
+external RC & correction for bremsstrahlung in the material before and after the vertex\\
+internal RC & correction for photons emitted or absorbed in the scattering itself\\
+peaking approximation & photons emitted only along the incoming or outgoing electron\\
+Pauli suppression & reduction of the quasi-elastic cross section at small momentum
+  transfer, because the struck nucleon cannot go into an occupied state\\
+quasi-elastic & elastic scattering on a nucleon moving inside a nucleus\\
+radiation length $X_0$ & material thickness over which an electron's energy falls to
+  $1/e$ by bremsstrahlung; \SI{36.1}{cm} of water, \SI{8.9}{cm} of aluminium,
+  \SI{304}{m} of air\\
+radiator & material crossed by the electron; characterised by $t_b$, $t_a$ (in $X_0$) and
+  an effective atomic number $Z$\\
+$t_b$, $t_a$ & radiator thickness before and after the vertex, in units of $X_0$\\
+vertex & the point in the target where the electron scattered\\
+$x_{\mathrm{cut}}$ & radiation from hadronic states with $x'>x_{\mathrm{cut}}$ is counted
+  with the tails in $f_{\mathrm{rc}}$\\
+\bottomrule
+\end{longtable}
+\end{center}

@@ -1,0 +1,180 @@
+\chapter{Testing and validation}
+\label{ch:testing}
+
+Two kinds of tests protect the code:
+\begin{description}
+\item[Regression tests] (section~\ref{sec:regression}): complete runs whose results are
+  compared with reference results stored in the distribution. Every user can run them,
+  and every change must pass them.
+\item[Unit tests against the original Fortran] (section~\ref{sec:oracle}): each C++
+  routine compared with its Fortran twin over grids of kinematics. They need the library
+  of the Fortran reference package (folder \file{fortran} of the suite). They were the
+  basis of the validation of the translation (\emph{Translation guide}) and remain
+  available to maintainers.
+\end{description}
+
+\section{Regression tests}
+\label{sec:regression}
+
+\subsection{Running them}
+\begin{shellcode}
+$ cmake -S . -B build && cmake --build build -j8
+$ ctest --test-dir build -j4                 # all tests
+$ ctest --test-dir build -L regression -j4   # only the regression cases
+$ ctest --test-dir build -R p_variations --output-on-failure   # one case, verbose
+\end{shellcode}
+The eleven cases take about 210~s of computing time, a little over one minute with four
+parallel jobs. A summary line per case reports the largest relative deviation found:
+\begin{plaincode}
+-- p_variations: OK: 3 rows, largest relative deviation 0.00e+00 (tolerance 1.0e-05)
+\end{plaincode}
+
+\subsection{How they work}
+Each case \textit{name} is a run file and a reference result,
+\begin{plaincode}
+tests/regression/name.toml
+tests/regression/reference/name.txt
+\end{plaincode}
+For each case CTest calls the script \file{tests/regression/run\_case.cmake}, which
+\begin{enumerate}
+\item runs \code{rcslacpol\_cpp} on the run file, with the output directory
+  \file{build/regression/}\textit{name} and the data directory
+  \file{build/regression/data/};
+\item compares the new \file{results.txt} with the reference, using the tool
+  \code{compare\_results} (source in \file{tests/tools/}).
+\end{enumerate}
+The data directory is prepared once per \code{ctest} call by the test
+\code{regression\_prepare\_data} (a CTest \emph{fixture}, so that parallel cases do not
+race): it copies \file{data/} and then overlays \file{tests/data/}, which holds a neutron
+$A_1$ fit padded to 7 parameters (\bugref{B21}). The padding lets the deuteron and $^3$He
+cases run; their DIS results are a test of the code, not physics.
+
+\code{compare\_results} reads both tables, ignores the comment lines (\code{\#}: title, date,
+compiler), and compares every number. Two numbers $a$, $b$ agree if
+\begin{equation}
+|a-b|\le\tau\,\max(|a|,|b|),
+\end{equation}
+with $\tau$ the tolerance; non-numeric fields (\code{nan}, \code{inf}) must be identical, and
+the number of rows and columns must agree. The default $\tau=10^{-5}$ is ten times below the
+accuracy of the integrals ($10^{-4}$). It absorbs differences of the last bits between
+compilers and machines, but it catches any change of the physics. Set it with
+\code{-DRCSLACPOL\_REGRESSION\_TOLERANCE=...} at configuration.
+
+\subsection{The cases}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXr@{}}
+\toprule
+\textsf{\bfseries Case} & \textsf{\bfseries Covers} & \textsf{\bfseries s}\\
+\midrule
+\code{p\_res\_eg1b} & NH$_3$, EG1b radiators, resonance region, peaking/peaking & 1\\
+\code{p\_dis\_e143\_zscan} & NH$_3$, E143, DIS, averaging over vertices along the cell & 29\\
+\code{p\_dis\_e155\_arbitrary} & NH$_3$, E155, arbitrary spin direction, kinematics file with $\phi$ & 3\\
+\code{p\_variations} & transverse spin, old external code, multi-soft photons, $x_\mathrm{cut}$, CB09\_dr,
+  $R$ error, resonance $A_2$ column, DIS $A_1-1\sigma$, Soffer $g_2$, radiator scale, soft cut & 4\\
+\code{p\_fixes\_all} & E155 with all selectable fixes enabled & 3\\
+\code{p\_internal\_exact} & exact internal correction & 30\\
+\code{p\_external\_full} & full external integration, user radiator & 2\\
+\code{d\_res\_eg1b} & ND$_3$: smearing, quasi-elastic peak, Pauli suppression & 24\\
+\code{he3\_res\_fixed} & $^3$He, user radiator, resonance region, quasi-elastic tail & 29\\
+\code{he3\_dis\_fixed} & $^3$He in the DIS region (uses the padded neutron fit) & 20\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Adding a case}
+\begin{enumerate}
+\item Write \file{tests/regression/}\textit{name}\file{.toml}. Keep it short (a few points, a few
+  seconds): the purpose is coverage of code paths, not physics. Paths in it (a kinematics
+  file) are relative to \file{tests/regression/}. The output formats should include
+  \code{table}; output and data directories are set by the test.
+\item Reconfigure with \code{cmake -S . -B build}. The new case appears as the test
+  \code{regression\_}\textit{name}. Its first run fails with the message ``no reference'',
+  and it leaves the result in the file \file{results.txt} of the directory
+  \file{build/regression/}\textit{name}.
+\item Check that result (physics, status column), then store it:
+  \code{cmake --build build --target regression\_update\_references}, which copies the
+  results of every case of the last run into \file{tests/regression/reference/}.
+\end{enumerate}
+
+\subsection{When the numbers change on purpose}
+A change of the physics (a corrected defect made the default, a new model, a change of an
+integration) makes some cases fail. Then:
+\begin{enumerate}
+\item look at the deviations reported per case, and check every case that changed: the
+  differences must be explained by the change and nothing else;
+\item measure the change of $A_\mathrm{rc}$ and $f_\mathrm{rc}$ also at the kinematics of
+  interest (the examples are a good start) and document it;
+\item update the references with \code{regression\_update\_references} and commit them
+  together with the change and its explanation.
+\end{enumerate}
+The reference files are rewritten as a whole, including their comment header (run date,
+compiler), which the comparison ignores.
+
+\section{Bit identity of refactorings}
+\label{sec:bitid}
+A change that should not alter any number (renaming, moving code, comments, interfaces,
+output formatting) is checked with tolerance zero:
+\begin{shellcode}
+$ cmake -S . -B build -DRCSLACPOL_REGRESSION_TOLERANCE=0
+$ cmake --build build -j8 && ctest --test-dir build -L regression -j4
+\end{shellcode}
+With $\tau=0$ every printed value (11 significant digits) must be identical to the
+reference. Run it before and after the change on the same machine and compiler. The
+references may have been produced elsewhere, so first check that the unchanged code passes
+at $\tau=0$; if it does not, produce local references from the unchanged code before you
+start. Do not forget to restore the default tolerance afterwards.
+
+The refactorings of the translation (the renaming of all identifiers, the reorganisation
+of the folders, the plug-in interfaces) were done in steps, each checked in this way against
+a frozen build of the previous step, on more cases than the regression suite holds.
+
+\section{Unit tests against the original Fortran}
+\label{sec:oracle}
+The files \file{tests/test\_*.cpp} call each C++ function and its Fortran twin over a grid
+of kinematics and accumulate the differences. \file{tests/oracle.hpp} declares the Fortran
+routines (with \code{extern "C"} and the gfortran naming), and \file{tests/compare.hpp}
+holds the comparison and its report.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\code{test\_models\_basic} & R1998, its error, the $R_d$ correction, ALLM07\\
+\code{test\_christy\_bosted09} & Christy--Bosted 2009 inelastic and quasi-elastic, standard and ``dr'', p to nuclei\\
+\code{test\_targets} & radiator models E143, E155, EG1a, EG1b over vertex and angle grids\\
+\code{test\_sf2012} & the 2012 model set: $F_1,F_2,g_1,g_2,A_1,A_2$, deuteron, $^3$He, form factors, Pauli suppression, $A_1$ fit\\
+\code{test\_rc\_core} & the internal RC (Born, $\delta_{VR}$, tails) for all targets and both methods, the external RC (old and new code, peaking and full), the energy-loss functions; about 12 minutes\\
+\bottomrule
+\end{tabularx}
+\end{center}
+To build them, build the library of the Fortran package (\code{make lib} in the folder
+\file{fortran}) and configure with
+\begin{shellcode}
+$ cmake -S . -B build -DRCSLACPOL_ORACLE_TESTS=ON \
+        -DORACLE_LIB=/path/to/fortran/build/librcslacpol_fortran.a
+\end{shellcode}
+The tests run in \file{build/testrun/}, which receives links to the model tables (some
+Fortran routines write scratch files into their working directory). Each test prints, per
+quantity, the number of points, the largest relative difference and the largest difference
+relative to the scale of the quantity, and fails if
+\begin{equation}
+\max|C-F|\;>\;10^{-4}\,\max|F|
+\end{equation}
+over the grid. Two documented exceptions concern grid points exactly on the step of the
+Christy--Bosted deuteron smearing at $W^2=1.30$~GeV$^2$ (\bugref{B49}). The faithful
+translation (Phase~1) passed these tests with zero tolerance; the present code, in double
+precision, passes with the tolerance above. The \emph{Translation guide} gives the measured
+differences.
+
+\section{What to run when}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Change} & \textsf{\bfseries Check}\\
+\midrule
+comments, names, code moved, new output format & regression at $\tau=0$\\
+new setting with a default that keeps the old behaviour & regression at $\tau=0$, plus a case that uses the setting\\
+new model behind a new setting & regression at $\tau=0$ (default unchanged), plus a case with the new model\\
+change of numbers on purpose & regression (expected failures explained), new references, documentation\\
+change in a routine with a Fortran twin & also the unit tests, if available\\
+\bottomrule
+\end{tabularx}
+\end{center}

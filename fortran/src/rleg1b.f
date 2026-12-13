@@ -1,0 +1,493 @@
+
+
+      SUBROUTINE RLEG1B(RADA,RADB,X,Y,Z,THA,PHIA,I)
+*************************************************************
+* Model for CLAS EG1B
+* RADA & RADB are target radiation lengths for 
+* EG1 target before (RADB) and after (RADA) scattering.
+*
+* (THA,PHIA) are the horizontal and vertical angles in radians 
+*  for scattered electrons. PHIA is zero at positive x axis and 
+*  goes in clockwise direction. THETA is 0 at downstream Z and 
+* goes in counterclockwise dirextion.
+*
+* (X,Y,Z) defines the scattering point in cm.  The EG1 Proton
+* and deuteron targets are centered at -55.0 cm in Z.  
+* 
+* Z is defined as downstream, X is to the left and Y straight up
+*
+* I = 1(ND3 target)
+*     2(NH3 target)
+*     3(carbon target)
+*     4(empty target)
+*      
+* Based on T.J. Liu's radlength.f subroutine written for the 
+* E143 target model from May94. Modified by  Al Tobias Jun97
+* RADA was rewritten to fit the HallB target system.
+* April 2000 RHF	
+* JUNE 2000 modified program so that instead of 1 cm total of
+* helium in banjo there is only 0.5 total, 0.25cm before and 
+* after target entrance and exit windows.  This is in 
+* contradiction with existing Hall-B target schematic but 
+* believed to be more realistic
+**************************************************************
+ 
+        IMPLICIT NONE
+        INTEGER I,N
+        REAL*8 RADA, RADB, Z, X, Y, THA, PHIA 
+        REAL*8 CHAMBERL, CHAMBERR, WALLT, CARBONL
+        REAL*8 BEAMENTERRL, HEATSLDBRL, BANJOENTRL
+        REAL*8 TARGETENTRL, HELIUMENTRL, TARGETEXITRL
+        REAL*8 HELIUMEXITRL, BANJOEXITRL, FOURKSLDRL1
+        REAL*8 FOURKSLDRL2, FOURKSLDRL3, HUNKSLDRL1 
+        REAL*8 HUNKSLDRL2, HUNKSLDRL3, SUPERINSRL1
+        REAL*8 SUPERINSRL2, OVCEXITRL, NMRXO, NMRD, CEREXD
+        REAL*8 LHED, NH3D, ND3D, CARBOND, ALD, KAPTOND
+        REAL*8 PCTFED, AIRD, MYLARD, HEGASD, POLYD
+        REAL*8 LHEXO, NH3XO, ND3XO, CARBONXO, ALXO, CEREXXO 
+        REAL*8 KAPTONXO, PCTFEXO, AIRXO, MYLARXO, POLYXO
+        REAL*8 FND3, FNH3, TARGETEXITZ, CARBONEXITZ
+        REAL*8 BANJOEXITZ, BANJOEXITR, FOURKSLDZ
+        REAL*8 FOURKSLDR1, FOURKSLDR2, HUNKSLDZ
+        REAL*8 HUNKSLDR1, HUNKSLDR2, SUPERINSZ
+        REAL*8 SUPERINSR, SUPERINSR1, OVCEXITZ, OVCEXITR 
+        REAL*8 LT, RADXY1, R, HYPOT, RTRI, ROUT, RWALL, RIN 
+        REAL*8 LIN, LWALL, LOUT, POLTARGETRL, THETATRI
+        REAL*8 EMPTYTARGETRL, CARBONTARGETRL, FOURKSLDR
+        REAL*8 HUNKSLDR, NMRT, RNMR, LNMR
+        REAL*8 CUXO, CUD, FEPXO, FEPD
+        REAL*8 MINICUPENTRL, MINICUPEXITRL, MINICUPDIAM
+
+        DIMENSION RPART(6,2) ! ARRAY WHICH HOLDS THE Z and RADIUS  VALUES
+			     ! OF THE PARTICLE AT EACH OUTGOING TARGET LAYER
+        REAL*8 RPART
+	
+
+C   FOLLOWING ARE CONSTANTS. RADLENGTHS FOR BEAM ENTRANCE WINDOW(BEAMENTRL),
+C   HEATSHIELD WINDOW ENTRANCE WINDOW(HEATSLDBRL), BANJO ENTRANCE WINDOW(BANJOENTRL),
+C   HELIUM IN BETWEEN TARGET CELL AND BANJO WINDOW(HELIUMENTRL), AND THE TARGET 
+C   CELL ENTRANCE WINDOW(TARGETENTRL) 
+
+C   KNOWN RADIATION EXPONENTS DEFINED FOR WINDOWS ETC. Calculated by taking X0/rho to get 
+C   radiation length=L. Then take thickness of material divided by this L to get answer. 
+
+        BEAMENTERRL   =0.0008     ! upstream vacuum vessel entrance window = 71 microns Alum
+        HEATSLDBRL    =0.0000113  ! heat shield entrance window = 10 microns Alum
+	BANJOENTRL    =0.0008     ! banjo entrance window = 71 microns Alum
+        MINICUPENTRL  =0.000445   ! Kapton entrance to the mini-cup = 127 microns
+        TARGETENTRL   =0.0000124  ! entrance window for target cell = 11  microns Alum
+	HELIUMENTRL   =0.000384   ! includes 0.25 cm of He4 before target cell entrance window
+ckag11	TARGETEXITRL  =0.000158   ! kapton exit window for target cell = 45 microns
+	TARGETEXITRL  =0.000176   ! kapton exit window for target cell = 50 microns
+        MINICUPEXITRL =0.000445   ! Kapton exit from the mini-cup = 127 microns
+	HELIUMEXITRL  =0.000384   ! INCLUDES 0.25 CM OF HE4 AFTER TARGET CELL EXIT WINDOW
+	BANJOEXITRL   =0.0008     ! BANJO EXIT WINDOW = 71 MICRONS OF ALUM
+ckag11	BANJOEXITRL   =0.00108     ! BANJO EXIT WINDOW = 71 MICRONS OF ALUM + 80 microns kapton (after run 27994)
+	FOURKSLDRL1   =0.00022    ! INNER WINDOW ON 4KSHIELD = 20 MICRONS OF ALUM
+	FOURKSLDRL2   =0.0012     ! INNER AND OUTER OVERLAP + 0.04mm ALUM/MYLAR TAPE
+	FOURKSLDRL3   =0.00084    ! OUTER PART OF 4KSHIELD = 75 MICRONS OF ALUM
+	HUNKSLDRL1    =0.00022    ! INNER PART OF 100KSHIELD = 20 MICRONS OF ALUM
+	HUNKSLDRL2    =0.00136    ! INNER AND OUTER OVERLAP + 0.04mm OF MYLAR TAPE
+	HUNKSLDRL3    =0.001      ! OUTER PART OF 100KSHIELD = 3X30 MICRONS
+	SUPERINSRL1   =0.000001   ! INNER RADIUS IS JUST ONE SHEET OF ALUM/MYLAR
+	SUPERINSRL2   =0.0000362  ! OUTER PART IS 13 SHEERS OF ALUM/MYLAR & CEREX INSULATION
+	OVCEXITRL     =0.0031     ! OVC EXIT WINDOW = 280 MICRONS OF ALUM (???)
+
+C    DIMENSIONS OF EG1 TARGET CHAMBERS
+
+        CHAMBERL= 1.0    !INNER LENGTH OF TARGET CHAMBER IN CM
+        CHAMBERR= 0.73   !INNER RADIUS OF TARGET CHAMBER IN CM
+        WALLT= 0.02	 !WALL THICKNESS OF CHAMBER (AVERAGE)
+	CARBONL=0.227    !THICKNESS OF CARBON TARGET
+	NMRT =0.00838    !EFFECTIVE THICKNESS OF NMR COILS=83.8 microns
+        MINICUPDIAM=1.9  !MINICUP DIAMETER IN CM (0.45cm before and after target)
+
+C   DENSITIES OF VARIOUS TARGET MATERIALS (rho g/cm3)	
+
+        LHED=.145        !DENSITY OF LHE
+        NH3D=.917        !DENSITY OF NH3
+        ND3D= 1.056      !DENSITY OF ND3
+        CARBOND=2.265    !DENSITY OF CARBON        
+        ALD=2.7		 !DENSITY OF ALUMINUM
+        KAPTOND=1.42 	 !DENSITY OF KAPTON
+	PCTFED=2.2	 !DENSITY OF PCTFE (insert teflon rho)
+        AIRD=.00129      !DENSITY OF AIR 
+	MYLARD= 1.39	 !DENSITY OF MYLAR (ignore aluminum)
+	CEREXD= 1.58	 !DENSITY OF CEREX (calc by mylar ratio)
+	CUD = 8.96       !DENSITY OF COPPER
+	FEPD =2.2        !DENSITY OF FEP (insert teflon rho) 
+	NMRD =6.391      !DENSITY OF NMR = 0.38*FEPD+0.62*CUD
+				
+C   RADIATION CONSTANTS OF VARIOUS TARGET MATERIALS (Xo g/cm2)
+
+        LHEXO=94.32      !X0 OF LHE
+        NH3XO=43.26      !X0 OF NH3
+        ND3XO=50.5002    !X0 OF ND3 
+        CARBONXO=42.70   !X0 OF CARBON 
+        ALXO=24.01       !X0 OF ALUMINUM
+        KAPTONXO=40.56	 !XO OF KAPTON
+	PCTFEXO=34.84	 !XO OF PCTFE (teflon0
+        AIRXO=36.66      !XO OF AIR
+	MYLARXO=39.95    !XO OF MYLAR 
+	CEREXXO= 45.4	 !XO FOR CEREX
+        CUXO= 12.8616    !XO FOR CU
+	FEPXO=37.84      !XO FOR FEP (teflon)
+	NMRXO=0.38*FEPXO+0.62*CUXO        !XO FOR NMR
+
+C   PACKING FRACTIONS OF LID and NH3 TARGET MATERIALS (ratio < 1)
+
+        FND3=.58         !PACKING FRACTION OF ND3 
+        FNH3=.58         !PACKING FRACTION OF NH3 
+C   Rob Fersch finds an average packing fraction of 0.58 (Method 1) and 0.59
+C   (Method 2) with a sigma of 0.03 in each case.  See Thesis Table 5.9, which
+C   divides the experiment into 11 periods of different beam energy/torus combos.
+
+C   DIMENSIONS OF THE EXIT WINDOWS AND LAYERS (cm) 
+C   THE OUTER RADIUS OF ALL THE LAYERS ARE CALCULATED BY
+C   TAKING THE Z DISTANCE FROM THE UPSTREAM TARGETFACE (-55.5)
+C   TO THE LAYER AND MULTIPLYING IT BY TAN(55). THIS DONE SINCE
+C   I AM CERTAIN THE ACCEPTANCE OF THE MAGNET IS 50 DEGREES (55 
+C   JUST GIVES A LITTLE ROOM FOR ALIGNMENT ERRORS). 
+	
+	TARGETEXITZ =-54.5 !LOCATION OF TARGET EXIT WINDOW ON Z AXIS
+	CARBONEXITZ =-55.5 + CARBONL  !LOCATION OF CARBON EXIT ON Z
+	BANJOEXITZ =-54.25  !location of BANJO exit window on Z axis
+	BANJOEXITR =2.1    !radius of acceptance for banjo exit window.
+	FOURKSLDZ  =-46.0  !LOCATION OF 4KSHIELD ON Z AXIS
+	FOURKSLDR = 12.9   !OUTER RADIUS OF 4KSHIELD
+	FOURKSLDR1 =2.05   !RADIUS OF INNER FOIL WINDOW	
+	FOURKSLDR2 =2.55   !OUTER RADIUS  OF TAPE/FOILWINODW ON 4KSHIELD
+	HUNKSLDZ =-36.0    !LOCATION OF 100KSHIELD ON Z AXIS
+	HUNKSLDR = 27.1    !OUTER RADIUS OF 100K SHIELD
+	HUNKSLDR1 =2.55    !RADIUS OF INNER WINDOW	
+	HUNKSLDR2 =3.8     !OUTER RADIUS OF TAPE/FOILWINDOW ON 100KSHIELD
+	SUPERINSZ =-35.0   !LOCATION OF SUPERINSULATIOND ON Z AXIS
+	SUPERINSR = 27.1   !OUTER RADIUS OF SUPERINSUALTION 
+	SUPERINSR1 = 3.5   !RADIUS OF HOLE CUT IN ALL SHEETS EXCEPT ONE
+	OVCEXITZ =-30.6    !location of the OVC exit window on z axis
+	OVCEXITR =34.8     !radius of acceptance for OVC window
+	
+
+C   CREATE AND FILL ARRAY FOR SCATTERED PARTICLE LOCATION
+	
+	IF (I.EQ.3) THEN
+		RPART(1,1) = -55.5 + CARBONL !Z DIM OF THE CARBON EXIT WINDOW
+	ELSE 
+		RPART(1,1) = -54.5   !Z dim of target exit window
+	ENDIF
+	RPART(2,1) = -54.25   !Z dim of banjo exit window
+	RPART(3,1) = -46.0   !Z dim of 4k shield
+	RPART(4,1) = -36.0   !Z dim of 100K shield
+	RPART(5,1) = -35.0   !Z dim of super insulation
+	RPART(6,1) = -30.6   !Z dim of OVC exit window
+
+        N=1
+	DO WHILE (N.LT.7)
+	  RPART(N,2) = RADXY1(THA,PHIA,X,Y,Z,RPART(N,1))
+C          print *,tha,phia,x,y,z
+C          print *,RPART(N,1)
+	  N=N+1
+	END DO
+	
+C        print *,rpart
+
+C   INITIALIZE OUTPUTS
+
+        RADA=0.0
+        RADB=0.0
+
+
+C   TESTS TO SEE IF GIVEN SCATTERING POINT LIES WITHIN TARGET
+C   NEED FIND OUT IF Z=0 IS ACTUALLY AT BACK OF TARGET OR CENTER
+C   OF NH3 TARGET (RIGHT NOW I AM ASSUMING CENTER IS Z=-55)
+
+	IF (I .EQ. 3) THEN
+	        R=(X**2+Y**2)**0.5
+                IF (R .GT. CHAMBERR) THEN
+      	          WRITE(*,*) 'ERROR:SCATTERING POINT OUTSIDE C12 TARGET'
+                  GO TO 200
+                ENDIF
+                IF (Z .LT. (-55.-CHAMBERL/2)) THEN
+                  WRITE(*,*) 'ERROR:SCATTERING POINT OUTSIDE C12 TARGET'
+                  GO TO 200
+                ENDIF
+                IF (Z .GT.(-55.-CHAMBERL/2+CARBONL)) THEN		  
+                  WRITE(*,*) 'ERROR:SCATTERING POINT OUTSIDE C12 TARGET'
+                  GO TO 200
+	        ENDIF
+	ENDIF
+
+	R=(X**2+Y**2)**0.5
+        IF (R .GT. CHAMBERR) THEN
+           WRITE(*,*)  'ERROR:SCATTERING POINT OUTSIDE TARGET[1,2,4]'
+           GO TO 200
+	 ENDIF
+        IF (Z .GT. (-55.+CHAMBERL/2)) THEN
+           WRITE(*,*)  'ERROR:SCATTERING POINT OUTSIDE TARGET[1,2,4]'
+           GO TO 200
+	 ENDIF
+        IF (Z .LT. (-55.-CHAMBERL/2)) THEN
+           WRITE(*,*)  'ERROR:SCATTERING POINT OUTSIDE TARGET[1,2,4]'
+           GO TO 200
+	 ENDIF
+
+
+C   RADB CONTRIBUTION FROM BEAM ENTRANCE WINDOW IN OVC,HEAT SHIELD WINDOW,
+C   BANJO ENTRANCE WINDOW,LIQUID HELIUM AND THE TARGET ENTRANCE WINDOWS.
+
+	RADB=BEAMENTERRL+HEATSLDBRL+BANJOENTRL+MINICUPENTRL+HELIUMENTRL+TARGETENTRL
+	
+C  LT IS THE DISTANCE THE ELECTRON TRAVERSED IN THE TARGET BEFORE SCATTERING
+	
+	LT = ABS(-55.5-Z)
+
+C   FOLLOWING RADB FROM ND3+HELIUM CONTRIBUTION
+
+        IF (I .EQ. 1) THEN
+        RADB=RADB+LT*FND3*ND3D/ND3XO+LT*(1-FND3)*LHED/LHEXO
+
+C   FOLLOWING RADB FROM NH3+HELIUM CONTRIBUTION
+ 
+        ELSEIF (I .EQ. 2) THEN
+        RADB=RADB+LT*FNH3*NH3D/NH3XO+LT*(1-FNH3)*LHED/LHEXO
+
+C   FOLLOWING RADB FROM CARBON TARGET
+
+        ELSEIF(I .EQ. 3) THEN
+        RADB=RADB+LT*CARBOND/CARBONXO
+          
+C   FOLLOWING RADB FROM EMPTY TARGET
+
+        ELSEIF (I .EQ. 4) THEN
+        RADB=RADB+LT*LHED/LHEXO
+
+C   ERROR MESSEGE FOR WRONG FLAG VALUE FOR I
+
+	ELSE 
+	WRITE(*,*) 'ERROR:INVALID FLAG (I=1to4 only)' 
+        GO TO 200 
+	ENDIF
+
+
+C   DETERMINE THE TARGET RADIATION LENGTH OF TARGET AND HELIUM
+C   IN TARGET
+
+	IF (I .EQ. 1) THEN
+		POLTARGETRL=FND3*(ND3D/ND3XO)+(1-FND3)*(LHED/LHEXO)
+	ELSEIF (I .EQ. 2) THEN
+		POLTARGETRL=FNH3*(NH3D/NH3XO)+(1-FNH3)*(LHED/LHEXO)
+	ELSEIF (I .EQ. 3) THEN
+		CARBONTARGETRL=CARBOND/CARBONXO
+	ELSEIF (I .EQ. 4) THEN
+		EMPTYTARGETRL=LHED/LHEXO
+	ENDIF
+		         
+
+C  START CALCULATING RADA WITH TARGET EXIT WINDOW
+C  R IS THE RADIUS FROM THE X,Y=0  POINT IN X-Y PLANE 
+C  OF THE SCATTERED PARTICLE. 
+
+	IF (I.NE.3) THEN
+	  IF (RPART(1,2).LT.CHAMBERR) THEN
+	    RADA = RADA + POLTARGETRL*ABS(TARGETEXITZ-Z)/ABS((COS(THA)*COS(PHIA))) 
+     >             + TARGETEXITRL/ABS((COS(THA)*COS(PHIA)))
+         ELSE IF (RPART(1,2).LT.(CHAMBERR + WALLT)) THEN
+	    R = (X**2 +Y**2)**0.5                 
+	    RTRI = RPART(1,2)-R
+	    HYPOT = ((TARGETEXITZ-Z)**2 +RTRI**2)**0.5
+            THETATRI = ASIN(RTRI/HYPOT)
+	    RWALL = RPART(1,2)-CHAMBERR
+	    LWALL= RWALL/SIN(THETATRI)
+	    LIN = HYPOT - LWALL
+	    RADA = RADA + POLTARGETRL*LIN + (PCTFED/PCTFEXO)*LWALL 
+     >             + TARGETEXITRL/ABS((COS(THA)*COS(PHIA)))
+	       ELSE IF (RPART(1,2).LT.(CHAMBERR + WALLT + NMRT)) THEN 
+	         R = (X**2 +Y**2)**0.5                 
+                 RTRI = RPART(1,2)-R
+	         HYPOT = ((TARGETEXITZ-Z)**2 +RTRI**2)**0.5
+                 THETATRI = ASIN(RTRI/HYPOT)
+                 RNMR = RPART(1,2) - CHAMBERR - WALLT
+                 LNMR = RNMR/SIN(THETATRI)
+                 RWALL = RPART(1,2)-CHAMBERR 
+                 LWALL= RWALL/SIN(THETATRI) - LNMR
+                 LIN = HYPOT - LWALL - LNMR
+                 RADA = RADA + POLTARGETRL*LIN + (PCTFED/PCTFEXO)*LWALL 
+     >              +(NMRD/NMRXO)*LNMR
+                    ELSE 
+                      R = (X**2 +Y**2)**0.5                 
+                      RTRI = RPART(1,2)-R
+                      HYPOT = ((TARGETEXITZ-Z)**2 +RTRI**2)**0.5
+                      THETATRI = ASIN(RTRI/HYPOT)
+                      ROUT = RPART(1,2)-(CHAMBERR+WALLT+NMRT)
+                      LOUT = ROUT/SIN(THETATRI)
+                      RNMR = RPART(1,2) - CHAMBERR - WALLT
+                      LNMR = RNMR/SIN(THETATRI) - LOUT
+                      RWALL = RPART(1,2)-CHAMBERR      		
+                      LWALL= RWALL/SIN(THETATRI) - LNMR -LOUT
+                      LIN = HYPOT - LWALL - LNMR - LOUT
+                      RADA = RADA + POLTARGETRL*LIN 
+     >                 + (PCTFED/PCTFEXO)*LWALL
+     >                 +  (NMRD/NMRXO)*LNMR + (LHED/LHEXO)*LOUT
+                    ENDIF
+               ENDIF
+
+*	 print *, 'target and exit window is ',rada
+
+	IF (I.EQ.3) THEN
+	  IF (RPART(1,2).LT.CHAMBERR) THEN
+	    RADA = RADA + POLTARGETRL*ABS(CARBONEXITZ-Z)/ABS(COS(THA)*COS(PHIA))
+     >             + TARGETEXITRL/ABS(COS(THA)*COS(PHIA))
+	  ELSE IF (RPART(1,2).LT.(CHAMBERR + WALLT)) THEN
+	    R = (X**2 +Y**2)**0.5                 
+	    RTRI = RPART(1,2)-R
+	    HYPOT = (ABS(CARBONEXITZ-Z)**2 +RTRI**2)**0.5
+            THETATRI = ASIN(RTRI/HYPOT)
+	    RWALL = RPART(1,2)-CHAMBERR
+	    LWALL= RWALL/SIN(THETATRI)
+	    LIN = HYPOT - LWALL
+	    RADA = RADA + POLTARGETRL*LIN + (PCTFED/PCTFEXO)*LWALL 
+     >             + TARGETEXITRL/ABS(COS(THA)*COS(PHIA))
+	  ELSE
+	    R = (X**2 +Y**2)**0.5                 
+	    RTRI = RPART(1,2)-R
+	    HYPOT = (ABS(TARGETEXITZ-Z)**2 +RTRI**2)**0.5
+            THETATRI = ASIN(RTRI/HYPOT)
+	    ROUT = RPART(1,2)-(CHAMBERR+WALLT)
+            LOUT = ROUT/SIN(THETATRI)
+	    RWALL = RPART(1,2)-CHAMBERR      		
+	    LWALL= RWALL/SIN(THETATRI) - LOUT
+	    LIN = HYPOT - LWALL -LOUT
+	    RADA = RADA + POLTARGETRL*LIN + (PCTFED/PCTFEXO)*LWALL + (LHED/LHEXO)*LOUT
+          ENDIF
+	ENDIF
+       
+
+C   ADD HELIUM AND BANJO WINDOW CONTRIBUTION TO RADA
+C   ALWAYS INCLUDE A CUT ON PARTICLE OUTSIDE RADIUS OF WINDOW
+	  
+	 IF (I .NE. 3) THEN
+            IF (RPART(2,2).GT.BANJOEXITR) THEN 
+	     WRITE(*,*) 'PARTICLE OUTSIDE OF BANJO EXIT WINDOW RANGE'
+	     GO TO 200
+	    ELSE
+	     R = (X**2+Y**2)**0.5
+	     HYPOT = ((RPART(2,2)-R)**2+(BANJOEXITZ-Z)**2)**0.5
+	     LIN = ((RPART(1,2)-R)**2+(TARGETEXITZ-Z)**2)**0.5
+	     LOUT = HYPOT - LIN
+	     RADA = RADA + ((BANJOEXITRL+MINICUPEXITRL)/ABS(COS(THA)*COS(PHIA))) + LOUT*LHED/LHEXO 
+	    ENDIF
+	ENDIF
+        
+*        print *, 'helium and banjo exit window is ',rada
+
+	IF (I.EQ.3) THEN
+	    IF (RPART(2,2).GT. BANJOEXITR) THEN
+	     WRITE(*,*) 'PARTICLE OUTSDIE OF BANJO EXIT WINDOW RANGE'
+	     GO TO 200
+	    ELSE
+	     R = (X**2+Y**2)**0.5
+	     HYPOT = ((RPART(2,2)-R)**2+(BANJOEXITZ-Z)**2)**0.5
+	     LIN = ((RPART(1,2)-R)**2+(CARBONEXITZ-Z)**2)**0.5
+	     LOUT = HYPOT - LIN
+	     RADA = RADA+((BANJOEXITRL+MINICUPEXITRL)/ABS((COS(THA)*COS(PHIA)))
+     >          + LOUT*LHED/LHEXO) 
+	    ENDIF
+	ENDIF
+
+C   ADD 4K SHIELD WINDOW CONRIBUTION TO RADA 
+
+	IF (RPART(3,2).GT.FOURKSLDR) THEN
+	  WRITE(*,*) 'PARTICLE OUTSDIE OF 4K SHIELD WINDOW RANGE'
+	  GO TO 200
+	ELSE
+          IF (RPART(3,2) .LT. FOURKSLDR1) THEN
+	    RADA = RADA + FOURKSLDRL1/ABS(COS(THA)*COS(PHIA))
+	  ELSE 
+	    IF (RPART(3,2) .LT. FOURKSLDR2) THEN
+	      RADA = RADA + FOURKSLDRL2/ABS(COS(THA)*COS(PHIA))
+	    ELSE
+	      RADA = RADA + FOURKSLDRL3/ABS(COS(THA)*COS(PHIA))
+	    ENDIF
+          ENDIF
+        ENDIF
+  
+*        print *, '4kshield is ',rada
+
+C   ADD 100K SHIELD WINDOW CONTRIBUTION RADA
+
+	IF (RPART(4,2) .GT. HUNKSLDR) THEN
+	 WRITE(*,*) 'PARTICLE OUTSDIE OF 100K SHIELD RANGE'
+	 GO TO 200
+	ELSE
+          IF (RPART(4,2) .LT. HUNKSLDR1) THEN
+	    RADA = RADA + HUNKSLDRL1/ABS(COS(THA)*COS(PHIA))
+	  ELSE 
+	    IF (RPART(4,2) .LT. HUNKSLDR2) THEN
+	      RADA = RADA + HUNKSLDRL2/ABS(COS(THA)*COS(PHIA))
+	    ELSE
+	      RADA = RADA + HUNKSLDRL3/ABS(COS(THA)*COS(PHIA))
+	    ENDIF
+          ENDIF
+        ENDIF
+
+*       print *, '100kshield is ',rada
+
+C   ADD SUPERINSULATION CONTRIBUTION RADA
+
+	IF (RPART(5,2) .GT. SUPERINSR) THEN
+	 WRITE(*,*) 'PARTICLE OUTSDIE OF SUPERINSULATION RANGE'
+	 GO TO 200
+	ELSE
+          IF (RPART(5,2) .LT. SUPERINSRL1) THEN
+	    RADA = RADA + SUPERINSRL1/ABS(COS(THA)*COS(PHIA))
+	  ELSE 
+	    RADA = RADA + SUPERINSRL2/ABS(COS(THA)*COS(PHIA))
+          ENDIF
+        ENDIF
+
+*        print *, 'superinsulation is ',rada
+
+C   ADD OVC WINDOW CONTRIBUTION RADA
+
+	IF (RPART(6,2).GT.OVCEXITR) THEN
+	 WRITE(*,*) 'PARTICLE OUTSDIE OF OVC WINDOW RANGE'
+	 GO TO 200
+	ELSE
+	 RADA = RADA + OVCEXITRL/ABS(COS(THA)*COS(PHIA))
+        ENDIF
+
+*        print *, 'OVC contribution is ',rada
+
+C   ADD PATHLENGTH THROUGH REGION TWO OF CLAS
+C   THIS WAS CALCULATED BY ASSUMING ONE PATHLENGTH
+C   THROUGH CLAS = 2.5 METERS.  O.5 OF THAT IS THROUGH
+C   THE DRIFT CHAMBERS WHICH ARE COMPOSED OF 90% ARGON AND
+C   10% C02.  THE OTHER 2M IS ASSUMED TO BE AIR.
+
+	RADA = RADA + 0.01143
+
+*        print *, 'CLAS is ',rada
+
+200     END
+        
+
+C   DEFINE THE FUNCITON RADXY1(THA,PHIA,Z,ZPLANE,X,Y) 
+C   RADXY1 IS DEFINED AS THE DISTANCE OF THE SCATTERED PARTICLE
+C   FROM THE XY ORIGIN IN THE LAYER SPECIFIED IN THE XY PLANE.
+
+	REAL*8 FUNCTION RADXY1(THA,PHIA,X,Y,Z,ZPLANE)
+	IMPLICIT NONE
+	REAL*8 THA,PHIA,ZPLANE,Z,X,Y,XPLANE,YPLANE
+        
+	XPLANE=(((ZPLANE-Z)*TAN(THA))+ X)
+	YPLANE=(((ZPLANE-Z)*TAN(PHIA))+ Y)
+        RADXY1=SQRT((XPLANE**2)+(YPLANE**2))
+
+	RETURN
+	END FUNCTION
+
+
+
+
+
+

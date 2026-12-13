@@ -1,0 +1,374 @@
+\chapter{Worked examples}
+\label{ch:examples}
+
+The directory \file{examples/} contains seven complete examples. Each one is run from its
+own directory (file names in a run file are relative to the working directory):
+\begin{shellcode}
+$ cd examples/02_proton_dis
+$ rcslacpol_cpp e143_nh3.toml
+\end{shellcode}
+Example~1 is the quick start of chapter~\ref{ch:quick}. The run times quoted are for one
+core of a recent desktop computer. The numbers printed below are those of the reference
+build; another compiler can change the last digits.
+
+\section{Example 2: a proton target in deep-inelastic scattering}
+\label{sec:ex2}
+
+Kinematics of the SLAC E143 experiment: a 9.7~GeV beam on NH$_3$, spectrometers at
+$4.5^\circ$ and $7^\circ$, with the radiators of the E143 target. The points are read from
+a kinematics table. Run file \file{e143\_nh3.toml}:
+\begin{tomlcode}
+[run]
+title          = "E143-like NH3, DIS, longitudinal"
+output_dir     = "e143_out"
+output_formats = ["table", "csv"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model           = "E143"
+vertex_sampling = "center"
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+x_cut    = 0.99                 # radiation from x' > 0.99 is counted as tail in f_rc
+
+[models]
+g2 = "wandzura_wilczek"
+
+[kinematics]
+file = "e143_kinematics.dat"
+\end{tomlcode}
+Kinematics file \file{e143\_kinematics.dat}:
+\begin{plaincode}
+# E_GeV   Eprime_GeV   theta_deg
+# Kinematics table: the first comment line must contain only column names.
+# Spectrometer at 4.5 deg
+  9.7     3.0          4.5
+  9.7     5.0          4.5
+  9.7     7.0          4.5
+# Spectrometer at 7 deg
+  9.7     3.0          7.0
+  9.7     5.0          7.0
+  9.7     7.0          7.0
+\end{plaincode}
+Output (6~s):
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+ WARNING: End of file reading .../data/disa1n_fit_param.dat (the DIS A1 fit needs 7 parameters).
+ WARNING: neutron DIS A1 fit unavailable (defect B21); it does not enter proton (NH3) results.
+ --- RCSLACPOL: input e143_nh3.toml (TOML run file) ---
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    9.700    4.500   0.0143   0.1794    1.92939    1.33982  0.57382   0.005051     1.46   (1/6)
+     2    9.700    4.500   0.0339   0.2990    0.78639    0.54741  0.80541   0.004103     1.04   (2/6)
+     3    9.700    4.500   0.0826   0.4186    0.29372    0.33610  0.89043  -0.000823     0.54   (3/6)
+     4    9.700    7.000   0.0345   0.4338    1.10272    0.71588  0.73684   0.009947     1.19   (4/6)
+     5    9.700    7.000   0.0820   0.7230    0.40590    0.36394  0.91425   0.001757     0.82   (5/6)
+     6    9.700    7.000   0.1998   1.0122    0.02323   -0.00959  0.96019   0.002326     0.50   (6/6)
+ --- done: 6 points in 5.6 s; files: e143_out/results.txt e143_out/results.csv e143_out/run_info.toml
+\end{plaincode}
+The warning concerns the incomplete neutron $A_1$ fit of the data tables
+(section~\ref{sec:data}); for a proton target it has no effect.
+
+What the numbers show:
+\begin{itemize}
+\item The radiators are those of the E143 target (columns 14--15 of \file{results.txt}):
+  $t_b=0.0264\,X_0$, $t_a=0.0473\,X_0$ at $4.5^\circ$ and $0.0401\,X_0$ at $7^\circ$.
+\item At small $x$ (large $y=\nu/E$) the elastic tail dominates: at point~1 ($x=0.014$,
+  $y=0.69$) the radiated cross section is 2.9 times the Born one, the internal elastic tail
+  alone is 0.73 times the Born cross section, and $f_{\mathrm{rc}}=0.57$.
+\item The additive correction $A_\Born-A_{\mathrm{rad}}$ lies between $-0.001$ and $0.010$; it
+  is largest at small $x$, where the polarized elastic tail and the vertex correction
+  change the asymmetry most.
+\end{itemize}
+
+\section{Example 3: a polarized deuteron in the resonance region}
+\label{sec:ex3}
+
+ND$_3$ with the EG1b radiators, three points in the resonance region. Run file
+\file{nd3\_resonance.toml}:
+\begin{tomlcode}
+[run]
+title          = "EG1b-like ND3, resonance region"
+output_dir     = "nd3_out"
+output_formats = ["table", "csv"]
+
+[target]
+material           = "ND3"
+polarization       = "longitudinal"
+fermi_momentum_GeV = 0.050        # k_F for the Pauli suppression of the quasi-elastic peak
+
+[geometry]
+model = "EG1b"
+
+[models]
+quasielastic_suppression = "tsai"
+
+[kinematics.grid]
+beam_energy_GeV = [2.3]
+theta_deg       = [20.0]
+W_GeV           = [1.23, 1.52, 1.70]   # Delta(1232), second and third resonance regions
+\end{tomlcode}
+Output (about 2 minutes):
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    2.300   20.000   0.4286   0.4744   -0.18528   -0.24234  0.99848  -0.007236    22.64   (1/3)
+     2    2.300   20.000   0.2063   0.3717    0.02891   -0.20916  0.99749   0.016356    44.00   (2/3)
+     3    2.300   20.000   0.1288   0.2970    0.13178    0.10320  0.99278   0.000420    59.78   (3/3)
+\end{plaincode}
+\begin{itemize}
+\item A deuteron point takes 20--60~s instead of 0.1~s for the proton: the structure
+  functions of the deuteron are computed by averaging those of the proton and the neutron
+  over the momentum distribution of the nucleons in the deuteron (Fermi smearing), and the
+  radiative integrals call them many times.
+\item $f_{\mathrm{rc}}$ is close to 1 because the deuteron elastic peak is small at these
+  $Q^2$ (its tail is 0.25~nb/(sr\,GeV) at point~1, against a Born cross section of
+  1191~nb/(sr\,GeV)).
+\end{itemize}
+\begin{rcnote}[The quasi-elastic tail of the deuteron]
+For ND$_3$ the quasi-elastic peak is part of the smeared deuteron structure functions, so
+its radiative tail is contained in the \emph{inelastic} tail (column
+\code{tail\_inelastic\_*}), and the column \code{tail\_quasielastic\_*} is zero. As a
+consequence $f_{\mathrm{rc}}$ does \emph{not} remove the quasi-elastic tail for ND$_3$. For
+LiD the quasi-elastic tail is computed separately \emph{and} contained in the smeared
+structure functions, i.e.\ counted twice. Both are properties of the original code
+(\bugref{B30}, \bugref{B31}); the Physics manual discusses them.
+\end{rcnote}
+Points above $W\approx1.85$~GeV cannot be computed for the deuteron with the archived
+tables (section~\ref{sec:data}).
+
+\section{Example 4: a user-defined radiator and a transversely polarized $^3$He target}
+\label{sec:ex4}
+
+When the experiment is not one of the built-in geometries, the radiators are given as two
+thicknesses. Here a $^3$He target polarized perpendicular to the beam (the asymmetry is
+$A_\perp$). Run file \file{he3\_transverse.toml}:
+\begin{tomlcode}
+[run]
+title          = "3He, transverse, fixed radiator"
+output_dir     = "he3_out"
+output_formats = ["table", "csv"]
+
+[target]
+material           = "3He"
+polarization       = "transverse"
+fermi_momentum_GeV = 0.170        # k_F of 3He (value suggested by the original authors)
+
+[geometry]
+model       = "fixed"
+t_before_X0 = 0.010               # radiation lengths before the vertex
+t_after_X0  = 0.030               # radiation lengths after the vertex
+radiator_Z  = 2.0                 # Z of the radiator material in the external correction
+
+[kinematics.grid]
+beam_energy_GeV = [5.7]
+theta_deg       = [15.0]
+W_GeV           = [1.20, 1.50, 1.80]
+\end{tomlcode}
+Output (about 50~s):
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    5.700   15.000   0.7565   1.7384   -0.19407    3.11853  0.87182   0.004994    15.77   (1/3)
+     2    5.700   15.000   0.5387   1.5995   -0.15124   -0.92698  0.95918   0.001999    12.15   (2/3)
+     3    5.700   15.000   0.3773   1.4297   -0.05554   -1.42704  0.97357   0.001023    19.79   (3/3)
+\end{plaincode}
+\begin{itemize}
+\item For $^3$He the elastic tail of the nucleus is negligible at $Q^2\approx1.6$~GeV$^2$,
+  but the quasi-elastic tail is not: 8~nb/(sr\,GeV) at point~1, against a Born cross
+  section of 102~nb/(sr\,GeV); hence $f_{\mathrm{rc}}=0.87$.
+\item The Born $A_\perp$ is very small here ($|A_\perp|<0.003$), so $\delta_p$ is large
+  and meaningless; the additive correction $A_\Born-A_{\mathrm{rad}}$ is still well
+  defined.
+\end{itemize}
+
+\section{Example 5: the control file of the original program}
+\label{sec:ex5}
+
+Users of the Fortran program have their runs described by a control file. \RCcpp runs such
+files unchanged and writes the same output tables. The files of this example are the
+control file \file{eg1b\_nh3.ctl} and the kinematics file \file{kine.dat}. The control file
+has one value per line, in a fixed order, each followed by a comment:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+ T          ! INTPEAKING: If TRUE, peaking approximation for INTERNAL is used
+ T          ! EXTPEAKING: If TRUE, peaking approximation for EXTERNAL is used
+ NH3        ! TARG: NH3, HE3, ND3, LID for proton, HE3, or deuteron (ND3 or LID).
+ 0.000      ! PFERMI: Nominal: 0.050 for ND3, 0.170 for HE3 (guesses)
+ LONG       ! POLTYPE: LONG or TRAN for longitudinal or transverse.
+ EG1B_1     ! EXPERIMENT: E80, E130, E142, E143_x, E154, E155_x: for targ. integ., or NONE.
+ 20         ! IFFMOD: Elastic form factor model index. Nominal=14
+ 1          ! IPOL:1=g2ww,4=g2=0,5=A2=0,6=A_perp=0.0
+ 1          ! IPOLRES: 1=Kuhn/Stuart(nominal), 2=Stuart, 3=DIS extrapolation
+ 2          ! IPAULI: 1=Stein, 2=Tsai, 3= deForest, 4=Van Orden, 5=None
+ 4          ! IA1: For A1 fit testing, =0 for frw_fit; =1 for nominal; =2 for sek_fit; ...
+ 2          ! IEXTERNAL: For external code testing. 1=oldcode, 2=newcode (Nominal)
+ 11          ! AsymChoice:
+!             1: standard: Use aparms.dat for A1, A2 in RR, IPOL = 1 -> g2WW in DIS
+!             ...                      (nine comment lines of the original)
+ 11          ! SFchoice
+!             1: standard: Use R1998 throughout, F2NMC_NEW for DIS, H2MODEL for RR
+!             ...                      (six comment lines of the original)
+ kine.dat
+ test.out
+ test.top
+!Model flags  FLAG       NOMINAL If True:
+.TRUE.     ! NMC        .TRUE.  F2NMC is called, otherwise F2GLOB is called.
+.FALSE.    ! NORES      .FALSE. DIS F2 is extrapolated to the resonance region.
+.FALSE.     ! BODEK1     .TRUE.  BODEK is called, otherwise H2MODEL(proton) is called.
+.FALSE.    ! ERROR      .FALSE. W1,W2 increased by NMC, R1990 errors
+.FALSE.    ! TARGNEG    .FALSE. TA and TB are decreased by 5%
+.FALSE.    ! TARGPOS    .FALSE. TA and TB are increased by 5%
+.FALSE.    ! DELTEST    .FALSE. Changes integration DELTA from 0.01 to 0.05
+.FALSE.    ! ZTEST      .FALSE. Z changed to 1
+.FALSE.    ! MULTISOFT  .FALSE. Corrects for multi-soft photon emission
+\end{plaincode}
+The comments are those of the original file and partly describe older versions of the
+program: in this version AsymChoice takes the values 11--15 and SFchoice 11--19
+(chapter~\ref{ch:legacy} gives the meaning of every entry). The kinematics file:
+\begin{plaincode}
+       E0        EP        TH       XCUT      PHI
+
+     1.700     1.294    25.281    0.9900     0.000
+     1.700     1.092    27.563    0.9900     0.000
+     1.700     0.863    31.094    0.9900     0.000
+     1.700     0.606    37.301    0.9900     0.000
+     1.700     0.322    52.042    0.9900     0.000
+\end{plaincode}
+Run (1~s):
+\begin{shellcode}
+$ rcslacpol_cpp eg1b_nh3.ctl
+\end{shellcode}
+The program writes \file{test.out} and \file{test.top} in the format of the original. The
+main table, \file{test.out}:
+\begin{plaincode}[basicstyle=\ttfamily\tiny]
+   X      Q2    THETA    A0      A1_I    A0/A1_I ADIFF_I  DELU_I   DELP_I    A1_E    A0/A1_E ADIFF_E    FRC      ARC    DELU_E   DELP_E
+ 0.553   0.42  25.281  0.0661   0.2411    0.274 -17.495   171.40    889.49   0.2603    0.254  -19.415   0.204  -121.049   213.19   1132.80
+ 0.369   0.42  27.563 -0.0765  -0.0516    1.482  -2.486     8.39    -26.85  -0.0440    1.736   -3.243   0.879    -2.634     6.10    -38.90
+ 0.268   0.42  31.094  0.1752   0.1639    1.069   1.128    19.50     11.81   0.1552    1.129    1.998   0.842    -0.907    22.62      8.63
+ 0.205   0.42  37.301  0.2169   0.2214    0.980  -0.453    25.48     28.10   0.2189    0.991   -0.202   0.836    -4.502    30.93     32.15
+ 0.163   0.42  52.042  0.1477   0.1863    0.793  -3.861    44.26     81.97   0.1872    0.789   -3.950   0.736   -10.665    55.96     97.67
+\end{plaincode}
+Here the corrections are in \emph{percent}: DELU and DELP are $100\,\delta$, ADIFF $=100(A_0-A_1)$
+and ARC $=100(A_0-A_1/f_{\mathrm{rc}})$; \_I and \_E denote internal and full (internal +
+external) radiation (section~\ref{sec:legacyout}).
+
+The same run, expressed as a TOML run file, is printed by
+\begin{shellcode}
+$ rcslacpol_cpp --convert eg1b_nh3.ctl eg1b_nh3.toml
+\end{shellcode}
+which writes every setting explicitly (output format \code{legacy}, the same kinematics
+file). From there the new output formats can be added:
+\begin{shellcode}
+$ rcslacpol_cpp eg1b_nh3.toml --set 'run.output_formats=["table","legacy"]' --force
+\end{shellcode}
+
+\section{Example 6: the systematic uncertainty of the correction}
+\label{sec:ex6}
+
+The correction depends on the models; its uncertainty is estimated by recomputing it with
+each model varied in turn (chapter~\ref{ch:syst}). The script \file{run\_systematics.sh}
+does this for three E143-like DIS points on NH$_3$, defined in \file{nominal.toml}:
+\begin{tomlcode}
+[run]
+title          = "RC systematics, E143-like NH3 at 7 deg"
+output_dir     = "syst_out/nominal"
+output_formats = ["table"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model = "E143"
+
+[kinematics]
+points = [[9.7, 3.0, 7.0], [9.7, 5.0, 7.0], [9.7, 7.0, 7.0]]
+\end{tomlcode}
+The script (shortened; the complete file is in the example directory) runs the nominal
+file, then one run per variation with \code{--set}, each into its own directory, and
+prints the differences of columns 38 ($A_\Born-A_{\mathrm{rad}}$) and 37 ($f_{\mathrm{rc}}$):
+\begin{shellcode}
+VARIATIONS=(
+  "F2_error            models.unpolarized_variation=F2_error"
+  "R_error             models.unpolarized_variation=R_error"
+  "A1_res_column2      models.resonance_asymmetry=A1_column2"
+  "A2_res_column2      models.resonance_asymmetry=A2_column2"
+  "A1_dis_plus_1sigma  models.dis_A1_variation=plus_1sigma"
+  "A1_dis_minus_1sigma models.dis_A1_variation=minus_1sigma"
+  "g2_zero             models.g2=zero"
+  "radiators_plus_5pct systematics.radiator_scale=1.05"
+  "radiators_minus_5pct systematics.radiator_scale=0.95"
+  "internal_exact      radiative_correction.internal=exact"
+)
+"$EXE" nominal.toml --force > /dev/null
+for v in "${VARIATIONS[@]}"; do
+  read -r name setting <<< "$v"
+  "$EXE" nominal.toml --set "$setting" --set "run.output_dir=syst_out/$name" --force > /dev/null
+done
+\end{shellcode}
+Run it with the path of the executable as argument (about 6 minutes, most of it for the
+exact internal correction):
+\begin{shellcode}
+$ ./run_systematics.sh ../../build/rcslacpol_cpp
+\end{shellcode}
+Result (the nominal $A_\Born-A_{\mathrm{rad}}$ is 0.00995, 0.00176, 0.00233 for the three points,
+at $W=3.61$, 3.00, 2.22~GeV):
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{$\Delta(A_\Born-A_{\mathrm{rad}})$ [$10^{-4}$]} & \multicolumn{3}{c}{$\Delta f_{\mathrm{rc}}$ [$10^{-4}$]}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Variation & $W$=3.61 & 3.00 & 2.22 & 3.61 & 3.00 & 2.22\\
+\midrule
+$F_2+1\sigma$ & 1.6 & 1.0 & 0.4 & 31.5 & 13.0 & 11.3\\
+$R-1\sigma$ & 9.0 & 1.7 & 1.8 & 31.6 & 3.2 & 0.6\\
+resonance $A_1$, column 2 & $-7.0$ & $-4.7$ & $-12.6$ & 0 & 0 & 0\\
+resonance $A_2$, column 2 & $-3.4$ & 2.7 & 12.4 & 0 & 0 & 0\\
+DIS $A_1+1\sigma$ & 17.8 & 5.3 & 4.3 & 0 & 0 & 0\\
+DIS $A_1-1\sigma$ & $-17.7$ & $-5.3$ & $-4.3$ & 0 & 0 & 0\\
+$g_2=0$ & $-0.5$ & $-2.7$ & 2.0 & 0 & 0 & 0\\
+$t_{a,b}\times1.05$ & 1.7 & 0.6 & 0.5 & $-18.7$ & $-9.1$ & $-5.4$\\
+$t_{a,b}\times0.95$ & $-1.8$ & $-0.6$ & $-0.5$ & 19.4 & 10.2 & 6.3\\
+exact internal RC & 0.6 & 3.9 & 2.2 & $-5.2$ & $-1.0$ & 0.0\\
+\bottomrule
+\end{tabular}
+\end{center}
+Even for DIS points the resonance-region asymmetries matter, because the inelastic tail
+integrates over all $W'<W$. The DIS $A_1$ fit dominates at the highest $W$. Adding all rows
+in quadrature (with the larger of each $\pm$ pair) gives an uncertainty of
+$A_\Born-A_{\mathrm{rad}}$ of about $2.2\times10^{-3}$, $0.9\times10^{-3}$ and
+$1.9\times10^{-3}$ for the three points.
+
+\section{Example 7: a user-defined model}
+\label{sec:ex7}
+
+A different model is added by writing a small C++ program that replaces one function of
+the 2012 model set and otherwise behaves exactly like \RCcpp. The example replaces the
+DIS $A_1$ of the proton by $A_1^p=x^{0.7}$ (an illustration, not a fit):
+\begin{cppcode}
+class MyA1Model : public StructureFunctions2012 {
+ public:
+  using StructureFunctions2012::StructureFunctions2012;
+  void dis_A1(double x, double Q2, char target, double& sigma_n_over_p, double& A1) override {
+    StructureFunctions2012::dis_A1(x, Q2, target, sigma_n_over_p, A1);
+    if (target == 'P') A1 = std::pow(x, 0.7);
+  }
+};
+\end{cppcode}
+Build it against the \RC sources and run it on the run file of example~2:
+\begin{shellcode}
+$ cd examples/07_custom_model
+$ cmake -S . -B build && cmake --build build -j8
+$ cd ../02_proton_dis
+$ ../07_custom_model/build/rcslacpol_myA1 e143_nh3.toml --set run.output_dir=myA1_out
+\end{shellcode}
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    9.700    4.500   0.0143   0.1794    1.92939    1.09042  0.57382   0.010008     1.69   (1/6)
+     ...
+     6    9.700    7.000   0.1998   1.0122    0.02323   -0.06009  0.96019   0.007258     0.62   (6/6)
+\end{plaincode}
+The unpolarized quantities ($\delta_u$, $f_{\mathrm{rc}}$) are unchanged, the polarized ones
+change. How the model classes are organised and which functions can be replaced is
+explained in the \emph{Developer manual}.

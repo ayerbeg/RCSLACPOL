@@ -1,0 +1,20 @@
+# Regression case: 3He, resonance region, fixed radiator, all selectable fixes on.
+# Protects the B18 fix (3He resonance asymmetries weighted with F1n, F1p), including its
+# guard below the pion threshold, where F1p = F1n = 0: the polarized inelastic tail of the
+# points below samples that region (a first version of the fix gave NaN there).
+[run]
+title = "regression: 3He resonance fixed radiator, all fixes"
+output_formats = ["table"]
+[target]
+material = "3He"
+[geometry]
+model = "fixed"
+t_before_X0 = 0.01
+t_after_X0 = 0.03
+radiator_Z = 2.0
+[fixes]
+enable = ["all"]
+[kinematics.grid]
+beam_energy_GeV = [5.7]
+theta_deg = [15.0]
+W_GeV = [1.25, 1.85]

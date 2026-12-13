@@ -1,0 +1,12 @@
+# Regression case: proton (NH3) with every selectable correction of the original defects.
+[run]
+title = "regression: NH3 all fixes"
+output_formats = ["table"]
+[target]
+material = "NH3"
+[geometry]
+model = "E155"
+[fixes]
+enable = ["all"]
+[kinematics]
+points = [[29.0, 12.0, 2.75], [29.0, 20.0, 5.5], [9.7, 7.6, 7.0]]

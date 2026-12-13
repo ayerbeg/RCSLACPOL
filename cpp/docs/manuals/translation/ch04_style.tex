@@ -1,0 +1,181 @@
+\chapter{The C++ code: style and conventions}\label{ch:style}
+
+This chapter describes the conventions of the C++ code that came out of the translation:
+what was kept from the Fortran on purpose, what was changed, and how to recognise each in
+the source. The Developer manual explains how to work with the code; this chapter
+explains why it looks the way it does.
+
+\section{Language, build and dependencies}
+
+\begin{itemize}
+\item C++17, built with CMake. The release build uses \code{-O2 -ffp-contract=off}; the
+  second option forbids the compiler to fuse a multiplication and an addition into one
+  instruction, which would change the rounding (section~\ref{sec:rules}). Fast-math
+  options are never used: they allow the compiler to reorder floating-point operations.
+\item Warnings \code{-Wall -Wextra} are on; the code compiles without warnings.
+\item One third-party library is included in the source tree: toml++ (header only), used to
+  read the run file. ROOT is optional and only used by the ROOT output writer.
+\item No Python or shell script is needed to build, run or test the program. The few
+  conversion scripts used once during the translation are not part of the repository.
+\end{itemize}
+
+\section{Modules}
+
+The code is organised in modules, one directory each, with headers next to their sources:
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.13\linewidth}>{\raggedright}p{0.33\linewidth}>{\raggedright\arraybackslash}p{0.46\linewidth}@{}}
+\toprule
+Directory & Namespace & Content (Fortran origin)\\\midrule
+\file{core/} & \code{rcslacpol}, \code{rcslacpol::constants}, \code{rcslacpol::fc} & shared state, physical constants, Fortran arithmetic helpers (\file{radcon.inc}, \file{instruct.inc})\\
+\file{numerics/} & \code{rcslacpol::numerics} & adaptive Simpson, Runge--Kutta (\file{util\_opt3.f})\\
+\file{models/} & \code{rcslacpol::models} & structure functions and asymmetries (\file{newSFs.f}, \ldots)\\
+\file{rc/} & \code{rcslacpol::rc} & internal and external corrections (\file{sigmarNEW.f}, \file{externnew.f}, \ldots)\\
+\file{target/} & \code{rcslacpol::target} & radiator models, target integrations (\file{inte*.f}, \file{rle*.f})\\
+\file{io/} & \code{rcslacpol::io}, \code{::config}, \code{::kinematics}, \code{::output} & run file, control file, kinematics, writers\\
+\file{driver/} & \code{rcslacpol::driver} & the per-point loop and the program (\file{rcslacpol.f})\\
+\bottomrule
+\end{tabular}
+\end{center}
+The program itself is \file{main.cpp}, which only connects the optional ROOT writer and calls \code{driver::command\_line}.
+
+\section{State: no COMMON blocks, no global variables}
+
+Every piece of state that the Fortran keeps in a COMMON block or in a static local
+variable has an owner in the C++:
+\begin{itemize}
+\item The switches, model codes and run constants are in one object of type
+  \code{Context} (\file{core/context.hpp}), created by the driver and passed by reference
+  to the model, to the internal and external corrections and to the target integration.
+  \code{Context} has three parts: \code{Flags} (the control-file switches),
+  \code{RunConstants} (masses, $\alpha/\pi$, the pion threshold, the integration
+  tolerance) and \code{Fixes} (the selectable corrections, chapter~\ref{ch:fixes}).
+\item The kinematics of the point, the integration variables and the result table of the
+  internal correction are members of \code{rc::InternalRC} (\code{point}, \code{iv},
+  \code{results}); those of the external correction are members of \code{rc::ExternalRC}.
+\item Tables read from files and values remembered between calls are members of the
+  class that uses them (for example the resonance-asymmetry tables of
+  \code{models::StructureFunctions2012}).
+\end{itemize}
+As in the Fortran, a few components \emph{write} to the shared state during a calculation:
+the internal correction sets the target mass for the tail it is integrating, and the
+target integration switches the polarized and unpolarized flags before each call of the
+external correction. These writes are part of the faithful behaviour; each is commented
+where it happens.
+
+Some values carry over from one kinematic point to the next, exactly as in the Fortran
+(for example, a target integration whose angle window does not match keeps the radiators
+of the previous point, \bugref{B16}). This is why the points are always calculated in input order, one after the other.
+
+\section{Names}\label{sec:names}
+
+Version 0.2 uses physical names; the Fortran name is kept in square brackets in the
+comment of each declaration, so that a reader who has the Fortran can find the original:
+\begin{cppcode}[basicstyle=\ttfamily\scriptsize]
+bool do_polarized = false;   ///< [FL_POL] compute the polarized cross sections
+double pion_threshold_MX2 = 0;  ///< [MPITHR] lowest M_X^2 of the inelastic tail [GeV^2]
+Column born_unpol{}, born_pol{};  ///< [SIGA, SIGP] Born cross sections
+\end{cppcode}
+Table~\ref{tab:renames} gives examples. Short mathematical symbols of the Kukhto--Shumeiko
+formulas ($S$, $X$, $Y$, $\lambda_S$, the coefficient arrays) are kept short, with their
+definition in the comment, because they are easier to check against the paper that way.
+Loop indices and other auxiliary variables are kept short too.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}>{\raggedright}p{0.25\linewidth}>{\raggedright}p{0.42\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}@{}}
+\toprule
+Fortran & C++ & Meaning\\\midrule
+\fort{SIGMAR} & \code{InternalRC::sigma\_radiated} & internally radiated cross section\\
+\fort{SIGRF}, \fort{SIGRF\_FAST} & \code{inelastic\_tail}, \code{inelastic\_tail\_peaking} & inelastic radiative tail\\
+\fort{SIGRN} & \code{elastic\_tail} & elastic or quasi-elastic tail\\
+\fort{DELTAVR} & \code{vertex\_correction} & $\delta_\text{VR}$\\
+\fort{EXTERN2NEW} & \code{ExternalRC::sigma\_external\_new} & external correction, $t_b>0$\\
+\fort{ELOSS\_PROB} & \code{energy\_loss\_probability} & bremsstrahlung loss probability\\
+\fort{QUADMO1--4} & \code{numerics::adaptive\_simpson} & adaptive Simpson integration\\
+\fort{INELnew} & \code{inelastic\_structure\_functions} & $W_1$, $W_2$, $G_1$, $G_2$ of the continuum\\
+\fort{F1F2new}, \fort{G1G2new} & \code{unpolarized\_F1F2}, \code{polarized\_g1g2} & model building blocks\\
+\fort{RADCROSS} & \code{TargetIntegration::fully\_radiated} & external correction for one vertex\\
+\fort{FL\_POL}, \fort{FL\_UNPOL} & \code{flags.do\_polarized}, \code{flags.do\_unpolarized} & what to compute\\
+\fort{EPS} & \code{run\_constants.integration\_tolerance} & relative accuracy of the integrals\\
+\fort{MN} & \code{constants::nucleon\_mass} & 0.938272\,GeV\\
+\fort{PP\_SIGA}, \fort{PP\_FRC\_E} & \code{results.born\_unpol}, \code{results.f\_rc\_external} & result table columns\\
+\bottomrule
+\end{tabular}
+\caption{Examples of renamed routines and variables. The complete map of routines is in
+chapter~\ref{ch:map}.}
+\label{tab:renames}
+\end{table}
+
+\section{Comments}
+
+\begin{itemize}
+\item Every file starts with a header that says what it contains, which Fortran file it
+  replaces, and the reference (paper and equation) of the physics.
+\item Every class and function has a Doxygen comment (\code{///} or \code{/** */}) with
+  its purpose, its arguments with units, and its Fortran name.
+\item Calculations carry short comments: the equation they implement, the meaning of a
+  constant, the unit conversion.
+\item Every place where a defect is reproduced or corrected carries the defect identifier,
+  for example \code{// defect B35: ...}. Searching the code for \code{B35} finds all of
+  them.
+\end{itemize}
+
+\section{Units}
+
+Energies and masses in GeV, $Q^2$ and $W^2$ in GeV$^2$, angles in degrees at the
+interfaces (as in the input) and in radians inside the formulas, cross sections in
+nb/(sr\,GeV), radiator thicknesses in radiation lengths. Every unit is stated in the
+comment of the variable or argument.
+
+\section{Physical constants}
+
+The constants of the Fortran (\file{radcon.inc}) are kept with their original values in
+\file{core/constants.hpp}, even where they are rounded or dated: $\pi$ = 3.141592654,
+$\alpha$ = 0.00729735, the ``nucleon'' mass is the proton mass 0.938272\,GeV, the
+$\tau$ mass is 1.7841\,GeV. Several model routines use their own values (for example
+$M = 0.939$\,GeV in the asymmetry routines, 0.93827\,GeV in the $A_1$ fit,
+\bugref{B29}). Changing any of them changes the results; this would be a deliberate,
+documented decision, not a clean-up.
+
+\section{Errors and messages}
+
+\begin{itemize}
+\item Invalid input stops the program with a message that names the setting and, in a
+  run file, the line (the Fortran usually continued with zeros or garbage,
+  \bugref{B05}--\bugref{B07}, \bugref{B13}).
+\item Conditions that the Fortran tolerates but that make a result meaningless produce a
+  warning on the error stream and, for each point, a \emph{status} value in the result
+  table (bit 1: nothing computed; bit 2: $f_\text{rc}$ not computed; bit 4: a result is not
+  finite; bit 8: the polarized Born cross section is zero).
+\item Messages that the Fortran prints at every call (for example for an unimplemented
+  model code, \bugref{B07}) are kept for faithful runs of legacy control files; the new run
+  file cannot select those codes.
+\end{itemize}
+
+\section{Faithful details and selectable fixes}\label{sec:faithful-style}
+
+The default behaviour is the Fortran's. A defect is reproduced in the C++ with a comment
+that names it; where a correction exists, it is guarded by a flag of \code{Fixes}, for
+example (E'-side weight of the external correction, \bugref{B32}):
+\begin{cppcode}[basicstyle=\ttfamily\scriptsize]
+if (!ctx_.fixes.b32_b33_extern_ep_weight) {
+  brems_after = bremsstrahlung_spectrum(y_ep_never_set_, ...);   // = 1 + F(Z), as the Fortran
+} else {
+  // E'-side density I(E', E_p, t_a) dE' = phi(y)/(1-y) du / norm, y = 1 - E_p/E'
+  brems_after = bremsstrahlung_spectrum(y_after_current_, ...) / (1.0 - y_after_current_);
+}
+\end{cppcode}
+The fixes are switched on by the user (\code{-{}-fix=B32} on the command line, or the run
+file setting \key{fixes.enable}); chapter~\ref{ch:fixes} lists them.
+
+\section{Arithmetic helpers}\label{sec:fc}
+
+Four helpers in \file{core/fortran\_compat.hpp} (namespace \code{fc}) reproduce gfortran's
+order of floating-point operations: \code{ipow<n>} (integer power by gfortran's
+multiplication chain), \code{powi\_rt} (integer power with a run-time exponent),
+\code{pow\_simd2} (the vectorised \code{pow} of one loop) and \code{cos\_atan\_gfortran}
+($\cos(\arctan x)$ as $1/\sqrt{x^2+1}$). They were essential for the bit-identical
+version 0.1. In version 0.2 they keep the C++ within rounding of the faithful port;
+replacing them by \code{std::pow} and \code{std::cos(std::atan())} would change results in
+the last bits only. It is a possible later clean-up, to be measured like the precision change
+of chapter~\ref{ch:numerics}.

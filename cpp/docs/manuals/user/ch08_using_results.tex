@@ -1,0 +1,146 @@
+\chapter{Using the results}
+\label{ch:using}
+
+\section{What the cross sections are}
+
+All cross sections are $\dd^2\sigma/\dd\Omega\,\dd E'$ in nb/(sr\,GeV) \emph{per nucleus of
+the polarizable species} (proton for NH$_3$, deuteron for ND$_3$ and LiD, $^3$He). The
+polarized one is the spin-dependent part, defined by
+\begin{equation}
+\sigma(P_bP_t=-1)=\sigma^\unp+\sigma^\pol,\qquad
+\sigma^\pol=\tfrac12\left(\sigma^{\uparrow\downarrow}-\sigma^{\uparrow\uparrow}\right),
+\end{equation}
+so that for longitudinal polarization $A=\sigma^\pol/\sigma^\unp$ is the usual parallel
+asymmetry $A_\parallel=(\sigma^{\uparrow\downarrow}-\sigma^{\uparrow\uparrow})/
+(\sigma^{\uparrow\downarrow}+\sigma^{\uparrow\uparrow})$ ($\uparrow\downarrow$: beam and
+target spins antiparallel). For transverse or arbitrary target polarization $A$ is the
+asymmetry for that spin orientation, with the same convention.
+
+Three levels are reported:
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textsf{\bfseries Level} & \textsf{\bfseries Columns} & \textsf{\bfseries Contains}\\
+\midrule
+Born & \code{sigma\_born\_*}, \code{A\_born} & one-photon exchange, model structure functions\\
+internal & \code{sigma\_int\_*}, \code{A\_int} & $\sigma_\Born(1+\delta_{VR})$ + elastic + quasi-elastic + inelastic tails\\
+full & \code{sigma\_rad\_*}, \code{A\_rad} & internal folded with the straggling in $t_b$ and $t_a$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The full level is what a detector sees; it is the one to compare with data.
+
+\section{Correcting a measured asymmetry}
+\label{sec:correct}
+
+Let $A_{\mathrm{meas}}$ be the measured asymmetry already corrected for beam and target
+polarizations and for the ordinary dilution factor $f$ (the fraction of events from the
+polarizable nuclei). It corresponds to $A_{\mathrm{rad}}$. Two equivalent prescriptions
+are in use; the program gives the correction for both.
+
+\paragraph{Additive (E143)}
+\begin{equation}
+A_\Born=A_{\mathrm{meas}}+A^{\mathrm{add}}_{\mathrm{rc}},\qquad
+A^{\mathrm{add}}_{\mathrm{rc}}=A^{\mathrm{model}}_\Born-A^{\mathrm{model}}_{\mathrm{rad}}
+\quad(\text{column }\code{A\_rc\_additive}),
+\end{equation}
+Eq.~54 of Ref.~\cite{E143:1998}. E143 used $f_{\mathrm{rc}}$ only in the propagation of the
+statistical error: the statistical error of $A_{\mathrm{meas}}$ is computed with the dilution
+$f\,f_{\mathrm{rc}}$, i.e.\ divided by $f_{\mathrm{rc}}$.
+
+\paragraph{Dilution plus additive (Fortran \code{ARC}, CLAS EG1)}
+\begin{equation}
+A_\Born=\frac{A_{\mathrm{meas}}}{f_{\mathrm{rc}}}+A^{f}_{\mathrm{rc}},\qquad
+A^{f}_{\mathrm{rc}}=A^{\mathrm{model}}_\Born-\frac{A^{\mathrm{model}}_{\mathrm{rad}}}{f_{\mathrm{rc}}}
+\quad(\text{column }\code{A\_rc\_with\_frc}).
+\end{equation}
+Here dividing by $f_{\mathrm{rc}}$ removes the events of the elastic and quasi-elastic tails
+from the denominator of the asymmetry, and the statistical error is automatically
+$\sigma(A_{\mathrm{meas}})/f_{\mathrm{rc}}$. The additive term contains what is left: the
+polarized tails, the vertex correction and the external straggling.
+
+Both are exact identities for the model; they give the same $A_\Born$ if the model is
+right and differ in how a model error propagates. Where the elastic tail dominates (small
+$x$, large $y$) the second form is usually preferable because the large unpolarized tail
+enters only through the ratio $f_{\mathrm{rc}}$, which is well known. Use one prescription
+consistently, and quote the one you used.
+
+\begin{rcwarn}[Do not apply the tail dilution twice]
+If the ordinary dilution factor $f$ is computed from \emph{radiated} model cross sections
+(including the elastic tails of all target materials), part of the effect of $f_{\mathrm{rc}}$
+is already in $f$. E143 included such a factor $r_c$ in its dilution factor (Eq.~38 and the
+text after it, a correction of less than 5\,\%) and used $f_{\mathrm{rc}}$ only for errors.
+\end{rcwarn}
+
+\paragraph{The meaning of $x_{\mathrm{cut}}$}
+$f_{\mathrm{rc}}=\sigma^\unp_{\mathrm{rad}}(\text{no tails})/\sigma^\unp_{\mathrm{rad}}$, where ``no
+tails'' removes the elastic and quasi-elastic tails and the part of the inelastic tail that
+comes from $x'>x_{\mathrm{cut}}$ (hadronic masses close to the nucleon). With the default
+$x_{\mathrm{cut}}=0.99$ this region is below the pion threshold for all practical $Q^2$, so
+only the elastic and quasi-elastic tails are removed. A smaller $x_{\mathrm{cut}}$ (e.g.\ to
+treat the $\Delta$ region as background) can be given per point in the kinematics file. With
+$x_{\mathrm{cut}}\geq1$, $f_{\mathrm{rc}}$ is not computed (status bit 2).
+
+\section{The polarized correction $\delta_p$}
+$\delta_p=\sigma^\pol_{\mathrm{rad}}/\sigma^\pol_\Born-1$ becomes arbitrarily large where
+$\sigma^\pol_\Born$ changes sign (resonance region, $A_1^p$ near zero; the neutron). It is a
+diagnostic only. Correct asymmetries with $A_{\mathrm{rc}}$, or cross-section differences
+with $\sigma^\pol_\Born-\sigma^\pol_{\mathrm{rad}}$.
+
+\section{Radiators}
+\label{sec:radiators}
+
+The external correction depends on the material before ($t_b$) and after ($t_a$) the
+vertex. Table~\ref{tab:radiators} lists the values that the built-in geometries give for
+the vertex at the centre of the cell (NH$_3$ unless stated).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Radiator thicknesses of the built-in geometries, vertex at the cell centre.}
+\label{tab:radiators}
+\begin{tabular}{@{}llccl@{}}
+\toprule
+\textsf{\bfseries Geometry} & \textsf{\bfseries Spectrometer} & $t_b$ [$X_0$] & $t_a$ [$X_0$] & \textsf{\bfseries Remarks}\\
+\midrule
+E143 & $4.5^\circ$ & 0.0264 & 0.0473 & ND$_3$ at $7^\circ$: 0.0260, 0.0397\\
+E143 & $7^\circ$ & 0.0264 & 0.0401 & E143 paper~\cite{E143:1998}: 0.026; 0.047, 0.040\\
+E155 & $2.75^\circ$ & 0.0241 & 0.0344 & \\
+E155 & $5.5^\circ$ & 0.0241 & 0.0309 & \\
+EG1a & CLAS & 0.0085 & 0.0228 & independent of $\theta$, see note\\
+EG1b & CLAS & 0.0089 & 0.0232 & independent of $\theta$, see note\\
+E142 & $4.5^\circ$, $7^\circ$ & 0 & 0.001--0.29 & four segments along the cell\\
+E154 & & & & see note\\
+E80, E130 & & 0.0429 & 0.0441 & fixed values\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Vertex sampling} For E143, E155, EG1a and EG1b the vertex can be moved
+(\key{geometry.vertex\_sampling}, chapter~\ref{ch:runfile}); the fully radiated cross
+sections are then averaged over the vertices with equal weights. The columns
+\code{t\_before\_X0}, \code{t\_after\_X0} of the results report the plain mean of the
+values used (for E142, the mean of the four segments, while the calculation weights them
+by their length). E143 found the variation across the rastered area small enough to use
+the centre value~\cite{E143:1998}.
+
+\paragraph{Notes on the geometries} Three built-in geometries have limitations inherited from
+the original code (details in the \emph{Translation guide}):
+\begin{itemize}
+\item \textbf{EG1a, EG1b} (\bugref{B38}): $t_a$ is always computed for an electron leaving
+  along the beam axis, whatever $\theta$, which underestimates it by 6--38\,\% for
+  $\theta=10$--$50^\circ$. \code{--fix=B38} uses the true angle (EG1b at $20^\circ$:
+  $t_a=0.0255$ instead of 0.0232).
+\item \textbf{E154} (\bugref{B44}): the geometry knows only a few angles that are not those
+  of the E154 spectrometers; elsewhere it prints \code{bad scattering angle in INTE154}
+  and computes no external correction.
+\item \textbf{E142} (\bugref{B16}): $t_a$ is defined only for $\theta<8.5^\circ$.
+\end{itemize}
+
+\paragraph{Your own experiment} Use \key{geometry.model = "fixed"} with
+\key{t\_before\_X0}, \key{t\_after\_X0} and \key{radiator\_Z} (example~4 in
+chapter~\ref{ch:examples}). $t_b$ is the material from the last beam-line window to the
+vertex, including the target material upstream of the vertex; $t_a$ is the material from
+the vertex to the detector along the direction of the scattered electron. For a long
+target, compute a few vertex positions with their own $t_b$, $t_a$ and average the radiated
+cross sections. A full geometry model can be added as described in the \emph{Developer
+manual}.

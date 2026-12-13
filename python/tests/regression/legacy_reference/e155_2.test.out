@@ -1,0 +1,23 @@
+ This file was created on Linux on     040315 by RCSLACPOL
+
+
+   X      Q2    THETA    A0      A1_I    A0/A1_I ADIFF_I  DELU_I   DELP_I    A1_E    A0/A1_E ADIFF_E    FRC      ARC    DELU_E   DELP_E
+ 0.167   8.89   5.500  0.1860   0.1863    0.999  -0.027    13.57     13.74   0.1835    1.014    0.253   0.992     0.101    17.57     15.97
+ 0.027   1.67   2.750  0.0492   0.0447    1.102   0.455    52.14     38.09   0.0405    1.217    0.877   0.903     0.442    93.73     59.22
+ 0.225  16.18  10.500  0.3171   0.3239    0.979  -0.684    18.73     21.29   0.3175    0.999   -0.038   0.984    -0.562    24.91     25.06
+
+ Peaking approximation used for INTERNAL.
+ Peaking approximation used for EXTERNAL.
+ E0 =  48.30
+ PROTON   target
+ LONG mode
+
+ A0 is the Born asymmetry : either A_parr or A_perp
+ A1 is the radiated asymmetry
+ DELU is the unpolarized cross section correction: sigu = sigbornu*(1+DELU/100)
+ DELP is the polarized cross section component correction: sigp = sigbornp*(1+DELP/100)
+ ADIFF = (A0 - A1)*100.0
+ FRC = RC tail dilution = Rate DIS/(Rate DIS + Rate tails)
+ ARC = (A0 - A1/FRC)*100.0
+ _I denotes internally radiated
+ _E denotes fully radiated: internal and external

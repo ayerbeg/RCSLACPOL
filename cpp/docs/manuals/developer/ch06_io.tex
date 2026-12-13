@@ -1,0 +1,81 @@
+\chapter{Input and output}
+\label{ch:io}
+
+\section{The run configuration}
+
+Every input path ends in one \code{config::RunConfig} (\file{io/run\_config.hpp}): typed
+settings grouped as in the run file (\code{run}, \code{target}, \code{geometry}, \code{rc},
+\code{models}, \code{systematics}, \code{numerics}, \code{fixes}, \code{kinematics}), plus a
+\code{Legacy} block that keeps the raw codes of a Fortran control file. The engine reads
+nothing else.
+
+\section{Adding a run-file setting}
+\label{sec:newkey}
+
+Each setting is described once, in the option table \code{options()} of
+\file{io/run\_file.cpp}. That single entry is used to read and check run files, to apply
+\code{--set} overrides, to print the template and to write \file{run\_info.toml}. To add a
+setting:
+\begin{enumerate}
+\item Add the member to the right struct of \code{RunConfig}, with its default and a
+  comment (unit in the name: \code{\_GeV}, \code{\_deg}, \code{\_X0}).
+\item Add an entry to \code{options()} with one of the helpers \code{opt\_string},
+  \code{opt\_bool}, \code{opt\_double}, \code{opt\_enum<E>} or \code{opt\_values}: section, key,
+  help text (shown in the template), the legacy name if any, whether the line is active in
+  the template, and an accessor:
+\begin{cppcode}
+t.push_back(opt_double("systematics", "radiator_scale",
+                       "factor on t_b and t_a (TARGNEG = 0.95, TARGPOS = 1.05)",
+                       "TARGNEG/TARGPOS", false,
+                       [](auto& c) -> auto& { return c.systematics.radiator_scale; }));
+\end{cppcode}
+  For an enumeration, also add \code{to\_string()} and \code{parse()} in
+  \file{io/run\_config.cpp}.
+\item Check its value in \code{validate()} (\file{io/run\_config.cpp}).
+\item Use it: in \code{Engine::Engine()} (\file{driver/engine.cpp}), usually by setting a
+  field of \code{Context}.
+\item Regenerate the template printed in the appendix of the \emph{User manual}
+  (\code{make template} in \file{docs/manuals/user/}) and describe the setting in the
+  chapter on the run file.
+\end{enumerate}
+Unknown keys are rejected with a suggestion, so a misspelt new key fails loudly.
+
+\section{The result of a point}
+
+\code{output::PointResult} (\file{io/point\_result.hpp}) holds everything a writer can
+print: kinematics, radiators, all cross sections, asymmetries and corrections, the status
+bits, and the \code{legacy} block with the values of the Fortran output lines.
+\code{result\_columns()} (\file{io/writers.cpp}) lists the columns: name, unit, description
+and a pointer to the member. The table, CSV and ROOT writers loop over this list, so a new
+column is two lines: a member in \code{PointResult}, filled in \code{Engine::compute()}, and
+an entry in \code{result\_columns()}.
+
+\section{Adding an output format}
+
+Derive from \code{output::ResultWriter} (\file{io/writers.hpp}):
+\begin{cppcode}
+class ResultWriter {
+ public:
+  virtual ~ResultWriter() = default;
+  virtual void begin(const RunInfo& info) = 0;      // open files, write headers
+  virtual void write(const PointResult& r) = 0;     // one point, in input order
+  virtual void end() = 0;                           // close, write summaries or plots
+  virtual std::vector<std::string> files() const = 0;  // for the final console line
+};
+\end{cppcode}
+\code{RunInfo} carries the title, output directory, overwrite flag, the configuration as
+TOML text and the program version. Use \code{open\_output()} to create files (it refuses
+to overwrite unless allowed). Then register the format: its name in the list of
+\code{validate()} (\file{io/run\_config.cpp}) and in the help text of
+\key{run.output\_formats} (\file{io/run\_file.cpp}), and the construction in
+\code{driver::run()} (\file{driver/program.cpp}). A writer with an external dependency
+(as ROOT) goes into its own library, created by the executable through a factory, so
+that the core library builds without it (see \code{RootWriterFactory}).
+
+\section{Legacy files}
+\file{io/legacy\_control\_file.cpp} reads the Fortran control file line by line with the
+Fortran edit descriptors (\file{io/fortran\_format.*}) and list-directed input
+(\file{io/list\_directed.*}), and maps the codes to typed settings for \code{--convert}.
+The legacy writer reproduces \fort{FORMAT} statements 4, 5, 11, 12, 15 of the Fortran
+character for character; do not change it except to fix a proven difference from the
+Fortran output.

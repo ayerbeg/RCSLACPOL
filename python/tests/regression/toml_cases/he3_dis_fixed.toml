@@ -1,0 +1,15 @@
+# Regression case: 3He, DIS, fixed radiator.  Needs the padded neutron A1 fit of tests/data
+# (the harness provides it); NOT a physics result for 3He.
+[run]
+title = "regression: 3He DIS fixed radiator (padded neutron fit)"
+output_formats = ["table"]
+[target]
+material = "3He"
+fermi_momentum_GeV = 0.17
+[geometry]
+model = "fixed"
+t_before_X0 = 0.01
+t_after_X0 = 0.03
+radiator_Z = 2.0
+[kinematics]
+points = [[5.7, 2.0, 15.0]]

@@ -1,0 +1,120 @@
+\chapter{Where the program behaves differently}\label{ch:deviations}
+
+Apart from the selectable fixes, the Python (like the C++) differs from the Fortran in a
+few places in every run. This chapter lists them all, so that a user comparing the two programs knows which
+differences to expect. None of them changes the physics model.
+
+\section{Numbers}
+
+\begin{description}
+\item[Double precision (\bugref{B10} and section~\ref{sec:double}).] The constants and
+  variables that were single precision in the Fortran are double precision. Effect:
+  typically $10^{-7}$ relative, at most a few $10^{-5}$ on quantities integrated to
+  $10^{-4}$ (table~\ref{tab:prec}).
+\item[The E155 azimuth (\bugref{B20}).] The radiator model of E155 receives the azimuth 0,
+  the value written in the source. The original 2012 executable read a meaningless number
+  instead; a current gfortran build happens to read 0, as the translations do.
+\end{description}
+
+\section{Results that the Fortran does not compute}
+
+\begin{description}
+\item[$f_\text{rc}$ for $x_\text{cut}\ge1$ (\bugref{B15}).] The Fortran prints the value of
+  the previous point; the new outputs write NaN and set status bit 2. The legacy output
+  keeps the Fortran's value, so that it stays byte-identical.
+\item[Status bits.] Each result carries a status word (absent from the Fortran):
+  \begin{center}\small
+  \begin{tabular}{@{}rl@{}}
+  \toprule
+  Bit & Meaning\\\midrule
+  1 & no target integration: nothing was computed (\key{geometry.model = "none"}, \bugref{B43})\\
+  2 & $f_\text{rc}$ and $A_\text{rc}$ with $f_\text{rc}$ not computed ($x_\text{cut}\ge1$, \bugref{B15})\\
+  4 & a main result is NaN or infinite\\
+  8 & polarized Born cross section is zero: $\delta_\text{pol}$ undefined\\
+  \bottomrule
+  \end{tabular}
+  \end{center}
+\item[Results the Fortran does not write.] The internally radiated cross sections and
+  asymmetry (before the external correction), the internal and total $\delta$ separately,
+  the tails per process, $W$, $y$, and the average $t_b$ and $t_a$ over the target
+  vertices. They are computed by the same code; the Fortran only did not print them.
+\item[Asymmetry units.] The Fortran prints $A_\text{rc}$ in percent; the new outputs give
+  all asymmetries as fractions. The legacy output keeps percent.
+\item[Division by zero.] Ratios with a zero denominator are the IEEE result ($\pm\infty$
+  or NaN), as in the Fortran (\bugref{B12}).
+\end{description}
+
+\section{Input}
+
+\begin{description}
+\item[Run file.] The input is a TOML run file with named settings, in place of the
+  position-dependent control file (\bugref{B47}). The control file is still read
+  (\code{-{}-convert} translates it), with warnings for dead and obsolete settings.
+\item[Checks (\bugref{B13}, \bugref{B45}).] Unknown targets, model choices and options are
+  rejected with a message; a run is limited to 499 points (more would overwrite memory in
+  the Fortran).
+\item[Removed options.] Settings without effect in the 2012 code are not offered:
+  \fort{IFFMOD} (\bugref{B04}), \fort{IPOLRES}, \fort{NMC}, \fort{BODEK1}, \fort{ERROR}, and
+  the obsolete values of \fort{IA1}, \fort{AsymChoice}, \fort{SFchoice}
+  (\bugref{B05}--\bugref{B07}). The beam is always the electron, as in the Fortran main
+  program; there is no ``external correction off'' (the Fortran has no such path).
+\item[Generalised systematics.] \fort{TARGNEG}/\fort{TARGPOS} (radiators $\times0.95$ or
+  $\times1.05$, \bugref{B17}) are a continuous \key{systematics.radiator\_scale};
+  \fort{EXTERNZ} ($Z = 1$ in the external correction) is \key{systematics.external\_Z}; the
+  hard-coded soft-photon cut of the external correction is
+  \key{systematics.external\_soft\_cut\_GeV}. The Fortran values are the defaults.
+\item[Model tables.] The Fortran reads its tables from the working directory. The Python
+  looks in the directory given in the run file, then \code{\$RCSLACPOL\_DATA}, then the
+  working directory if it holds the tables, then the \file{data/} folder of the package.
+\item[Neutron $A_1$ fit (\bugref{B21}).] Read only when it is first needed, one nucleon at a
+  time; NH$_3$ runs with the incomplete neutron file of the distribution (with a warning),
+  other targets stop with a clear message when they need it.
+\end{description}
+
+\section{Output}
+
+\begin{description}
+\item[Output files (\bugref{B14}, \bugref{B24}).] All result lines go to the output file:
+  no stray \file{fort.10}, also not in deuteron runs.
+\item[New formats.] Text table, CSV, PDF plots (matplotlib), a ROOT tree (with the
+  optional \code{uproot} package; the C++ also stores the plots in the ROOT file), and
+  \file{run\_info.toml} (program version, full configuration, fixes, warnings). The legacy
+  \file{test.out}/\file{test.top} are written on request (\key{output\_formats =
+  ["legacy"]}) and always when the input is a control file, identical to the Fortran's.
+\item[Messages.] Errors stop the program with an explanation and a non-zero exit code;
+  warnings found while reading the input are printed once and stored in
+  \file{run\_info.toml}. Messages printed by the model routines during the calculation are
+  kept as in the Fortran (for example the \fort{IA1} error of \bugref{B07}, printed at every
+  call; the run file does not accept such values).
+\end{description}
+
+\section{Python only}
+
+\begin{description}
+\item[Division by zero in code not covered by the validation.] Every division of the
+  translated code that the validation reaches with a zero divisor is written
+  \code{div(a, b)} and gives the IEEE result, as the Fortran (section~\ref{sec:ieee}). A
+  configuration outside the validated ones could reach another such division; the Python
+  would then stop with \code{ZeroDivisionError} and a traceback that names the line,
+  where the Fortran and the C++ continue with $\pm\infty$ or NaN. Such a stop should be
+  checked against the Fortran and the division written with \code{div}.
+\item[Printing of NaN.] In \file{results.txt} and \file{results.csv} the C library of the
+  C++ prints a NaN whose sign bit is set as \code{-nan}; Python prints every NaN as
+  \code{nan}. The legacy files print NaN as the Fortran does (\code{NaN}) in both.
+\item[Error messages.] Errors in a run file name the key but not the line: the standard
+  TOML reader of Python does not report line numbers.
+\item[Speed.] The Python needs 13 to 25 times the time of the C++, 40 times with the full
+  external integration (section~\ref{sec:val-speed}).
+\end{description}
+
+\section{Not translated}
+
+\begin{description}
+\item[Code that the 2012 program cannot reach] (section~\ref{sec:notported}): the old
+  model layer \file{models.f}, alternative fits and resonance models, the plotting code.
+\item[Side effects of the Fortran.] The diagnostic file \file{Yoni.out} of the deuteron
+  smearing (which the Fortran opens with status \code{NEW}, so a second run in the same
+  directory fails), and the stray \file{fort.*} files.
+\item[The 2021 \file{newSFs.f}], which calls routines that are not available
+  (section~\ref{sec:variants}; \bugref{B19}).
+\end{description}

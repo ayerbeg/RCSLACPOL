@@ -1,0 +1,69 @@
+\chapter{Target material}
+\label{ch:radiators}
+
+\section{Radiation lengths}
+The external correction needs, for each scattering vertex, the material crossed by the
+incident electron before it ($t_b$) and by the scattered electron after it ($t_a$), in
+units of radiation length. For a sequence of layers of density $\rho_i$, path length $L_i$
+and radiation length $X_{0,i}$ (in g/cm$^2$),
+\begin{equation}
+t=\sum_i \frac{\rho_i L_i}{X_{0,i}} .
+\end{equation}
+A polarized solid target (NH$_3$, ND$_3$, $^6$LiD) is a bed of beads in liquid helium: with
+packing fraction $p_f$ a path $L$ through the cell counts
+$L\,[p_f\rho_\mathrm{t}/X_{0,\mathrm{t}} + (1-p_f)\rho_\mathrm{He}/X_{0,\mathrm{He}}]$. The
+models of \file{target/} add the cell walls and end caps, the NMR coil (smeared over the
+cell), heat shields and cryostat windows, and on the outgoing side the windows, helium
+bags and air up to the spectrometer. The path of the scattered electron depends on the
+vertex, on the scattering angle and on whether it leaves through the end cap or the side
+wall; this is solved geometrically (straight line from the vertex to each cylinder or
+plane). All constants are named at the top of each \code{radiation\_lengths()} function.
+
+\RC computes the internal correction exactly, so $t_b$ and $t_a$ are the real material
+only; the ``equivalent radiator'' of Mo and Tsai~\cite{MoTsai:1969}, which represents the
+internal bremsstrahlung by an extra thickness, is not used.
+
+\section{Built-in geometries}
+\begin{center}\small
+\begin{tabular}{@{}lllcc@{}}
+\toprule
+Experiment & Target & Spectrometer & $t_b$ & $t_a$\\
+\midrule
+SLAC E143 & NH$_3$/ND$_3$, 3~cm cell & $4.5^\circ$ & 0.0264 & 0.0473\\
+          &                         & $7^\circ$   & 0.0264 & 0.0401\\
+SLAC E155/E155x & NH$_3$/LiD & $2.75^\circ$ & 0.0241 & 0.0344\\
+          &                         & $5.5^\circ$ & 0.0241 & 0.0309\\
+JLab EG1a & NH$_3$/ND$_3$, CLAS & any (\bugref{B38}) & 0.0085 & 0.0228\\
+JLab EG1b & NH$_3$/ND$_3$, CLAS & any (\bugref{B38}) & 0.0089 & 0.0232\\
+SLAC E142 & $^3$He glass cell & $4.5^\circ$, $7^\circ$ & 0 & per segment\\
+SLAC E154 & $^3$He & (\bugref{B44}) & fixed & fixed\\
+SLAC E80/E130 & fixed values & --- & 0.0429 & 0.0441\\
+\bottomrule
+\end{tabular}
+\end{center}
+Values for NH$_3$ at the cell centre, computed with the program. The E143 values reproduce
+those of the E143 paper ($t_b=0.026$, $t_a=0.047$ and $0.040$)~\cite{E143:1998}. For the
+CLAS targets the code always evaluates the exit path for an electron leaving along the beam
+axis (\bugref{B38}); with the correct angle $t_a$ is larger by 6--38\,\% for
+$\theta=10$--$50^\circ$ (\key{fixes.enable = ["B38"]}).
+
+\section{Averaging over the target}
+The fully radiated cross section depends on the vertex through $t_b$ and $t_a$. For E143,
+E155 and EG1 the code can average over vertices along the cell axis (10 positions) and
+over rings across the rastered beam spot, with equal weights. Since $\sigma_R$ is close to
+linear in $t_b$ and $t_a$ for thin radiators, the average is close to the value at the
+average thickness, which is why E143 used the centre of the target~\cite{E143:1998}. The
+E142 cell is divided into four segments along the beam, weighted by their length, with
+$t_a = 0.29, 0.16, 0.085, 0.001$ (lengths $0.645, 2.055, 16.35, 10.95$~cm) at $4.5^\circ$ and
+$0.40, 0.27, 0.055, 0.001$ (lengths $2.85, 5.61, 14.52, 7.02$~cm) at $7^\circ$: the scattered
+electron leaves through glass walls of very different thickness depending on where it was
+produced. The original sets $t_b=0$ for E142 without comment, i.e.\ it ignores the entrance
+window and the gas upstream of the vertex, and it has $t_a$ only for $\theta<8.5^\circ$
+(\bugref{B16}). E154 uses one fixed $(t_b,t_a)$ per angle window, and its windows are not
+the E154 angles (\bugref{B44}): outside them there is no external correction at all.
+
+\begin{rcnote}[The effective Z]
+One $Z$ per geometry (7 for the ammonia targets, 14 for glass) is used for the shape of
+the bremsstrahlung spectrum and for the depolarization, although the radiators are a mix of
+light and heavier materials. The dependence on $Z$ is weak (through $F(Z)\approx0.01$).
+\end{rcnote}

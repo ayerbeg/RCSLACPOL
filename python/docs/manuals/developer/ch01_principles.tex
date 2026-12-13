@@ -1,0 +1,75 @@
+\chapter{Design principles}
+\label{ch:principles}
+
+The Python package \code{rcslacpol} is a translation, not a rewrite. Its first duty is to
+compute what the 2012 Fortran version of RCSLACPOL computes, so that results already
+published with that program can be reproduced and every difference can be explained. Its
+second duty is to be readable and extensible, by physicists who prefer Python. It is the
+sibling of the C++ translation: same structure, same names, same run files, same numbers.
+The original Fortran is not part of the package; it is kept as a separate, frozen reference
+package and is no longer developed. This manual describes the Python on its own terms, and
+mentions the Fortran or the C++ only where their history explains a choice.
+
+\section{The principles}
+\begin{description}[font=\sffamily\bfseries\color{rcaccent}]
+\item[Faithful first.] Every routine was translated so that it reproduces the Fortran,
+  and tested against the compiled Fortran routine on grids of arguments
+  (chapter~\ref{ch:testing}). The numbers are those of version 0.2 of the C++: the
+  constants are the decimal values written in the Fortran, in double precision (the
+  Fortran rounded some of them to single precision). Keep to the rule of the C++: never mix
+  a refactoring and a numerical change in one step.
+\item[Defects are reproduced, documented and switchable.] A defect of the original is not
+  silently corrected. It has an identifier (\bugref{B01}, \bugref{B02}, \ldots), listed in
+  the \emph{Translation guide} with its location, effect and evidence. The default
+  behaviour stays that of the original. A correction that changes physics results is a
+  \emph{selectable fix}, enabled by the user with \key{fixes.enable} or \code{--fix}
+  (section~\ref{sec:fixes}). The identifiers are the same in the C++ and in the Python.
+\item[No module-level mutable state.] The Fortran COMMON blocks became one \code{Context}
+  object passed to every component. The Fortran's static (SAVEd) local variables became
+  attributes of the object that owns the routine. Some components still write into the
+  shared state during a calculation, as the Fortran did; those places are commented. Two
+  \code{Engine} objects in one Python process are therefore independent.
+\item[Names say what a quantity is.] Variables carry physics names with units
+  (\code{E\_beam}, \code{theta\_deg}, \code{t\_after}). The Fortran name of every routine
+  and of most variables is kept in brackets in the docstrings (\code{[SIGMAR]},
+  \code{[RADA]}), so that a routine discussed in old notes or theses can be found in the
+  Python. The names are those of the C++, converted to Python habits where they differ
+  (methods and functions in \code{snake\_case}, classes in \code{CamelCase}).
+\item[Pure Python and NumPy, nothing compiled.] The package needs Python~$\ge$~3.11 (for
+  the standard TOML reader \code{tomllib}) and NumPy (for the tables). matplotlib (PDF
+  plots) and uproot (ROOT tree) are optional. There is no compiled extension, no numba and
+  no Cython: the package installs and runs wherever Python does. The price is speed: the
+  Python needs 13 to 25 times the time of the C++ (section~\ref{sec:speed}).
+\item[Python arithmetic made to behave like Fortran.] Python raises exceptions where the
+  compiled code silently produces $\pm\infty$ or NaN, and rounds some operations
+  differently. The module \file{fmath.py} provides the Fortran behaviour where the program
+  needs it (section~\ref{sec:fmath}).
+\end{description}
+
+\section{Reading the code: where to start}
+\begin{enumerate}
+\item \file{rcslacpol/program.py}, function \code{run()}: what happens from the command
+  line to the output files (chapter~\ref{ch:flow}).
+\item \file{rcslacpol/engine.py}, \code{Engine.compute()}: one kinematic point, from the
+  input to the corrections.
+\item \file{rcslacpol/rc/internal\_rc.py}: the internal correction; the module docstring
+  lists every method with its role and the equation it implements.
+\item \file{rcslacpol/models/structure\_function\_model.py}: the interface between the
+  radiative correction and the hadronic physics, the place to plug in a model
+  (chapter~\ref{ch:models}).
+\item \file{rcslacpol/io/run\_file.py}: the table of all run-file settings with their help
+  texts, the place to add a setting (chapter~\ref{ch:io}).
+\end{enumerate}
+The \emph{Physics manual} gives the formulas, and every function that implements one cites
+the paper and equation in its docstring.
+
+\section{The companion documents}
+\begin{description}
+\item[User manual] installation, run file, kinematics, output, worked examples.
+\item[Physics manual] the formalism and the models as implemented.
+\item[Translation guide] how the Fortran was translated, the validation against it, and
+  the list of defects of the original with their identifiers.
+\item[This manual] code organisation, extension, testing and conventions.
+\end{description}
+The C++ translation has the same four manuals; its \emph{Developer manual} describes the
+same architecture in C++.

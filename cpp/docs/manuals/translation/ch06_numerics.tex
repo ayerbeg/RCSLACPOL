@@ -1,0 +1,120 @@
+\chapter{Numerical conventions}\label{ch:numerics}
+
+This chapter explains the numerical choices of the translation: how the precision of the
+Fortran was first reproduced and then replaced, how the integrators were ported, and what
+accuracy the calculation has.
+
+\section{Precision in the Fortran}
+
+In Fortran~77 a real constant written without a \code{D} exponent, such as \code{0.085} or
+\code{1.30}, is a \emph{single-precision} (4-byte) number with about 7 significant digits.
+When it enters a double-precision expression, the rounded single-precision value is
+converted, not the decimal number written in the source:
+\begin{center}\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Written & Where & Value used & Relative change\\\midrule
+\code{0.085} & deuteron $k_F$, Christy--Bosted q.e. & 0.085000000894069672 & $1.05\times10^{-8}$\\
+\code{1.30} & $W^2$ threshold, deuteron smearing & 1.2999999523162842 & $3.7\times10^{-8}$\\
+\code{0.93828} & proton mass, Christy--Bosted & 0.93827998638153076 & $1.45\times10^{-8}$\\
+\code{1.155} & pion-threshold $W^2$, \fort{F1F2new} & 1.1549999713897705 & $2.5\times10^{-8}$\\
+\code{1.4} & tolerance reduction in \fort{QUADMO} & 1.3999999761581421 & $1.7\times10^{-8}$\\
+\code{137.036} & $1/\alpha$, Christy--Bosted & 137.03599548339844 & $3.3\times10^{-8}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Some routines also declare their variables single precision (\code{REAL*4}) and compute
+entirely in single precision: the EMC-ratio fit \fort{FITEMC}, the intermediate results of
+the quasi-elastic Christy--Bosted routine, and parts of the E143 radiator model. Most of
+the radiative-correction core is written with \code{D} exponents and is double precision
+throughout.
+
+\section{Version 0.1: reproducing the precision}
+
+To be bit-identical, the faithful port wrote each single-precision constant as a C++
+\code{float} constant (\code{0.085f}, which C++ converts to double exactly as gfortran
+does) and each \code{REAL*4} variable as \code{float}. Together with the arithmetic helpers
+of section~\ref{sec:fc} this reproduced every number of the Fortran.
+
+\section{Version 0.2: double precision}\label{sec:double}
+
+The single-precision rounding of the constants is an artefact of Fortran's default typing,
+not part of the physics: the numbers are fit parameters, masses and target dimensions
+written as decimal numbers. Phase~2 therefore removed it:
+\begin{itemize}
+\item 1698 constants lost their \code{f} suffix: they are now the decimal value written in
+  the Fortran, in double precision;
+\item 85 \code{float} declarations became \code{double};
+\item 7 redundant conversions were removed.
+\end{itemize}
+The change was made by a tool that edits code only (not comments or strings), and checked
+by hand. The physical constants of \file{radcon.inc} were already double precision and
+did not change. The effect was measured routine by routine and on complete runs
+(section~\ref{sec:val-double}): typically $10^{-7}$ relative on cross sections, at most a
+few $10^{-5}$ on quantities that are themselves integrated only to $10^{-4}$.
+
+One consequence is worth knowing. The Christy--Bosted deuteron smearing switches from a
+200-bin to a 20-bin momentum grid at $W^2 > 1.30$\,GeV$^2$, and the two grids do not agree
+(\bugref{B49}). In the Fortran the threshold is the single-precision 1.2999999523, so the
+point $W^2 = 1.3$ exactly lies on the 20-bin side; in version 0.2 it lies on the 200-bin
+side. This matters only at that exact value.
+
+\section{Integer powers and other operation orders}
+
+The helpers \code{fc::ipow}, \code{fc::powi\_rt}, \code{fc::pow\_simd2} and
+\code{fc::cos\_atan\_gfortran} (section~\ref{sec:fc}) are still used in version 0.2. They do
+not change the physics; they keep the C++ as close as possible to the faithful port, so
+that any later change can be measured against it without the noise of reordered
+arithmetic. The vectorised \code{pow} is used only if the C library provides it (CMake
+option \code{RCSLACPOL\_LIBMVEC}, on by default).
+
+\section{The integrators}
+
+\paragraph{Adaptive Simpson (\fort{QUADMO})} All integrals of the internal correction and
+the integrals of the new external code use an adaptive Simpson rule: an interval is
+accepted when the difference between the Simpson estimates on the interval and on its two
+halves is smaller than the tolerance times the running integral of $|f|$; otherwise it is
+bisected, down to at most 24 levels (an interval at the deepest level is accepted as it
+is, and counted). The Fortran has four identical copies (\fort{QUADMO1}--4) so
+that one integral can be nested inside another (Fortran~77 has no recursion). The C++
+has one recursive function that visits the intervals in the same order and is
+bit-identical to the Fortran. Two properties of the Fortran are kept:
+\begin{itemize}
+\item the tolerance is relative to $\int|f|$, not to $|\int f|$: for an integrand that
+  changes sign (the polarized tails) the relative accuracy of the result can be much worse
+  than the tolerance;
+\item when an interval is bisected, only the left half gets the tighter tolerance
+  (tolerance/1.4); the right half keeps the parent's (\bugref{B50}).
+\end{itemize}
+
+\paragraph{Runge--Kutta (\fort{ODEINT\_EX1})} The old external code integrates by solving
+$\dd y/\dd x = f(x)$ with an adaptive fourth-order Runge--Kutta method (Numerical Recipes
+style). It keeps a cache of the last ten integrand values keyed on $x$ only, never cleared
+and shared by all integrands (\bugref{B36}); the C++ keeps it, because removing it changes
+the results at the level of the integration accuracy.
+
+\paragraph{Tolerance} Both integrators use the same relative tolerance, $10^{-4}$ by
+default (Fortran \fort{EPS}; run-file setting \key{numerics.integration\_tolerance}).
+Lowering it is the way to check the integration accuracy for a given kinematics.
+
+\section{Accuracy of the calculation}\label{sec:accuracy}
+
+The comparison of version 0.1 and 0.2 gave a measure of how accurately the original code
+computes its own integrals, because a change of the integrand at the $10^{-8}$ level can
+move the adaptive subdivision:
+\begin{itemize}
+\item In the typical case, cross sections, $\delta$, $A_\text{rc}$ and $f_\text{rc}$ are
+  reproducible to $10^{-7}$.
+\item The old external code (\fort{IEXTERNAL} = 1) is reproducible only to about
+  $6\times10^{-4}$ in $f_\text{rc}$: moving $E'$ by $10^{-9}$ relative changes the
+  faithful $f_\text{rc}$ by $5.0\times10^{-4}$ at one E155 point.
+\item The polarized inelastic tail of $^3$He (an integrand that changes sign) is accurate
+  only to about $1.7\times10^{-3}$ relative ($3.5\times10^{-5}$ in $\delta_\text{pol}$) at
+  the default tolerance: a reference computed with tolerance $10^{-6}$ gives
+  $\delta_\text{pol} = 0.0317031$ at one E154 point, the faithful value is 0.0316679.
+\item Just above the pion threshold, where the Born cross section is nearly zero, the
+  relative correction $\delta$ is very large (238 at one EG1b point) and correspondingly
+  sensitive to the last digits of the Born cross section.
+\end{itemize}
+These numbers belong in a systematic-error budget of the radiative correction: they are
+the floor below which a comparison of two calculations is not meaningful.

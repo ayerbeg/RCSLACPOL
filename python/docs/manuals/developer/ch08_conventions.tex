@@ -1,0 +1,116 @@
+\chapter{Conventions}
+\label{ch:conventions}
+
+\section{Code style}
+\begin{itemize}
+\item Python~$\ge$~3.11, standard library and NumPy; PEP~8 with lines up to 120 characters.
+  Classes in \code{CamelCase}, functions, methods and variables in \code{snake\_case},
+  module constants in capitals, internal helpers with a leading underscore.
+\item Physics symbols keep their usual form, also in capitals: \code{Q2}, \code{W2},
+  \code{F1}, \code{g1}, \code{A1}, \code{E\_beam}, \code{E\_prime}, \code{x\_cut}. Units in the
+  name where ambiguous: \code{theta\_deg} vs \code{theta\_rad}, \code{t\_after\_X0}. The
+  names are those of the C++, so that the two codes can be read side by side.
+\item Short auxiliary variables (\code{s}, \code{k}, loop indices) are fine inside a few
+  lines; anything that lives longer gets a descriptive name.
+\item Every module starts with a docstring: what it is, the physics reference, the Fortran
+  it comes from. Every function has a docstring with its role, arguments, units and what
+  it returns; the Fortran name is given in brackets, e.g.\ \code{"""[SIGMAR] ..."""}.
+  Formulas cite paper and equation (\code{KS83 Eq.~27}).
+\item Behaviour kept from the Fortran on purpose (a SAVEd value, an odd threshold) is
+  commented with its defect identifier (\code{B38}), so that the explanation can be found
+  in the \emph{Translation guide}.
+\item A Fortran routine with output arguments becomes a function that returns a tuple, in
+  the order of the Fortran arguments, documented in its docstring
+  (\code{t\_after, t\_before = ...radiation\_lengths(...)}). Arguments are never modified.
+\item Double precision everywhere (Python \code{float}). Integer division is \code{//},
+  used only where the Fortran divides integers and the operands are not negative (Python
+  rounds towards $-\infty$, Fortran towards zero).
+\item Inner loops stay scalar: NumPy is used to hold tables, not to vectorise the
+  integrands (section~\ref{sec:speed}).
+\end{itemize}
+
+\section{Floating-point behaviour: \texorpdfstring{\file{fmath.py}}{fmath.py}}
+\label{sec:fmath}
+Python's \code{math} module raises an exception where the compiled Fortran returns an
+IEEE special value, and \code{x ** y} with a negative \code{x} and a non-integer \code{y}
+gives a complex number. Where the original program can produce such a value (and later
+discard or print it), the Python calls the functions of \file{fmath.py}:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.30\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Function} & \textsf{\bfseries Behaviour (as gfortran)}\\
+\midrule
+\code{sqrt}, \code{log}, \code{log10}, \code{exp}, \code{pow} & NaN for arguments outside the domain, $\pm\infty$ for $\log 0$ and overflow, real NaN for a negative base\\
+\code{div(a, b)} & $a/b$ with the IEEE result for $b=0$: $\pm\infty$, or NaN for $0/0$\\
+\code{fint(x)} & conversion to integer as the x86 instruction used by gfortran: $-2^{31}$ for NaN or out of range\\
+\code{nint(x)} & rounding with halves away from zero (Python's \code{round} rounds halves to even)\\
+\code{sign(a, b)} & Fortran \code{SIGN}: $|a|$ with the sign of $b$\\
+\code{cos\_atan\_gfortran(x)} & $\cos(\arctan x)$ as folded by gfortran, $1/\sqrt{1+x^2}$ (E155 radiator model)\\
+\code{sq}, \code{ipow3}, \code{ipow4}, \code{ipow5} & Fortran \fort{X**2} \ldots\ \fort{X**5}: gfortran's multiplications, $(x\cdot x)\cdot x$, $h\cdot h$, \ldots\\
+\code{tgamma(x)} & $\Gamma(x)$ of the C library, as gfortran's \fort{GAMMA}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+\textbf{Never write \code{x ** n} for a Fortran integer power.} Python's \code{**} calls the
+C \code{pow}, which rounds differently from the multiplications for about one argument in a
+thousand ($n=2$) or a quarter of them ($n=3$). Inside a hot loop write the product out
+(\code{d = w2 - m * m; d * d}). Likewise use \code{fmath.tgamma}, not \code{math.gamma}
+(CPython's own implementation, a few units in the last place away from the C library).
+Both slips survived the unit tests and showed only in a configuration that amplifies
+rounding (the old external code, run file \file{p\_variations.toml}).
+Use them only where needed (they are slower than \code{math}), and use \code{math} where
+the argument is known to be valid. When a run stops with \code{ZeroDivisionError},
+\code{ValueError} or \code{OverflowError} in a configuration not covered by the tests,
+check what the Fortran does at that point: if it continues with an IEEE value, use the
+\file{fmath} function there and add the place to the table of the \emph{Translation guide}
+(chapter on numerics); if the value then reaches the output, it is a defect of the
+original and gets an identifier.
+
+\section{The Fortran names}
+The Python takes its names from the C++, which was first written with the Fortran names
+and then renamed in steps, each checked for bit identity. The Fortran names survive in
+brackets in the docstrings and comments: \code{[SIGMAR]} at the method that replaces the
+routine \fort{SIGMAR}, \code{[TARG]} at the attribute that replaces the variable
+\fort{TARG}. A search for the bracketed name finds the Python counterpart of any routine or
+variable mentioned in old notes, theses or the Fortran listings. The \emph{Translation
+guide} has the complete correspondence of the routines.
+
+\section{Recording changes}
+\begin{itemize}
+\item Every change is recorded (version control, or the log of the suite) with a message
+  that says what changed and how it was checked (unchanged regression verdicts, or the
+  measured change of the numbers).
+\item A new defect of the original code gets the next free identifier, shared with the
+  C++ and the defect list of the suite, and an entry in the defect chapter of the
+  \emph{Translation guide}: location in the original, effect, evidence, and treatment
+  (reproduced, fixable, corrected).
+\item A change of the default numbers is documented with its measured effect on the
+  regression cases and on representative kinematics, in the \emph{Translation guide} if it
+  concerns the agreement with the original, otherwise in the relevant manual.
+\item The manuals are in \file{docs/manuals/} (LaTeX; \code{make} in each directory). A new
+  setting goes into the \emph{User manual}, a new formula into the \emph{Physics manual}.
+\item The version number is in \file{pyproject.toml} and in \code{\_\_version\_\_}
+  (\file{rcslacpol/\_\_init\_\_.py}); change both.
+\end{itemize}
+
+\section{Adding a selectable fix}
+\label{sec:fixes}
+\begin{enumerate}
+\item Give the defect an identifier (the next free number) and describe it in the
+  \emph{Translation guide}, with the location in the original and the effect.
+\item Add a \code{bool} field to the dataclass \code{Fixes} (\file{context.py}), default
+  \code{False}, named after the identifier and the effect
+  (\code{b38\_eg1\_exit\_angle}).
+\item Map the identifier to the field in \code{FIX\_IDS} (\file{engine.py}).
+\item Implement the corrected branch next to the original one,
+  \code{if self.ctx.fixes.b38\_eg1\_exit\_angle: \ldots}, so that the default reproduces the
+  Fortran.
+\item Add the identifier to the help text of \key{fixes.enable} (\file{io/run\_file.py}) and
+  to the table of fixes in the \emph{User manual}.
+\item Check that the default results do not change (section~\ref{sec:bitid}), then measure
+  the effect of the fix; the run-file cases \code{p\_fixes\_all} and \code{he3\_res\_fixes}
+  enable all fixes, so their references must be updated
+  (section~\ref{sec:tomlreg}).
+\item Implement the same fix in the C++, so that the identifiers keep the same meaning in
+  both programs.
+\end{enumerate}

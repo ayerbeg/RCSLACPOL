@@ -1,0 +1,83 @@
+\chapter{Old control files}
+\label{ch:legacy}
+
+The Fortran program reads a fixed-format control file (\file{rcslacpol.file}) with one
+value per line, followed by a comment: INTPEAKING, EXTPEAKING, TARG, PFERMI, POLTYPE,
+EXPERIMENT, IFFMOD, IPOL, IPOLRES, IPAULI, IA1, IEXTERNAL, AsymChoice, SFchoice; then the
+names of the kinematics file and of the two output files; then nine logical model flags
+(NMC, NORES, BODEK1, ERROR, TARGNEG, TARGPOS, DELTEST, ZTEST, MULTISOFT) and, for
+POLTYPE = ARBI, the two spin angles. Lines starting with \code{!} are comments. The
+program accepts these files in two ways.
+
+\section{Running a control file directly}
+\begin{shellcode}
+$ python -m rcslacpol rcslacpol.file        # writes test.out, test.top as the Fortran
+$ python -m rcslacpol rcslacpol.file high   # high-precision test.out (Fortran 'high' mode)
+\end{shellcode}
+The values are used \emph{exactly as the Fortran uses them}, including invalid codes: the
+output files are those of the original program. Double precision changes a few printed
+values: most by one unit of the last digit, the inelastic radiative tails (above all the
+polarized one) by up to about a hundred units, a few $10^{-5}$ of the radiated cross section
+(\emph{Translation guide}, chapter ``Validation''). This is the mode to reproduce an old
+analysis. Output files and paths are those named in the control file.
+
+\section{Converting a control file}
+\begin{shellcode}
+$ python -m rcslacpol --convert rcslacpol.file run.toml
+\end{shellcode}
+writes the equivalent run file (output format \code{legacy}, kinematics file kept in the
+legacy format). The converter warns about every setting that the 2012 code ignores or
+mishandles. For example, a control file written for an earlier version of the program,
+with IA1~=~3, SFchoice~=~1 and AsymChoice~=~1, gives:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+WARNING: IA1=3 is not 4-6: the Fortran sets the DIS A1 to 0 and prints an error at every call (B07)
+WARNING: SFchoice=1 is not 11-19: the Fortran gives F1 = F2 = 0 (B05)
+WARNING: AsymChoice=1 is not 11-15: the Fortran gives A1 = A2 = 0 (B06)
+WARNING: IFFMOD=20 has no effect (overwritten by 22/21, B04)
+\end{plaincode}
+
+\begin{rcwarn}[Invalid codes are replaced]
+A run file cannot express an invalid code. Where the control file has one, the converted
+run file uses the nominal model and the warning says what the Fortran would have done.
+The converted run then \emph{differs} from running the control file directly (in the
+example above the Fortran computes with $F_1=F_2=0$ and $A_1=A_2=0$, i.e.\ nothing
+meaningful). Control files written for earlier versions of the code often contain such
+codes: the meaning of SFchoice, AsymChoice and IA1 changed in the 2012 version.
+\end{rcwarn}
+
+\section{Correspondence of the codes}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.42\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textsf{\bfseries Control file} & \textsf{\bfseries Run file}\\
+\midrule
+TARG = NH3, ND3, LID, HE3, NEU & \key{target.material}\\
+POLTYPE = LONG, TRAN, ARBI (+ TS\_ALPHA, TS\_BETA) & \key{target.polarization}, \key{spin\_polar\_deg}, \key{spin\_azimuth\_deg}\\
+EXPERIMENT = E80, E130, E142, E143\_n, E154, E155\_n, EG1A\_n, EG1B\_n &
+  \key{geometry.model}; $n=1\ldots4$ = \key{vertex\_sampling} (center, z\_scan, raster, z\_scan\_raster)\\
+INTPEAKING, EXTPEAKING = T/F & \key{internal}, \key{external} = peaking/exact, peaking/full\\
+IEXTERNAL = 1, 2 & \key{external\_code} = extern, externnew\\
+SFchoice = 11--19 & \key{unpolarized} (11--13 CB09, 14--16 CB09\_noRtable, 17--19 CB09\_dr) and
+  \key{unpolarized\_variation} (nominal, F2\_error, R\_error in each group)\\
+AsymChoice = 11--15 & \key{resonance\_asymmetry} (nominal, A1\_column2, A1\_column1, A2\_column2, A2\_column1)\\
+IA1 = 4, 5, 6 & \key{dis\_A1\_variation} = nominal, plus\_1sigma, minus\_1sigma\\
+IPOL = 1--7 & \key{g2} (wandzura\_wilczek, ww\_plus\_twist3, ww\_plus\_twist3\_q2, zero, A2\_zero, A\_perp\_zero, soffer\_limit)\\
+IPAULI = 1--5 & \key{quasielastic\_suppression} (stein, tsai, deforest, van\_orden, none)\\
+NORES, MULTISOFT & \key{suppress\_resonances}, \key{multi\_soft\_photons}\\
+TARGNEG, TARGPOS, DELTEST, ZTEST & \key{radiator\_scale} 0.95/1.05, \key{external\_soft\_cut\_GeV} 0.05, \key{external\_Z} 1\\
+NMC, BODEK1, ERROR, IPOLRES, IFFMOD & no effect in the 2012 code (B04, B47)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The legacy output tables}
+\label{sec:legacyout}
+\file{test.out} has one line per point with the columns
+\code{X Q2 THETA A0 A1\_I A0/A1\_I ADIFF\_I DELU\_I DELP\_I A1\_E A0/A1\_E ADIFF\_E FRC ARC
+DELU\_E DELP\_E}: A0 is the Born asymmetry, A1 the radiated one (\_I internal, \_E
+internal + external), DELU/DELP the corrections in \emph{percent}, FRC $=f_{\mathrm{rc}}$
+and ARC $=100\,(A_0-A_1/f_{\mathrm{rc}})$, also in percent (\code{A\_rc\_with\_frc}). \file{test.top} lists the
+cross sections and tails. The format is that of the Fortran, including its quirks: the
+date in the header line is a constant of the original program (\code{040315}), and below
+the pion threshold ARC is printed as $-$Infinity. Prefer the new formats for analysis.
+Example~5 (section~\ref{sec:ex5}) shows a complete control file and its output.

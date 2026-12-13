@@ -1,0 +1,323 @@
+\chapter{Radiative corrections in polarized inclusive scattering}
+\label{ch:overview}
+
+This chapter introduces the problem without formulas beyond the essential ones: what is
+measured, why the measurement must be corrected, which processes are involved, and what
+\RC computes. Chapter~\ref{ch:kinematics} gives the kinematics and observables, chapters
+\ref{ch:internal}--\ref{ch:radiators} the two parts of the correction, chapter~\ref{ch:models}
+the models, and chapter~\ref{ch:corrections} how the results are used.
+
+\section{The measurement}
+In an \emph{inclusive} experiment a beam of electrons of energy $E$ scatters off a target
+and only the scattered electron is detected, with energy $E'$ at angle $\theta$. In the
+one-photon-exchange (Born) approximation the electron transfers to the target a virtual
+photon of energy $\nu=E-E'$ and four-momentum squared $-Q^2$, and the hadronic final state
+has invariant mass $W$. As $W$ increases at fixed $Q^2$ the target is seen as a whole
+nucleus (elastic scattering, $W=M_A$), as quasi-free nucleons (the quasi-elastic peak of a
+nucleus, $W\approx M$), as nucleon resonances ($1.1\lesssim W\lesssim2$~GeV) and finally as
+quarks (deep-inelastic scattering, DIS). The cross section is expressed through structure
+functions: $F_1$ and $F_2$ for the spin-averaged part, $g_1$ and $g_2$ for the part that
+depends on the relative orientation of the electron and target spins.
+
+A polarized experiment measures the cross section for the two orientations of the beam
+helicity with the target spin either along the beam (longitudinal) or perpendicular to it
+(transverse), and forms the asymmetries $A_\parallel$ and $A_\perp$. From these, with a
+model of the unpolarized structure functions, it extracts $g_1$, $g_2$ and the
+virtual-photon asymmetries $A_1$, $A_2$ (chapter~\ref{ch:kinematics}). All these relations
+hold for the Born process. The measured cross sections and asymmetries are not Born
+quantities: the radiative correction converts them into Born quantities.
+
+\section{Why a correction is needed}
+\label{sec:why}
+The electron is light, so it radiates easily. Before or after the scattering it can emit a
+real photon (bremsstrahlung), and the exchanged photon and the electron vertex are
+modified by virtual loops. Two consequences matter:
+
+\begin{enumerate}
+\item \textbf{The kinematics of the scattering is not the measured one.} If the incident
+  electron emits a photon before the scattering, it scatters with an energy lower than
+  $E$; if the scattered electron emits one afterwards, it had more energy than the detected
+  $E'$. In both cases the actual $W$ of the hadronic system is lower than the $W$ computed
+  from $(E,E',\theta)$. Events from all lower $W$ down to the elastic peak therefore
+  contribute at each measured point. These contributions are the \emph{radiative tails}.
+\item \textbf{The normalization changes.} The virtual corrections (vertex correction,
+  vacuum polarization) and the emission of very soft photons, which cannot be separated
+  experimentally from the non-radiative events, change the cross section at the measured
+  kinematics by several percent.
+\end{enumerate}
+
+The probability of radiation is small, of order $\alpha/\pi\approx2.3\times10^{-3}$, but
+it is enhanced by large logarithms. A photon emitted almost parallel to the electron is
+favoured; the angular integration gives the factor $\ln(Q^2/m_e^2)$, about 15 for
+$Q^2=1$~GeV$^2$. A photon of small energy $k$ is favoured too, with a spectrum
+$\propto\dd k/k$. For $Q^2=1$~GeV$^2$ the probability that the electron loses more than 1\,\%
+of its energy is about 14\,\% on each side of the vertex (section~\ref{sec:eqrad}). This
+probability multiplies the cross section at the lower $W$ where the scattering really
+happened. Where that cross section is much larger than at the measured point the effect is
+large: the elastic peak of the proton at low $Q^2$ is the extreme case
+(figure~\ref{fig:spectrum}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.25cm,y=1.0cm,font=\small]
+  \draw[->] (0,0) -- (10.6,0) node[below left] {$E'$ at fixed $E,\theta$};
+  \draw[->] (0,0) -- (0,4.4) node[left,align=right] {$\dd^2\sigma/\dd\Omega\,\dd E'$};
+  % Born spectrum: DIS continuum, resonances, elastic delta peak
+  \draw[thick] (0.3,1.4) .. controls (2,1.5) and (3.5,1.6) .. (5.0,1.5)
+     .. controls (5.4,1.45) and (5.6,2.1) .. (5.8,2.2) .. controls (6.0,2.1) and (6.1,1.5) .. (6.3,1.4)
+     .. controls (6.6,1.35) and (6.8,2.9) .. (7.05,3.0) .. controls (7.3,2.9) and (7.4,0.8) .. (7.7,0.2)
+     -- (8.6,0);
+  \draw[thick] (9.4,0) -- (9.4,4.1);
+  \node[above] at (9.4,4.1) {elastic};
+  \node[align=center] at (2.4,2.35) {DIS};
+  \node[align=center] at (6.4,3.55) {resonances};
+  \draw[->,thin] (6.4,3.3) -- (6.95,3.05);
+  \draw[->,thin] (6.4,3.3) -- (5.85,2.3);
+  % radiated: elastic tail
+  \draw[rcsecond,very thick,dashed] (9.3,3.2) .. controls (8.6,0.9) and (7.0,0.55) .. (0.3,0.35);
+  \node[rcsecond,align=left] at (2.6,0.75) {elastic radiative tail};
+  % radiated inelastic (smoothed resonances)
+  \draw[rcaccent,very thick,dashed] (0.3,1.85) .. controls (2,1.95) and (3.5,2.0) .. (5.0,1.9)
+     .. controls (5.5,1.9) and (5.6,2.15) .. (5.8,2.15) .. controls (6.0,2.1) and (6.2,1.85) .. (6.4,1.9)
+     .. controls (6.7,2.0) and (6.9,2.55) .. (7.1,2.55) .. controls (7.4,2.45) and (7.6,1.2) .. (8.1,0.9)
+     .. controls (8.6,0.7) and (9.0,1.0) .. (9.3,3.2);
+  % measured point
+  \draw[densely dotted] (4.0,0) -- (4.0,3.6);
+  \node[below] at (4.0,0) {$E'$ measured};
+  \draw[<-,rcgrey] (4.1,3.95) -- (8.9,3.95) node[pos=0.5,above,font=\footnotesize] {events that scattered at higher $E'$ (lower $W$)};
+  % legend
+  \draw[thick] (0.4,4.05) -- (0.9,4.05) node[right] {Born};
+  \draw[rcaccent,very thick,dashed] (2.1,4.05) -- (2.6,4.05) node[right,black] {radiated};
+\end{tikzpicture}
+\caption{Schematic inclusive spectrum at fixed beam energy and angle. In the Born process
+(solid) the elastic peak is a line at the elastic $E'$, and the resonances and the DIS
+continuum lie at lower $E'$. Radiation (dashed) spreads every part of the spectrum
+towards lower $E'$: the elastic peak develops a long tail under the inelastic spectrum,
+and the resonances are smeared and lowered. A measurement at a given $E'$ collects all
+these contributions.}
+\label{fig:spectrum}
+\end{figure}
+
+\section{The processes}
+\label{sec:diagrams}
+Figure~\ref{fig:diagrams} shows the processes of order $\alpha$ relative to the Born
+process (a). The correction to the cross section comes from
+\begin{itemize}
+\item the interference of the Born amplitude with the one-loop amplitudes: the vertex
+  correction (b) and the vacuum polarization (c) of the exchanged photon by lepton and
+  quark loops;
+\item the emission of a real photon by the incident (d) or the scattered (e) electron.
+\end{itemize}
+Two further processes of the same order are \emph{not} included in \RC. Two-photon exchange
+(f) depends on the structure of the hadron in a way that the formalism does not describe;
+radiation by the hadrons (g) lacks the large logarithm $\ln(Q^2/m^2)$ of the electron,
+because the hadrons are heavy. The
+radiation of an electron that crosses other nuclei of the target or of the windows is
+external bremsstrahlung (next section). It is the same physics as (d) and (e), but it
+happens in the field of other atoms, before or after the scattering.
+
+\begin{figure}[ht]
+\centering
+\tikzset{
+  electron/.style={thick,postaction={decorate},decoration={markings,mark=at position .55 with {\arrow{Stealth[length=2mm]}}}},
+  photon/.style={decorate,decoration={snake,amplitude=1.3pt,segment length=4.5pt}},
+  blob/.style={fill=rcaccent!25,draw=rcaccent,thick},
+}
+\newcommand{\hadronpart}{%
+  \draw[thick] (0.1,0.0) -- (0.72,0.22);
+  \draw[thick] (1.2,0.38) -- (2,0.62);
+  \draw[thick] (1.28,0.28) -- (2,0.30);
+  \draw[thick] (1.2,0.16) -- (2,-0.02);
+  \draw[blob] (1,0.28) ellipse (0.3 and 0.2);}
+\begin{tikzpicture}[scale=1.0,font=\small]
+  % (a) Born
+  \begin{scope}
+    \draw[electron] (0,2) -- (1,1.5); \draw[electron] (1,1.5) -- (2,2);
+    \draw[photon] (1,1.5) -- (1,0.48); \hadronpart
+    \node at (1,-0.5) {(a) Born};
+    \node[left] at (0,2) {$e$}; \node[right] at (2,2) {$e'$};
+    \node[left] at (0.1,0) {$N$}; \node[right] at (2,0.3) {$X$};
+  \end{scope}
+  % (b) vertex
+  \begin{scope}[xshift=3cm]
+    \draw[electron] (0,2) -- (1,1.5); \draw[electron] (1,1.5) -- (2,2);
+    \draw[photon] (1,1.5) -- (1,0.48); \hadronpart
+    \draw[photon] (0.35,1.83) .. controls (0.6,2.6) and (1.4,2.6) .. (1.65,1.83);
+    \node at (1,-0.5) {(b) vertex};
+  \end{scope}
+  % (c) vacuum polarization
+  \begin{scope}[xshift=6cm]
+    \draw[electron] (0,2) -- (1,1.5); \draw[electron] (1,1.5) -- (2,2);
+    \draw[photon] (1,1.5) -- (1,1.17); \draw[photon] (1,0.83) -- (1,0.48);
+    \draw[thick] (1,1.0) circle (0.17); \hadronpart
+    \node at (1,-0.5) {(c) vacuum pol.};
+  \end{scope}
+  % (d) emission before
+  \begin{scope}[xshift=9cm]
+    \draw[electron] (0,2) -- (1,1.5); \draw[electron] (1,1.5) -- (2,2);
+    \draw[photon] (1,1.5) -- (1,0.48); \hadronpart
+    \draw[photon] (0.4,1.8) -- (0.75,2.55); \node[right] at (0.75,2.5) {$\gamma$};
+    \node at (1,-0.5) {(d) emission before};
+  \end{scope}
+  % (e) emission after
+  \begin{scope}[xshift=0cm,yshift=-3.6cm]
+    \draw[electron] (0,2) -- (1,1.5); \draw[electron] (1,1.5) -- (2,2);
+    \draw[photon] (1,1.5) -- (1,0.48); \hadronpart
+    \draw[photon] (1.6,1.8) -- (1.4,2.6); \node[left] at (1.4,2.55) {$\gamma$};
+    \node at (1,-0.5) {(e) emission after};
+  \end{scope}
+  % (f) two-photon exchange
+  \begin{scope}[xshift=3cm,yshift=-3.6cm,opacity=0.55]
+    \draw[electron] (0,2) -- (0.6,1.65); \draw[thick] (0.6,1.65) -- (1.4,1.65);
+    \draw[electron] (1.4,1.65) -- (2,2);
+    \draw[photon] (0.6,1.65) -- (0.85,0.46); \draw[photon] (1.4,1.65) -- (1.15,0.46); \hadronpart
+  \end{scope}
+  \node at (4,-4.1) {(f) two photons};
+  \node[rcsecond,font=\footnotesize] at (4,-4.5) {not included};
+  % (g) hadron radiation
+  \begin{scope}[xshift=6.6cm,yshift=-3.6cm,opacity=0.55]
+    \draw[electron] (0,2) -- (1,1.5); \draw[electron] (1,1.5) -- (2,2);
+    \draw[photon] (1,1.5) -- (1,0.48); \hadronpart
+    \draw[photon] (0.4,0.11) -- (0.55,-0.6);
+  \end{scope}
+  \node at (7.6,-4.1) {(g) hadron radiation};
+  \node[rcsecond,font=\footnotesize] at (7.6,-4.5) {not included};
+\end{tikzpicture}
+\caption{Born process (a) and the processes of the radiative correction at order $\alpha$.
+Lines with arrows are the electron; wavy lines are photons; the ellipse is the hadronic
+vertex (nucleon or nucleus $N$ to the final state $X$). Processes (b)--(e) are computed by
+\RC; (f) and (g) are not.}
+\label{fig:diagrams}
+\end{figure}
+
+\section{Internal and external radiation}
+\label{sec:eqrad}
+It is customary to separate
+\begin{description}
+\item[the internal correction,] processes (b)--(e) in the field of the nucleus where the
+  scattering happens (chapter~\ref{ch:internal}). It depends only on the kinematics and on
+  the structure functions of the target;
+\item[the external correction,] bremsstrahlung of the incident and of the scattered
+  electron in the field of other atoms of the target and of the material along the path
+  (chapter~\ref{ch:external}). It depends on the amount of material, measured in radiation
+  lengths: $t_b$ before and $t_a$ after the vertex (chapter~\ref{ch:radiators}).
+\end{description}
+The two are of similar size. Comparing the soft-photon limits of the two emission spectra
+used in this manual makes this precise. The internal emission of a photon that takes a
+fraction $y$ of the electron energy has, for $y\to0$, the spectrum
+$t_r\,\dd y/y$ on each side of the vertex (chapter~\ref{ch:internal}), with
+\begin{equation}
+t_r=\frac{\alpha}{\pi}\Bigl(\ln\frac{Q^2}{m_e^2}-1\Bigr).
+\end{equation}
+Crossing $t$ radiation lengths gives $bt\,\dd y/y$ with $b\approx4/3$
+(chapter~\ref{ch:external}). Internal radiation thus acts like an \emph{equivalent
+radiator} of $t_\mathrm{eq}=t_r/b$ radiation lengths placed before and after the vertex (Mo
+and Tsai~\cite{MoTsai:1969}):
+\begin{center}\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$Q^2$ (GeV$^2$) & 0.1 & 0.5 & 1 & 2 & 5 & 10\\
+\midrule
+$t_r$ & 0.0275 & 0.0313 & 0.0329 & 0.0345 & 0.0366 & 0.0382\\
+$t_\mathrm{eq}=t_r/b$ (radiation lengths) & 0.020 & 0.023 & 0.024 & 0.026 & 0.027 & 0.028\\
+\bottomrule
+\end{tabular}
+\end{center}
+The external radiators of the polarized targets are of the same order: $t_b=0.026$ and
+$t_a=0.040$--$0.047$ for E143, $t_b=0.009$ and $t_a=0.023$ for the CLAS EG1b target
+(chapter~\ref{ch:radiators}). \RC computes the internal part exactly or in the peaking
+approximation, not with the equivalent radiator; the comparison only shows that neither
+part can be neglected.
+
+\section{What \RC computes}
+Write the cross sections for the two relative spin orientations of beam and target as
+\begin{equation}
+\sigma^{\uparrow\downarrow,\uparrow\uparrow} = \sigma^\unp \pm \sigma^\pol ,
+\qquad A = \frac{\sigma^{\uparrow\downarrow}-\sigma^{\uparrow\uparrow}}
+{\sigma^{\uparrow\downarrow}+\sigma^{\uparrow\uparrow}} = \frac{\sigma^\pol}{\sigma^\unp},
+\label{eq:asym}
+\end{equation}
+with $\sigma^\unp$ the spin-averaged and $\sigma^\pol$ the spin-dependent part. For a
+longitudinally polarized target $A=A_\parallel$, for a transverse one $A=A_\perp$
+(E143~\cite{E143:1998}, Eq.~51). The relation holds equally for Born, internally radiated
+and fully radiated cross sections. \RC computes, at each kinematic point $(E,E',\theta)$,
+the three levels:
+\begin{description}
+\item[Born ($\sigma_0$)] one-photon exchange, from models of $F_1,F_2,g_1,g_2$;
+\item[internally radiated ($\sigma_r$)] with the vertex correction, vacuum polarization and
+  the radiative tails produced by real-photon emission in the field of the target nucleon
+  or nucleus (chapter~\ref{ch:internal});
+\item[fully radiated ($\sigma_R$)] $\sigma_r$ folded with the energy losses of the
+  electron by bremsstrahlung in the target material before and after the scattering
+  (chapter~\ref{ch:external}), for the target geometry of the experiment
+  (chapter~\ref{ch:radiators}).
+\end{description}
+From them it forms the corrections applied to the data (chapter~\ref{ch:corrections}):
+\begin{itemize}
+\item the additive correction to the asymmetry, $A_\mathrm{rc}=A_0-A_R$ (E143 Eq.~54),
+  which is added to the measured asymmetry;
+\item the radiative dilution factor $f_\mathrm{rc}$: the fraction of the measured rate that
+  comes from inelastic scattering in the region of interest rather than from the elastic
+  and quasi-elastic tails. It enters the statistical error of the corrected asymmetry.
+\end{itemize}
+Figures~\ref{fig:anatomy-res} and~\ref{fig:anatomy-dis} of chapter~\ref{ch:corrections}
+show these quantities for a resonance-region and a DIS measurement.
+
+The models enter everywhere, not only at the measured point. They are needed over the
+whole region from the elastic peak to the kinematics of the point, which the radiative
+tails sample (figure~\ref{fig:plane}). That is why the code needs structure functions in
+the resonance region and at low $Q^2$ even for a DIS measurement, and why the model
+uncertainty is the main systematic error of the correction.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=6.0cm,y=4.4cm,font=\small]
+  \draw[->] (0,0) -- (1.12,0) node[below left] {$E$ (vertex)};
+  \draw[->] (0,0) -- (0,1.1) node[left] {$E'$ (vertex)};
+  \fill[rcaccent!10] (0.25,0.25) -- (0.8,0.25) -- (0.8,0.95) -- cycle;
+  \draw[thick,rcaccent] (0.15,0.123) -- (0.9,1.077) node[above,align=center] {elastic peak\\$E'_\mathrm{el}(E)$};
+  \draw[dashed,rcsecond,thick] (0.8,0.25) -- (0.8,0.95);
+  \draw[dashed,rcsecond,thick] (0.25,0.25) -- (0.8,0.25);
+  \fill (0.8,0.25) circle (0.012);
+  \node[right] at (0.81,0.22) {$(E_s,E_p)$};
+  \node[rcsecond,align=left,right] at (0.82,0.62) {electron radiates\\after the vertex ($t_a$):\\$E'>E_p$};
+  \node[rcsecond,right] at (0.02,0.1) {beam radiates before ($t_b$): $E<E_s$};
+  \node[align=center,font=\footnotesize] at (0.63,0.37) {sampled by\\the external\\convolution};
+\end{tikzpicture}
+\caption{Vertex energies $(E,E')$ reached by the external convolution for a measured point
+$(E_s,E_p)$ (nominal beam energy, detected energy). The beam can only lose energy before
+the vertex ($E\le E_s$), the scattered electron only after it ($E'\ge E_p$), up to the
+elastic kinematics. At each vertex the internal tails extend the sampling further, in $W$
+down to the elastic peak.}
+\label{fig:plane}
+\end{figure}
+
+\section{Where the pieces are}
+For readers who want to follow a formula into the code:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Quantity & Formalism & Code\\
+\midrule
+Born, $\delta_{VR}$, tails & Kukhto--Shumeiko~\cite{KukhtoShumeiko:1983} & \file{rc/internal\_rc.*}\\
+energy-loss spectrum $I(E_0,E,t)$ & Tsai~\cite{Tsai:1971,Tsai:1974} & \file{rc/eloss.*}\\
+beam depolarization & Olsen--Maximon~\cite{OlsenMaximon:1959} & \file{rc/eloss.*}\\
+external convolution & Mo--Tsai~\cite{MoTsai:1969}, E143 Eq.~53 & \file{rc/external\_rc.*}\\
+radiation lengths $t_b,t_a$ & target drawings & \file{target/radiator\_*.cpp}\\
+vertex averaging & --- & \file{target/target\_integration.*}\\
+$F_1,F_2,g_1,g_2$, form factors & chapter~\ref{ch:models} & \file{models/}\\
+$f_\mathrm{rc}$, $A_\mathrm{rc}$ & E143 \S\,VI & \file{driver/engine.cpp}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rcnote}[Sources of the formulas]
+Every formula of this manual was read off the code and is given as the code evaluates it.
+The equation numbers of Kukhto and Shumeiko are those quoted in the comments of the
+original program. The E143 equations were checked against the published
+paper~\cite{E143:1998}. The cross-section formulas of chapter~\ref{ch:kinematics} in terms
+of $g_1$ and $g_2$ were checked numerically against the covariant Born cross section of the
+code, and the numbers quoted as examples were computed with \RCcpp. Where the code departs
+from a paper or contains a known defect, this is said with a short note and the defect
+identifier (\bugref{Bnn}); the \emph{Translation guide} gives the details.
+\end{rcnote}

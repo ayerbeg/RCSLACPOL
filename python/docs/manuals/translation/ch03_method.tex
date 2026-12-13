@@ -1,0 +1,201 @@
+\chapter{How the translation was done}\label{ch:method}
+
+\section{Principles}
+
+Five rules were followed throughout.
+\begin{enumerate}
+\item \textbf{The Fortran is the reference and is never changed.} Every Python routine is
+  compared with the Fortran routine compiled from the 2012 sources of the reference
+  package. When the two differ, the Python is wrong until shown otherwise.
+\item \textbf{The C++ is the blueprint, not the reference.} The Python was translated from
+  the C++ version 0.2, which already has the physical names, the comments, the module
+  structure and the double-precision constants. Taking it as the starting point made the
+  Python a sibling of the C++ (same names, same classes, same input and output), but each
+  Python routine was then proven against the \emph{Fortran}, so that an error inherited from
+  the C++ would have been caught. The C++ numbers were used only as a cross-check and are
+  labelled as such.
+\item \textbf{Defects are reproduced, recorded and made correctable.} The default behaviour
+  of the Python is the Fortran behaviour; the same corrections as in the C++ can be switched
+  on (chapter~\ref{ch:fixes}). Defects found during the Python port were added to the common
+  catalogue (chapter~\ref{ch:defects}).
+\item \textbf{Pure Python.} The package needs only the standard library and NumPy; nothing
+  is compiled. Speed was not allowed to change the algorithms or the order of evaluation
+  (section~\ref{sec:rules}).
+\item \textbf{Nothing is accepted without numbers.} A port is finished when a comparison
+  says so, with the tolerance stated.
+\end{enumerate}
+
+\section{The Fortran reference}\label{sec:oracle}
+
+\paragraph{The reference package} The 2012 Fortran program is distributed with the suite as
+a reference package (folder \file{fortran}), validated byte for byte against the original
+2012 executable on 24 test cases. Its changes with respect to the original sources concern
+only where the data tables are found, three output defects and the precision of one
+argument (\bugref{B20}); none touches the physics. Its own manual describes it.
+
+\paragraph{The oracle library} The script \file{tests/oracle/build\_oracle.sh} compiles all
+sources of the package, with the options of the original build file plus \code{-fPIC},
+\begin{shellcode}
+-ffixed-line-length-none -fno-automatic -std=legacy -O2 -funroll-loops -fPIC
+\end{shellcode}
+into a shared library \file{tests/oracle/build/liboracle.so}, with the entry point of the
+main program renamed so that it cannot collide with the host. The compiler was gfortran 16.2
+(GCC 16.2.1, Fedora 44, x86-64), the same as for the reference package.
+
+\paragraph{Calling Fortran from Python} \file{tests/oracle/fortran.py} loads the library
+with \code{ctypes} and follows the gfortran calling convention: the routine \fort{SIGMAR}
+is the symbol \code{sigmar\_}; every argument is passed by reference; a \code{LOGICAL} is a
+32-bit integer; every \code{CHARACTER} argument adds its length as a hidden argument at the
+end. The function \code{call(name, *args)} converts Python values to the right C types,
+calls the routine and returns its result together with the values of all arguments after
+the call, so that output arguments can be read. The COMMON blocks are global symbols
+(\code{/RADCONST/} is \code{radconst\_}); \file{fortran.py} describes the layout of each
+block used by the tests as a \code{ctypes.Structure}, written from the include files of
+the Fortran, so that a test can set the flags of the Fortran exactly as the Python sets
+its own, and read the results the Fortran leaves there.
+
+A test therefore drives both implementations through the same sequence of calls with the
+same arguments and compares the results number by number (section~\ref{sec:val-l1}).
+Because both sides keep state between calls (tables read on first use, integrand caches,
+values carried from the previous point), the sequence is identical on both sides.
+
+\section{Order of the work}\label{sec:phases}
+
+\begin{longtable}{@{}>{\raggedright}p{0.05\linewidth}>{\raggedright}p{0.50\linewidth}>{\raggedright\arraybackslash}p{0.37\linewidth}@{}}
+\caption{The steps of the Python translation and the check that closed each of them.}\label{tab:phases}\\
+\toprule
+Step & Work & Check\\\midrule\endfirsthead
+\toprule Step & Work & Check\\\midrule\endhead
+\bottomrule\endfoot
+1 & Package skeleton; IEEE arithmetic helpers (\file{fmath.py}); constants; shared state
+  (\file{context.py}); model tables copied byte for byte & ---\\
+2 & Oracle library and \code{ctypes} bindings, COMMON layouts; comparison helpers
+  (\file{tests/compare.py}) & calls of single Fortran routines\\
+3a & Model fits: R1998, DR1998, rdcorr, ALLM07, form factors & routine tables vs Fortran\\
+3b & Christy--Bosted 2009, both variants, incl.\ the deuteron smearing & routine tables vs Fortran\\
+3c & The 2012 structure-function layer (\file{newSFs.f}, \file{DSFs.f}, \file{Yoni.f},
+  \file{sek\_me.f}) & 9 sections, routine tables vs Fortran\\
+3d & Integrators (\fort{QUADMO}, \fort{ODEINT\_EX1}); radiative-correction core
+  (\file{sigmarNEW.f}, \file{eloss\_prob.f}, \file{externnew.f}, \file{extern.f}) &
+  integrator answers and evaluation sequence; all \fort{/PRINPLOT/} outputs vs Fortran\\
+3e & Radiator models of E143, E155, EG1a, EG1b; target integrations & radiator grids vs Fortran\\
+4 & Input and output: run file, control-file reader and converter, kinematics, writers
+  (legacy, table, CSV, PDF, ROOT) & template, conversion and configuration print-out
+  identical to the C++\\
+5 & Engine and command line & complete runs: 24 control files of the reference package
+  against the Fortran outputs; 11 run files against the C++\\
+6 & Examples, packaging (\file{pyproject.toml}), manuals & examples run\\
+\end{longtable}
+
+The order is bottom-up, as for the C++: a routine was ported only after everything it
+calls had been ported and proven, so that a difference could always be located in the
+routine being ported.
+
+\section{Rules of the port}\label{sec:rules}
+
+The C++ version 0.2 already resolves most Fortran peculiarities (integer powers, static
+variables, COMMON blocks, \code{GOTO}s; see the C++ Translation guide). The Python port had
+to keep these resolutions and, in addition, handle the places where Python itself behaves
+differently from Fortran and C++. Table~\ref{tab:pitfalls} lists them; chapter~\ref{ch:numerics}
+gives the details.
+
+\begin{longtable}{@{}>{\raggedright}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.69\linewidth}@{}}
+\caption{Language differences that needed care, and their treatment in the Python.}\label{tab:pitfalls}\\
+\toprule
+Feature & Treatment\\\midrule\endfirsthead
+\toprule Feature & Treatment\\\midrule\endhead
+\bottomrule\endfoot
+Floating-point exceptions &
+  Fortran and C++ follow IEEE~754 silently: $1/0 = \infty$, $\sqrt{-1}$ = NaN,
+  $\log 0 = -\infty$. Python raises \code{ZeroDivisionError} or \code{ValueError}, and
+  \code{x**y} with $x<0$ and non-integer $y$ even returns a complex number. Wherever an
+  argument can leave the domain the Python calls the helpers of \file{fmath.py}
+  (\code{sqrt}, \code{log}, \code{exp}, \code{pow}, \code{div}), which return what the
+  compiled code returns. Each place was found by the exception it raised during the
+  validation, and checked against the Fortran (section~\ref{sec:ieee}).\\
+Conversion to integer &
+  Python's \code{int()} of a NaN or infinite value raises; the x86 instruction used by
+  gfortran returns $-2^{31}$. \code{fmath.fint} reproduces the machine behaviour, which
+  some table look-ups reach (section~\ref{sec:ieee}).\\
+Integer powers \code{x**n} &
+  Python computes \code{x**n} with the C \code{pow} function, which can round differently
+  from the multiplication chain that gfortran generates. Every integer power is written as
+  the same product as in the C++ (\code{fmath.sq}, \code{ipow3}--\code{ipow5}; \code{\_powi}
+  for run-time exponents); see section~\ref{sec:ieee}.\\
+Integer division &
+  Python's \code{//} rounds towards $-\infty$, Fortran's \code{/} towards zero. All integer
+  divisions of the translated code have non-negative operands, where both agree; this was
+  checked for each of them.\\
+Static local variables, \code{SAVE}, first-call initialisation &
+  Attributes of the object that owns the routine, as in the C++. There is no module-level
+  mutable state: two \code{Engine} objects in one process are independent.\\
+COMMON blocks &
+  Attributes of \code{Context} (\code{flags}, \code{run\_constants}, \code{fixes}) or of the
+  owning object (chapter~\ref{ch:map}).\\
+Output arguments &
+  A Fortran routine that writes into several arguments returns a tuple in the Python, in the
+  order of the arguments (for example \code{(t\_after, t\_before)} for the radiator models).
+  Arguments that are both read and written appear in the parameter list and in the tuple.\\
+Recursion and order of evaluation &
+  The adaptive Simpson integrator stays a scalar, depth-first, recursive function, exactly
+  as in the C++. Several integrands remember their last argument and value, so a vectorised
+  (NumPy) version, which evaluates the points in another order, would accept other
+  intervals and change the results.\\
+Formatted input and output &
+  The Fortran edit descriptors (\code{F}$w.d$, \code{E}$w.d$, \code{I}$w$, \code{A}$w$) and
+  the list-directed input of gfortran are reproduced in \file{io/fortran\_format.py} and
+  \file{io/list\_directed.py}, so that the legacy output files are byte-identical.\\
+Large \code{DATA} tables &
+  The Christy--Bosted parameter tables were taken from the C++ tables (which were converted
+  from the Fortran \code{DATA} statements keeping each constant's precision) into
+  \file{models/christy\_bosted09\_tables.py}.\\
+\end{longtable}
+
+\section{What was not translated}\label{sec:notported}
+
+As in the C++:
+\begin{itemize}
+\item Routines that the 2012 program cannot reach (section~\ref{sec:distribution}), the
+  other main programs, and the 2021 version of \file{newSFs.f} (it cannot be built).
+\item The intermediate-point storage of the Runge--Kutta integrator (a feature that is
+  never switched on).
+\item Diagnostic side effects: the files \file{nhd.tbl1} and \file{nhd.tbl2} written by the
+  Christy--Bosted deuteron routine on its first call, and the messages that the deuteron
+  smearing writes to \file{Yoni.out} and to unit 66.
+\item The ROOT output with plots of the C++ (it needs the ROOT libraries). The Python writes
+  the same plots with matplotlib (\file{rc\_plots.pdf}) and, if the \code{uproot} package
+  is installed, the same tree in \file{results.root}.
+\end{itemize}
+
+\section{Speed}\label{sec:phase2}
+
+A Python statement costs far more than a compiled one, and the calculation consists of
+millions of evaluations of short formulas inside nested adaptive integrations, which cannot
+be vectorised without changing the order of evaluation (table~\ref{tab:pitfalls}). The Python
+therefore needs 13 to 25 times the time of the C++ in most configurations (measurements in
+section~\ref{sec:val-speed}). Version 0.2.0 was written for checking, not for speed:
+apart from reading every table once, no optimisation was made, and the \code{fmath}
+helpers were used wherever the Fortran can produce an IEEE special value, also in the
+inner loops. A profile then showed that more than half of the time went into the
+Christy--Bosted resonance fit (\code{resmod507}). Version 0.2.1 removes three costs and
+keeps every number:
+\begin{itemize}
+\item \code{resmod507} is evaluated with \code{math.pow}, \code{math.exp} and
+  \code{math.log}. If one of them raises an exception, the evaluation is repeated with the
+  \code{fmath} versions. Both evaluations perform the same operations in the same order, so
+  the result is in every case that of the \code{fmath} version.
+\item The proton fit \code{christy507} keeps its last 128 results. The neutron is computed
+  from the proton fit at the same $(W^2,Q^2)$, and the $g_2^{WW}$ integral evaluates both
+  nucleons on the same grid, so 25 to 48\,\% of the calls repeat a recent point.
+\item \code{unpolarized\_F1F2} keeps its last 128 results (13 to 23\,\% of the calls repeat a
+  point). The value of $R$ saved between calls (\fort{R} of \fort{F1F2new}, an in/out
+  argument of \fort{F1F2IN09}) cannot change a result: \fort{F1F2IN09} overwrites it on every
+  path reached from \fort{F1F2new}.
+\end{itemize}
+These changes were checked as refactorings: every field of every result is bit for bit
+identical before and after (section~\ref{sec:val-speed}). A profile of version 0.2.1 is
+flat (the elastic-tail kernel, the form factors and the resonance fit each take a share),
+and the remaining factor comes from the interpreter itself. Independent
+runs (several kinematic settings, the variations of a systematic study) can use one process
+each (\file{examples/run\_systematics.py}); on an eight-core machine this brings the wall
+time of a systematic study within a factor of about four of a single C++ process.

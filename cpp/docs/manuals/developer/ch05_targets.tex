@@ -1,0 +1,69 @@
+\chapter{Adding a target geometry}
+\label{ch:targets}
+
+For a target that can be described by one pair of thicknesses $(t_b,t_a)$, no code is
+needed: \key{geometry.model = "fixed"} with \key{t\_before\_X0}, \key{t\_after\_X0} and
+\key{radiator\_Z}. Write a geometry model when the thicknesses depend on the vertex, the
+angle or the spectrometer and you want them averaged over the target.
+
+\section{The two parts of a geometry}
+
+\paragraph{1. The radiator model} A function that returns $t_b$ and $t_a$ in radiation
+lengths for a vertex and the direction of the scattered electron, by following the electron
+through every material: target cell walls, target material (with its packing fraction),
+cryostat windows and shields, then exit windows, helium bags and air up to the detectors.
+The existing models are in \file{target/radiator\_models.hpp} and
+\file{radiator\_e143/e155/eg1.cpp}; they keep every dimension and material constant as a named
+local at the top of \code{radiation\_lengths()}, which is the place a user edits to update a
+target description. Follow the same style: one named constant per dimension, its unit in
+the name or the comment, the radiation length of each material with its source.
+
+\paragraph{2. The target integration} A subclass of \code{target::TargetIntegration}
+(\file{target/target\_integration.hpp}) whose \code{integrate()} computes the fully radiated
+cross sections of one point:
+\begin{cppcode}
+class TargetMyExp : public TargetIntegration {
+ public:
+  using TargetIntegration::TargetIntegration;
+  void integrate(int point_index, double& Q2_out) override {
+    internal_at_point(point_index, Q2_out);     // Born + internal RC at the point (row n)
+    const double theta = internal_.point.theta_rad;
+    double sum_u = 0, sum_u_nt = 0, sum_p = 0;
+    int n = 0;
+    for (double z : {-1.0, 0.0, 1.0}) {          // vertices along the cell [cm]
+      double t_before, t_after;
+      my_radiators(z, theta, t_before, t_after); // the radiator model
+      double u, u_nt, p;
+      fully_radiated(t_before, t_after, u, u_nt, p);  // external RC (scaled, recorded)
+      sum_u += u; sum_u_nt += u_nt; sum_p += p; ++n;
+    }
+    auto& res = internal_.results;               // average -> row n of the results
+    res.radiated_unpol[point_index] = sum_u / n;
+    res.radiated_unpol_no_tails[point_index] = sum_u_nt / n;
+    res.radiated_pol[point_index] = sum_p / n;
+  }
+};
+\end{cppcode}
+\code{fully\_radiated()} applies \key{systematics.radiator\_scale}, records the thicknesses
+for the output columns and chooses the external calculation (with or without material
+before the vertex). If many vertices give the same $(t_b,t_a)$, cache the results as
+\code{VertexGridTarget::fully\_radiated\_cached()} does; the external RC is the expensive
+step.
+
+\section{Registering the geometry}
+\begin{enumerate}
+\item \file{io/run\_config.hpp}: add a value to \code{enum class Geometry}; in
+  \file{io/run\_config.cpp} add its spelling to the name table and its experiment code
+  (at most four significant characters, e.g.\ \code{"MYEX"}) to \code{legacy\_experiment()};
+  extend \code{validate()} if it has settings of its own.
+\item \file{io/run\_file.cpp}: add the value to the allowed list of the option
+  \key{geometry.model} (the template and the error messages follow automatically).
+\item \file{target/target\_integration.cpp}: create the class in
+  \code{make\_target\_integration()} for the new code and set its effective $Z$
+  (\code{Z\_eff}), used by the external RC.
+\item \file{CMakeLists.txt}: add a new \file{.cpp} to \code{RCSLACPOL\_SOURCES}.
+\item Document it: a header comment with the target description and its sources; a line
+  in the radiator table of the \emph{User manual}.
+\item Validate: print $t_b$, $t_a$ along the cell and compare with an independent estimate
+  (engineering drawings, a Geant4 geometry, the experiment's own numbers).
+\end{enumerate}

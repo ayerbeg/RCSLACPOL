@@ -1,0 +1,142 @@
+\chapter{Introduction}\label{ch:intro}
+
+\section{What this guide is for}
+
+The Python package \code{rcslacpol} (command \RCpy) is a translation of RCSLACPOL, the
+Fortran program that computed the radiative corrections of the SLAC polarized
+deep-inelastic experiments E142, E143, E154 and E155 and of the CLAS EG1 experiments at
+Jefferson Lab. Like its sibling, the C++ program \RCcpp, it reproduces the Fortran program
+in its last working form, called here the \emph{2012 configuration}: the source files dated
+April 2012, compiled and linked as its own build file prescribes. The Python and the C++
+translations implement the same physics with the same structure, read the same input files
+and write the same output files; for the same input they give the same numbers
+(chapter~\ref{ch:validation}).
+
+This guide is the record of the Python translation. It answers four questions:
+\begin{enumerate}
+\item \textbf{What was translated?} Chapter~\ref{ch:original} describes the Fortran
+  program: where it comes from, which of its files make up the working program, how a
+  calculation flows through it, and the state its routines share.
+\item \textbf{How was it translated?} Chapter~\ref{ch:method} gives the method: the
+  Fortran reference called from Python, the order of the work and the rules of the port.
+  Chapter~\ref{ch:style} describes the conventions of the Python code,
+  chapter~\ref{ch:map} maps every Fortran routine and shared variable block to its Python
+  replacement, and chapter~\ref{ch:numerics} explains the numerical choices, in particular
+  where Python arithmetic differs from Fortran arithmetic.
+\item \textbf{How do we know it is right?} Chapter~\ref{ch:validation} gives the
+  validation: what was compared, how, and the numbers.
+\item \textbf{What is wrong in the Fortran, and what does the Python do about it?}
+  Chapter~\ref{ch:defects} is the catalogue of the defects found in the Fortran code,
+  chapter~\ref{ch:fixes} measures the effect of the corrections that can be switched on,
+  and chapter~\ref{ch:deviations} lists every place where the program deliberately behaves
+  differently from the Fortran.
+\end{enumerate}
+
+\section{Who should read it}
+
+\begin{itemize}
+\item \textbf{Maintainers of the Python code.} Many details of the code (an odd operation
+  order, a variable that keeps its value from one kinematic point to the next, a
+  calculation that looks wrong, a division written as \code{div(a, b)}) are there because
+  the Fortran does the same. This guide explains each of them, so that a maintainer can
+  tell a faithful detail from a mistake.
+\item \textbf{Analysts who compare with older results.} Published analyses used the
+  Fortran. Chapter~\ref{ch:defects} tells which of its defects can affect a given
+  configuration (target, experiment, model options), and chapter~\ref{ch:fixes} gives
+  their size where it was measured.
+\item \textbf{Anyone who still has the Fortran.} Appendix~\ref{app:compare} explains how
+  to compare its output with the Python.
+\end{itemize}
+
+The Fortran source is not part of the Python package. The 2012 Fortran program is
+distributed next to it as a separate, frozen reference package (folder \file{fortran} of
+the suite, with its own README and manual): the original code, changed only in where it
+finds its data tables, in three output bugs (\bugref{B14}, \bugref{B24}, a stray
+\file{fort.66}) and in one argument of the wrong precision (\bugref{B20}). Everything
+about it that a reader of the Python needs is described in this guide; where the exact
+Fortran statement matters, it is quoted. Appendix~\ref{app:fortran} explains the Fortran
+features that appear in these quotations (shared COMMON blocks, static local variables,
+single-precision constants, and so on) for readers who do not write Fortran.
+
+\section{The translation in numbers}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}>{\raggedright}p{0.52\linewidth}>{\raggedright\arraybackslash}p{0.42\linewidth}@{}}
+\toprule
+Fortran distribution (all files) & 136 files, about \num{28000} lines of Fortran\\
+Fortran program actually linked and reached (2012 configuration) & 22 source files + 5 include files, \num{13450} lines\\
+Python package \file{rcslacpol} (models, RC, targets, input/output, program) & about \num{8500} lines in 27 modules, about 300 functions and methods\\
+Python tests and test tools & about \num{1500} lines\\
+Fortran routines and functions ported & about 100\\
+Defect records & 53 (51 distinct defects)\\
+\quad of which corrected by a selectable fix (9 switches) & 11\\
+\quad of which handled differently by the program in every run & 9\\
+\quad of which reproduced and documented & 29\\
+\quad of which not in the translated code & 2\\
+\bottomrule
+\end{tabular}
+\caption{The translation in numbers. Line counts include comments and docstrings.}
+\label{tab:numbers}
+\end{table}
+
+\section{Versions and lineage}
+
+The Python translation was made after the C++ one and is its exact sibling:
+\begin{description}
+\item[C++ version 0.1, the faithful port.] A line-by-line C++ translation whose results
+  are \emph{bit-identical} to the Fortran compiled with gfortran. It kept the Fortran's
+  single-precision constants and its short variable names.
+\item[C++ version 0.2.] The faithful port after modernisation: all arithmetic in double
+  precision, physical variable names, comments on every function, the TOML input file and
+  the new output formats. The change to double precision moves results at the level of
+  $10^{-7}$ relative, well below the accuracy of the calculation itself
+  (section~\ref{sec:val-double}).
+\item[Python version 0.2, this package.] A translation of the C++ version 0.2, module by
+  module, with the same names and the same structure, checked routine by routine against
+  the \emph{Fortran} (not against the C++), and then run by run against both. Its numbers
+  are those of the C++ version 0.2: identical to the last printed digit in every
+  comparison made with version 0.2.1 (chapter~\ref{ch:validation}).
+\item[Python version 0.2.1.] Two kinds of change. (1) Faster, without changing any number:
+  the Christy--Bosted fit is evaluated with the \code{math} functions directly, and the last
+  results of the proton fit and of \code{unpolarized\_F1F2} are kept and reused
+  (section~\ref{sec:phase2}); 1.3 times faster for the proton, 6 times for the deuteron.
+  (2) Closer to the C++: Fortran integer powers are computed by multiplication as gfortran
+  does, the Gamma function is the C library's, and a division by zero that the Fortran
+  performs (\bugref{B48}) no longer stops the Python (section~\ref{sec:ieee}). With these
+  changes every regression comparison with the C++ is identical; version 0.2.0 differed in
+  one run file by up to $10^{-5}$ (section~\ref{sec:val-cpp}).
+\end{description}
+The program prints its version with \code{python -m rcslacpol -{}-version}.
+
+\section{Conventions of this guide}
+
+\begin{itemize}
+\item Fortran routines and variables are written in a sans-serif font, e.g.\
+  \fort{SIGMAR}, \fort{FL\_POL}. Python names are written as code, e.g.\
+  \code{InternalRC.sigma\_radiated}; module paths are relative to the package folder
+  \file{rcslacpol/}.
+\item A location in the Fortran is written \file{file.f:line}, with the file name and
+  line number of the 2012 distribution.
+\item Each defect has an identifier \bugref{Bnn} (chapter~\ref{ch:defects}). The same
+  identifier appears in the comments of the Python (and C++) code where the defect is
+  reproduced or corrected, and in the warning messages of the program.
+\item ``Faithful'' means: reproducing the behaviour of the Fortran, including its
+  defects. ``Fix'' means a selectable correction of a defect (chapter~\ref{ch:fixes}).
+\item Cross sections are in \si{\nano\barn\per(\steradian\giga\electronvolt)}, energies in
+  \si{\giga\electronvolt}, $Q^2$ and $W^2$ in \si{\giga\electronvolt\squared}, radiator
+  thicknesses in radiation lengths $X_0$.
+\end{itemize}
+
+\section{Companion documents}
+
+\begin{description}
+\item[User manual] how to install and run the program, the input and output files, and
+  worked examples.
+\item[Physics manual] the radiative-correction formalism implemented by the program, the
+  models and the target descriptions.
+\item[Developer manual] the organisation of the Python code, how to add a model or a
+  target, and the tests every change must pass.
+\end{description}
+The C++ translation has its own set of the same four documents; the Physics manual and the
+defect catalogue are the same in both sets.

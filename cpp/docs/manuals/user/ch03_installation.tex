@@ -1,0 +1,163 @@
+\chapter{Installation}
+\label{ch:install}
+
+\section{Requirements}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Component} & \textsf{\bfseries Needed for} & \textsf{\bfseries Notes}\\
+\midrule
+C++17 compiler & everything & developed and tested with GCC 16 on Linux x86-64; any
+  C++17 compiler should work\\
+CMake $\geq3.20$ & building & \\
+ROOT 6 & output formats \key{root} and \key{pdf} & optional; found automatically if
+  the ROOT environment is set up (\code{thisroot.sh} sets \code{ROOTSYS}), otherwise give
+  \code{-DCMAKE\_PREFIX\_PATH=/path/to/root}\\
+toml++ 3.4 & reading run files & header-only library, included in
+  \file{third\_party/}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+No other library is needed (no CERNLIB, GSL or Boost): the numerical integrators of the
+original code are part of the program.
+
+\section{The source distribution}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}p{0.25\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Path} & \textsf{\bfseries Content}\\
+\midrule
+README.md & short description\\
+CMakeLists.txt, main.cpp & build description and the main program\\
+core/ models/ rc/ numerics/ target/ io/ driver/ & the source code (Developer manual)\\
+data/ & the model tables read at run time, with \file{README.md} describing each\\
+examples/ & seven complete examples (chapter~\ref{ch:examples})\\
+tests/ & regression tests and their reference results\\
+third\_party/ & toml++\\
+docs/manuals/ & the LaTeX sources of the four manuals\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Building}
+
+From the top directory of the distribution:
+\begin{shellcode}
+$ cmake -S . -B build              # configure (Release build, -O2)
+$ cmake --build build -j8          # compile
+\end{shellcode}
+The configuration step prints whether ROOT was found:
+\begin{plaincode}
+-- ROOT 6.40.04 found: building the ROOT output
+\end{plaincode}
+or \code{ROOT not found: building without the ROOT output}. The result is the executable
+\file{build/rcslacpol\_cpp}; the library \file{build/librcslacpol.a} is used by programs
+that add their own models (example~7).
+
+\paragraph{Installing} Optionally, the executable and the model tables can be copied to an
+installation directory. Give the directory at configuration time, so that the program knows
+where its tables will be:
+\begin{shellcode}
+$ cmake -S . -B build -DCMAKE_INSTALL_PREFIX=$HOME/.local
+$ cmake --build build -j8
+$ cmake --install build            # bin/rcslacpol_cpp, share/rcslacpol/data/
+\end{shellcode}
+
+\paragraph{CMake options} Set with \code{-D<option>=ON} or \code{=OFF} at configuration:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lcX@{}}
+\toprule
+\textsf{\bfseries Option} & \textsf{\bfseries Default} & \textsf{\bfseries Effect}\\
+\midrule
+\code{RCSLACPOL\_WITH\_ROOT} & ON & use ROOT if it is found; with OFF, or without ROOT, the
+  formats \key{root} and \key{pdf} are refused at run time and everything else works\\
+\code{RCSLACPOL\_DATA} & \file{data/} & directory of the model tables compiled into the
+  executable as default (next section)\\
+\code{RCSLACPOL\_LIBMVEC} & ON & on x86-64 Linux, call the vectorised \code{pow} of the C
+  library in one routine, as the compiled Fortran did; affects only the last digit\\
+\code{RCSLACPOL\_ORACLE\_TESTS} & OFF & maintainers only: unit tests against the
+  original Fortran routines (Developer manual)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rcwarn}[Compiler flags]
+The build uses \code{-O2 -ffp-contract=off}. Do not add \code{-ffast-math} or
+\code{-march=native}: they change the order of floating-point operations, and the results
+can then no longer be compared with the reference results at the level of $10^{-7}$.
+\end{rcwarn}
+
+\section{The model tables}
+\label{sec:data}
+
+The structure-function models read 19 text files at run time. They are in the directory
+\file{data/} of the distribution, with a description of each in \file{data/README.md}:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.50\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Files} & \textsf{\bfseries Content}\\
+\midrule
+\file{F2ALLM07.inp1}, \file{F2ALLM07.inp2} & parameters and covariance matrix of the
+  ALLM07 fit of $F_2^p$ (DIS)\\
+\file{resaR\_fit\_final.dat} & $R=\sigma_L/\sigma_T$ in the resonance region\\
+\file{resa1p\_fit\_final.dat}, \file{resa1n\_\ldots}, \file{resa2p\_\ldots}, \file{resa2n\_\ldots} &
+  $A_1$ and $A_2$ of proton and neutron in the resonance region\\
+\file{disa1p\_fit\_param.dat}, \file{disa1p\_fit\_error.dat} & DIS $A_1^p$ fit: parameters and
+  error matrix\\
+\file{disa1n\_fit\_param.dat}, \file{disa1n\_fit\_error.dat} & DIS $A_1^n$ fit (see the
+  warning below)\\
+\file{f00.ful}, \file{f11.ful}, \file{f12.ful}, \file{f21.ful}, \file{f22.ful}, \file{f90.ful},
+  \file{f99.ful}, \file{yelas.dat} & nucleon momentum distributions for the deuteron
+  (ND$_3$ and LiD only)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The program looks for the tables in this order:
+\begin{enumerate}
+\item the directory given by \key{run.data\_dir} in the run file;
+\item the directory in the environment variable \code{RCSLACPOL\_DATA};
+\item the current working directory, if it contains \file{F2ALLM07.inp1} (this is how the
+  original program worked);
+\item the \file{data/} directory of the source tree in which the program was built;
+\item the installed copy, \file{<prefix>/share/rcslacpol/data}.
+\end{enumerate}
+Usually nothing has to be set. All tables needed for the chosen target are checked before
+the first point is computed; a missing table stops the run at once with its name. To use a
+modified table, copy the whole directory, change the file, and point \key{run.data\_dir} or
+\code{RCSLACPOL\_DATA} to the copy.
+
+\begin{rcwarn}[The neutron DIS $A_1$ fit is incomplete]
+The DIS $A_1$ parametrization has seven parameters, but the neutron files that survived
+from the original distribution contain only six (defect \bugref{B21}). The consequences:
+\begin{itemize}
+\item \textbf{Proton (NH$_3$):} none. The program prints a warning and computes normally;
+  the neutron fit does not enter proton results.
+\item \textbf{Deuteron, $^3$He, neutron:} the run stops with
+  \code{End of file reading \ldots disa1n\_fit\_param.dat} at the first point that needs
+  the neutron spin structure functions above $W=2$~GeV or $Q^2=10$~GeV$^2$. Because the
+  radiative integrals and the Fermi motion in the deuteron reach higher $W$ than the point
+  itself, this happens for the deuteron already from about $W=1.85$~GeV.
+\end{itemize}
+For these targets, DIS calculations need a valid seven-parameter neutron fit
+(\file{data/README.md} describes the format).
+\end{rcwarn}
+
+\section{Checking the installation}
+\label{sec:tests}
+
+The distribution contains regression tests: complete runs of the program on eight
+configurations (proton, deuteron and $^3$He; resonance region and DIS; every radiator
+method) whose results are compared, number by number, with stored reference results:
+\begin{shellcode}
+$ ctest --test-dir build -j4
+...
+100% tests passed, 0 tests failed out of 9
+\end{shellcode}
+The tests take a little over one minute with four parallel jobs. A difference larger than
+$10^{-5}$ relative in any number fails the test and prints the row and column. The tests
+use, for the deuteron and $^3$He DIS cases, a padded neutron $A_1$ fit that exists only
+for testing (\file{tests/data/README.md}).
+
+The next step is the quick start of chapter~\ref{ch:quick}.

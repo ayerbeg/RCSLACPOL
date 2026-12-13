@@ -1,0 +1,24 @@
+# Physics manual, figure fig:anatomy-res: anatomy of the correction in the resonance region.
+# Proton (NH3) target, CLAS EG1b radiators, E = 2.3 GeV, theta = 20 deg, nominal methods.
+# Run from this directory:  rcslacpol_cpp res_eg1b.toml   (about 20 s)
+[run]
+title          = "Physics manual: resonance region, EG1b NH3, E = 2.3 GeV, theta = 20 deg"
+output_dir     = "res_eg1b_out"
+output_formats = ["table"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model           = "EG1b"
+vertex_sampling = "center"
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+
+[kinematics.grid]
+beam_energy_GeV = [2.3]
+theta_deg       = [20.0]
+W_GeV           = {from = 1.10, to = 1.98, step = 0.01}

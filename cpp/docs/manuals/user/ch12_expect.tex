@@ -1,0 +1,114 @@
+\chapter{What to expect}
+\label{ch:expect}
+
+\section{Running time}
+
+The time per point depends mostly on the target, the method and the number of distinct
+vertices. Measured on one core of a recent desktop computer (GCC 16, \code{-O2}):
+\begin{table}[htbp]
+\centering\small
+\caption{Computing time per kinematic point.}
+\label{tab:timing}
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textsf{\bfseries Configuration} & \textsf{\bfseries Kinematics} & \textsf{\bfseries s per point}\\
+\midrule
+EG1b, centre, peaking/peaking & resonance region, 1--3 GeV & 0.1--0.3\\
+E143, E155, centre, peaking/peaking & DIS, 9.7--29 GeV & 1.4--1.5\\
+E155, centre, \code{external\_code = "extern"} & DIS, 29 GeV & 5\\
+EG1b, \code{raster} / \code{z\_scan} / \code{z\_scan\_raster} & & 0.7 / 3.3 / 6.6\\
+E155, \code{raster} / \code{z\_scan} / \code{z\_scan\_raster} & DIS & 3.5 / 15 / 65\\
+E143, \code{z\_scan} / \code{z\_scan\_raster} & DIS & 13 / 133\\
+$^3$He, E142 (4 segments) / E154 & DIS & 40 / 15\\
+EG1b, \code{internal = "exact"} & resonance region & 20--30\\
+EG1b, exact internal + \code{external = "full"} & $Q^2=1$--3~GeV$^2$ & 340\\
+fixed radiator, \code{external = "full"} & resonance region & 2\\
+ND$_3$, EG1b, peaking/peaking & resonance region & 20--60\\
+ND$_3$, E143/E155 & DIS & 120--180\\
+$^3$He, fixed radiator & resonance region, DIS & 12--20\\
+\bottomrule
+\end{tabular}
+\end{table}
+A typical analysis with a few hundred points and the peaking approximations takes
+minutes; the full integrations are for checking the peaking approximations on a few
+points. The console line of each point reports its time. Runs are single-threaded; for
+long lists, split the kinematics into several files and run them in parallel in different
+output directories.
+
+\section{Agreement with the original program}
+
+With the same input, \RCcpp reproduces the 2012 Fortran program. The first, faithful
+version of the translation was bit-identical to it; the present version computes in
+double precision throughout, where the Fortran rounded many constants and some routines to
+single precision. Over 19 validation cases the change is, typically, below
+$2\times10^{-7}$ relative in the cross sections and below $10^{-8}$ in $A_{\mathrm{rad}}$,
+$A_{\mathrm{rc}}$ and $f_{\mathrm{rc}}$. The exceptions show the accuracy of the original
+calculation rather than an effect of the precision:
+\begin{itemize}
+\item the old external code (\key{external\_code = "extern"}) is reproducible only to about
+  $6\times10^{-4}$ in $f_{\mathrm{rc}}$ at the default tolerance;
+\item the $^3$He polarized inelastic tail is accurate to about $2\times10^{-3}$ relative
+  ($3\times10^{-5}$ in $\delta_p$);
+\item just above the pion threshold, where $\sigma_\Born\ll\sigma_{\mathrm{rad}}$, $\delta$
+  can change by $10^{-3}$--$10^{-2}$ in absolute value while being of order 100.
+\end{itemize}
+To check the numerical accuracy for your kinematics, rerun with
+\key{numerics.integration\_tolerance = 1e-5} or \code{1e-6}. The details are in the
+\emph{Translation guide}.
+
+\section{Messages}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textsf{\bfseries Message} & \textsf{\bfseries Meaning}\\
+\midrule
+\code{End of file reading \ldots disa1n\_fit\_param.dat} & the neutron DIS $A_1$ fit is
+  incomplete (section~\ref{sec:data}); a warning for NH$_3$, an error for the other targets\\
+\code{model tables not found in data\_dir \ldots} & tables of section~\ref{sec:data} are not in the data directory (checked before the first point)\\
+\code{bad scattering angle in INTE154} & E154 geometry at an unknown angle: no external RC (B44)\\
+\code{ERROR:INVALID SPECTROMETER VALUE} & E155 point outside the angle windows of the
+  three spectrometers: the spectrometer material is omitted (B38)\\
+\code{Bad nu, Wsq or Qsq!} & the DIS $A_1$ fit called at unphysical kinematics inside an integral (harmless if rare)\\
+\code{WARNING: \ldots (Bnn)} & a setting that the original code ignores or mishandles;
+  \code{Bnn} identifies the defect in the \emph{Translation guide}\\
+\code{= = = E R R O R = = =} & the run stopped before computing anything; the message says why\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Messages printed by the physics routines (from the original code) are kept, so that runs
+can be compared with old log files.
+
+\section{Known limitations}
+\begin{itemize}
+\item \textbf{B21}: the neutron DIS $A_1$ fit file is incomplete (section~\ref{sec:data}):
+  no deuteron, $^3$He or neutron calculation in or near the DIS region with the
+  archived tables.
+\item \textbf{B30, B31}: the quasi-elastic tail of the deuteron is not separated for
+  ND$_3$ and counted twice for LiD (section~\ref{sec:ex3}).
+\item \textbf{B44}: the E154 geometry has no external correction at the E154 angles.
+\item \textbf{B48}: one test point with exact internal and full external integration
+  (EG1b, $x=0.40$, $Q^2=2.08$~GeV$^2$) gives NaN for the fully radiated cross section, in the
+  original program as well. The peaking approximations are not affected.
+\item \textbf{B49}: the deuteron $F_1$, $F_2$ of the Christy--Bosted fit jump at
+  $W^2=1.30$~GeV$^2$ (two smearing grids that do not match): up to 5\,\% at
+  $Q^2=8$~GeV$^2$.
+\item At most 499 points per run (B45).
+\item The structure-function models are those of 2012; newer fits (e.g.\ for $A_1$, $g_2$,
+  the resonance region) can be added as described in the \emph{Developer manual}.
+\item Two-photon exchange and Coulomb corrections are not included (as in the original).
+\end{itemize}
+
+\section{Troubleshooting}
+\begin{description}[font=\sffamily\bfseries\color{rcaccent}]
+\item[``unknown key'', ``unknown value''] The run file has a misspelt key or value; the
+  message gives the line and the allowed values or a suggestion. \code{--print-config} shows the accepted names.
+\item[``output file \ldots{} exists''] Choose another \key{run.output\_dir}, or use \code{--force}.
+\item[All results NaN, status 8] The point is below the pion threshold
+  ($W<1.07$~GeV, section~\ref{sec:validity}).
+\item[All results 0, status 1] Geometry \code{none}: nothing is computed (B43).
+\item[$\delta_p$ huge] $\sigma^\pol_\Born$ crosses zero; use $A_{\mathrm{rc}}$.
+\item[Run slow] Check \key{vertex\_sampling}, \key{internal}, \key{external}
+  (table above).
+\item[``formats root/pdf need ROOT''] The executable was built without ROOT; remove
+  \code{root} and \code{pdf} from \key{output\_formats} or rebuild with ROOT.
+\end{description}

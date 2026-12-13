@@ -1,0 +1,154 @@
+\chapter{Fortran to C++ map}\label{ch:map}
+
+This chapter lists, for every Fortran routine of the working program, the C++ function or
+class that replaces it, and for every COMMON block the C++ object that holds its
+variables. Class names are given without the namespace \code{rcslacpol}; methods are
+written \code{Class::method}. Within one Fortran file the routines are listed in the order
+of the file.
+
+\section{Routines}
+
+\small
+\begin{longtable}{@{}>{\raggedright}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.64\linewidth}@{}}
+\caption{Fortran routines and their C++ replacements.}\label{tab:routinemap}\\
+\toprule
+Fortran routine & C++ (file)\\\midrule\endfirsthead
+\toprule Fortran routine & C++ (file)\\\midrule\endhead
+\bottomrule\endfoot
+\multicolumn{2}{@{}l}{\textit{\file{rcslacpol.f}: main program}}\\
+\fort{RCSLACPOL} (input part) & \code{config::read\_legacy\_control\_file}, \code{kinematics::load} (\file{io/})\\
+\fort{RCSLACPOL} (point loop) & \code{driver::Engine::compute}, \code{driver::run} (\file{driver/})\\
+\fort{RCSLACPOL} (output part) & \code{output::make\_legacy\_writer} and the other writers (\file{io/writers.cpp})\\
+\fort{INTSIMPLE} & \code{target::FixedRadiators} (\file{target/target\_integration.cpp})\\
+\fort{INTE142}, \fort{INTE154} & \code{target::TargetE142}, \code{target::TargetE154}\\
+\fort{INTE154\_ORIG} & not ported (never called)\\
+\fort{RADCROSS} & \code{target::TargetIntegration::fully\_radiated}\\[3pt]
+\multicolumn{2}{@{}l}{\textit{Target integrations and radiator models}}\\
+\fort{INTE143} (\file{inte143.f}) & \code{target::TargetE143}\\
+\fort{RLE143}, \fort{L143} & \code{target::RadiatorE143::radiation\_lengths}, \code{::path\_to\_cylinder} (\file{target/radiator\_e143.cpp})\\
+\fort{INTE155} (\file{inte155.f}) & \code{target::TargetE155}\\
+\fort{RLE155}, \fort{L}, \fort{ZEE}, \fort{L2} (\file{rle155.f}) & \code{target::RadiatorE155::radiation\_lengths}, \code{::path\_to\_circle}, \code{::z\_at\_radius}, \code{::path\_to\_circle\_xz} (\file{target/radiator\_e155.cpp})\\
+\fort{INTEG1}, \fort{INTEG1B} & \code{target::TargetEG1} (one class, EG1a or EG1b)\\
+\fort{RLEG1}, \fort{RADXY}; \fort{RLEG1B}, \fort{RADXY1} & \code{target::RadiatorEG1::radiation\_lengths}, \code{::radius\_at\_plane} (\file{target/radiator\_eg1.cpp})\\[3pt]
+\multicolumn{2}{@{}l}{\textit{\file{sigmarNEW.f}: internal correction (class \code{rc::InternalRC}, \file{rc/internal\_rc.cpp})}}\\
+\fort{SIGMAR} & \code{sigma\_radiated}\\
+\fort{DELTAVR} & \code{vertex\_correction}\\
+\fort{DOT} & \code{dot4}\\
+\fort{GETREADY} & \code{set\_kinematics}\\
+\fort{RR} & \code{radiative\_kernel}\\
+\fort{SIG0} & \code{born\_cross\_section}\\
+\fort{SIGRF}, \fort{SRFA}, \fort{SRFP}, \fort{RFA}, \fort{RFP} & \code{inelastic\_tail}, \code{inelastic\_MX2\_integrand\_unpol/pol}, \code{inelastic\_t\_integrand\_unpol/pol}\\
+\fort{SIGRF\_FAST}, \fort{RFPEAKA}, \fort{RFPEAKP} & \code{inelastic\_tail\_peaking}, \code{peaking\_integrand\_unpol/pol}\\
+\fort{SIGRN}, \fort{RNA}, \fort{RNP} & \code{elastic\_tail}, \code{elastic\_t\_integrand\_unpol/pol}\\
+\fort{SPENCE} & \code{spence}\\
+\fort{VARDEF} & \code{set\_integration\_variables}\\[3pt]
+\multicolumn{2}{@{}l}{\textit{External correction (class \code{rc::ExternalRC}, \file{rc/external\_rc.cpp})}}\\
+\fort{EXTERN1NEW}, \fort{EXTERN2NEW} (\file{externnew.f}) & \code{sigma\_external\_new\_after\_only}, \code{sigma\_external\_new}\\
+\fort{EXTERNI2NEW}--\fort{EXTERNI5NEW} & \code{new\_integrand\_Ep}, \code{new\_integrand\_E}, \code{new\_integrand\_Ep\_outer}, \code{new\_integrand\_E\_inner}\\
+\fort{EXTERN1}, \fort{EXTERN2} (\file{extern.f}) & \code{sigma\_external\_old\_after\_only}, \code{sigma\_external\_old}\\
+\fort{EXTERNI2}--\fort{EXTERNI5} & \code{integrand\_Ep}, \code{old\_integrand\_E}, \code{old\_integrand\_W2}, \code{old\_integrand\_Q2}\\
+\fort{BINTE}, \fort{BINTP} & not ported (never called)\\[3pt]
+\multicolumn{2}{@{}l}{\textit{\file{eloss\_prob.f} (\file{rc/eloss.cpp})}}\\
+\fort{BREMS} & \code{bremsstrahlung\_spectrum}\\
+\fort{BREMSSTRAHLUNG} & \code{bremsstrahlung\_probability}\\
+\fort{ELOSS\_PROB} & \code{energy\_loss\_probability}\\
+\fort{GAMMA} & \code{gamma\_function\_polynomial} (see \bugref{B37})\\
+\fort{DEPOLARIZATION} & \code{bremsstrahlung\_depolarization}\\[3pt]
+\multicolumn{2}{@{}l}{\textit{\file{util\_opt3.f}: integrators (\file{numerics/})}}\\
+\fort{QUADMO1}--\fort{QUADMO4} & \code{numerics::adaptive\_simpson} (one function: the four Fortran copies differ only in name, so that they can be nested)\\
+\fort{ODEINT\_EX1}, \fort{RKQC\_EX1}, \fort{RK4\_EX1}, \fort{OPT\_DERIVS\_EXT1} & \code{numerics::RungeKuttaQuadrature} (\code{integrate}, \code{quality\_controlled\_step}, \code{rk4\_step}, \code{derivative})\\
+other \fort{ODEINT}, \fort{RKQC}, \fort{RK4} variants & not ported (not reached)\\[3pt]
+\multicolumn{2}{@{}l}{\textit{\file{newSFs.f}: the 2012 model layer (class \code{models::StructureFunctions2012}, \file{models/sf2012.cpp})}}\\
+\fort{INELnew} & \code{inelastic\_structure\_functions}\\
+\fort{ELASnew} & \code{elastic\_structure\_functions}\\
+\fort{F1F2new} & \code{unpolarized\_F1F2}\\
+\fort{G1G2new} & \code{polarized\_g1g2}\\
+\fort{G1G2DIS} & \code{dis\_g1g2}\\
+\fort{A1new} & \code{dis\_A1}\\
+\fort{G2TW3new} & \code{g2\_twist3}\\
+\fort{PAULI\_SUPPnew} & \code{pauli\_suppression}\\
+\fort{Q\_E\_VANORDENnew}, entry \fort{Q\_E\_VANORDEN\_INITnew} & \code{van\_orden\_suppression}, \code{van\_orden\_init}\\
+\fort{NewFORM} & \code{models::nucleon\_form\_factors} (\file{models/form\_factors.cpp})\\
+\fort{FFDnew}, \fort{FFHE3new} & \code{models::deuteron\_form\_factors}, \code{models::he3\_form\_factors}\\[3pt]
+\multicolumn{2}{@{}l}{\textit{Deuteron and the $A_1$ fit (\file{models/sf2012\_deuteron.cpp})}}\\
+\fort{DSFs} & \code{StructureFunctions2012::deuteron\_structure\_functions}\\
+\fort{Yoni} & \code{StructureFunctions2012::smeared\_nucleon}; first-call table reading in \code{load\_smearing\_tables}\\
+\fort{sek\_me} & \code{StructureFunctions2012::dis\_A1\_fit}; file reading in \code{load\_dis\_A1\_fit}\\[3pt]
+\multicolumn{2}{@{}l}{\textit{Model fits}}\\
+\fort{F1F2IN09}, \fort{F1F2QE09} and their \fort{dr} twins & \code{models::ChristyBosted09::inelastic\_F1F2}, \code{::quasielastic\_F1F2} (one class, the variant chosen at construction; \file{models/christy\_bosted09.cpp})\\
+\fort{christy507}, \fort{RESMOD507}, \fort{RESMODD}, \fort{pind}, \fort{resd}, \fort{MEC2009}, \fort{mec}, \fort{FITEMC} & methods of the same name (lower case) of \code{ChristyBosted09}\\
+\fort{resder} & not ported (not reached)\\
+\fort{SIGMATOT\_PARAM} (\file{f2allm.f}) & \code{models::Allm07::evaluate}\\
+\fort{R1998}, \fort{DR1998} & \code{models::r1998}, \code{models::dr1998} (\file{models/r1998.cpp})\\
+\fort{rdcorr} & \code{models::rdcorr}\\
+\end{longtable}
+\normalsize
+
+\section{COMMON blocks}
+
+\begin{longtable}{@{}>{\raggedright}p{0.22\linewidth}>{\raggedright}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.36\linewidth}@{}}
+\caption{COMMON blocks and their C++ replacements.}\label{tab:commonmap}\\
+\toprule
+COMMON block & Content & C++\\\midrule\endfirsthead
+\toprule COMMON block & Content & C++\\\midrule\endhead
+\bottomrule\endfoot
+\fort{/INSTRUCTL/} & logical switches of the control file & \code{Context::flags} (\code{Flags}, \file{core/context.hpp})\\
+\fort{/INSTRUCTI/} & integer model codes & \code{Flags}\\
+\fort{/INSTRUCTC/} & experiment and target names & \code{Flags::experiment}, \code{Flags::target}\\
+\fort{/RADCONST/} & masses, $\alpha/\pi$, pion threshold, \fort{EPS}, \fort{H1}, \fort{HMIN} & \code{Context::run\_constants} (\code{RunConstants})\\
+\fort{/RADVARFIX2/}, \fort{/RADVARFIX3/} & kinematics and invariants of the point & \code{InternalRC::point} (\code{PointKinematics})\\
+\fort{/RADVAR/} & integration variables and auxiliary functions & \code{InternalRC::iv} (\code{IntegrationVariables})\\
+\fort{/PRINPLOT/} & result arrays, 500 entries & \code{InternalRC::results} (\code{PointResults})\\
+\fort{/INFO/} & ``called from the external correction'' flag and the result slot & \code{InternalRC::in\_external\_rc}, \code{InternalRC::slot}\\
+\fort{/TAIL/} & tail being integrated & \code{InternalRC} member \code{tail\_type\_}\\
+\fort{/KINLIST/} & kinematics of the external correction & \code{ExternalRC::kin} (\code{ExternalKinematics})\\
+\fort{/KINLIST2/} & soft cut, $W^2$, $t_b$, $t_a$ & \code{ExternalRC::state} (\code{ConvolutionState})\\
+\fort{/KINLIST3/} & $E'$ of the outer integral & \code{ExternalRC::outer\_Ep\_vertex}\\
+\fort{/B\_ELOSS/} & $F(Z)$ and $b$ of the bremsstrahlung spectrum & \code{BremsstrahlungConstants} (\file{rc/eloss.hpp})\\
+\fort{/LATEST\_EX1/} & derivative cache of the Runge--Kutta integrator & members of \code{RungeKuttaQuadrature} (\bugref{B36})\\
+\fort{/PATH/}, \fort{/PATH\_INT/}, \fort{/PATH\_EX1/}, \fort{/PATH\_EX2/} & intermediate-point storage of the integrators & not ported (never enabled)\\
+\fort{/PARCORR/}, \fort{/PARCORRDR/} & parameters of the Christy--Bosted corrections & table in \file{models/christy\_bosted09\_tables.inc}\\
+\fort{/TST2/} & resonance cross-section components (diagnostics) & local variables of \code{ChristyBosted09}\\
+\end{longtable}
+
+\section{Include files}
+
+\begin{description}
+\item[\file{radcon.inc}] physical constants: \file{core/constants.hpp} and
+  \code{RunConstants}.
+\item[\file{instruct.inc}] the control-file switches: \code{Flags}.
+\item[\file{radvarfix.inc}, \file{radvar.inc}] \code{PointKinematics},
+  \code{IntegrationVariables} (\file{rc/internal\_rc.hpp}).
+\item[\file{prinplot.inc}] \code{PointResults}; the result arrays still have 500 entries
+  and entry 500 is still the scratch slot of the external correction, so a run holds at
+  most 499 points (\bugref{B45}).
+\end{description}
+
+\section{Result arrays and output columns}\label{sec:columns}
+
+The Fortran result arrays (\fort{PP\_}\ldots in \file{prinplot.inc}) are the members of
+\code{PointResults}; the new output files write them under the names of
+table~\ref{tab:columns}, with the corrections as fractions instead of percent.
+
+\begin{longtable}{@{}>{\raggedright}p{0.30\linewidth}>{\raggedright}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.34\linewidth}@{}}
+\caption{Fortran result arrays and the columns of \file{results.txt}.}\label{tab:columns}\\
+\toprule
+Fortran array & \code{PointResults} member & Output column\\\midrule\endfirsthead
+\toprule Fortran array & \code{PointResults} member & Output column\\\midrule\endhead
+\bottomrule\endfoot
+\fort{PP\_SIGA}, \fort{PP\_SIGP} & \code{born\_unpol}, \code{born\_pol} & \code{sigma\_born\_unpol}, \code{sigma\_born\_pol}\\
+\fort{PP\_SIGELTAILA/P} & \code{elastic\_tail\_unpol/pol} & \code{tail\_elastic\_unpol/pol}\\
+\fort{PP\_SIGQTAILA/P} & \code{quasielastic\_tail\_unpol/pol} & \code{tail\_quasielastic\_unpol/pol}\\
+\fort{PP\_SIGINTAILA/P} & \code{inelastic\_tail\_unpol/pol} & \code{tail\_inelastic\_unpol/pol}\\
+\fort{PP\_SIGRADA}, \fort{PP\_SIGRADP} & \code{radiated\_unpol/pol} & \code{sigma\_int\_unpol/pol} (internal), \code{sigma\_rad\_unpol/pol} (full)\\
+\fort{PP\_SIGRADANOTAIL} & \code{radiated\_unpol\_no\_tails} & \code{sigma\_rad\_unpol\_no\_tails}\\
+\fort{PP\_DVR} & \code{delta\_vr} & \code{delta\_vertex\_vacuum}\\
+\fort{PP\_DELTA\_I}, \fort{PP\_DELTP\_I} & \code{delta\_internal\_unpol/pol} (\%) & \code{delta\_unpol\_int}, \code{delta\_pol\_int} (fraction)\\
+\fort{PP\_DELTA\_E}, \fort{PP\_DELTP\_E} & \code{delta\_external\_unpol/pol} (\%) & \code{delta\_unpol}, \code{delta\_pol} (fraction)\\
+\fort{PP\_A0} & \code{asym\_born} & \code{A\_born}\\
+\fort{PP\_ARAD\_I}, \fort{PP\_ARAD\_E} & \code{asym\_radiated\_internal/external} & \code{A\_int}, \code{A\_rad}\\
+\fort{PP\_FRC\_E} & \code{f\_rc\_external} & \code{f\_rc}\\
+\fort{PP\_ARC\_E} & \code{A\_rc\_external} ($\times 100$) & \code{A\_rc\_with\_frc}\\
+\fort{PP\_ADIFF\_E} & \code{asym\_difference\_external} ($\times 100$) & \code{A\_rc\_additive} (computed directly as $A_\text{Born}-A_\text{rad}$)\\
+\fort{PP\_RAT1\_*}, \fort{PP\_RAT2}, \fort{PP\_RAT3} & \code{ratio\_born\_over\_radiated\_*}, \code{tail\_fraction\_*} & legacy output only\\
+\end{longtable}

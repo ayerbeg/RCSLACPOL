@@ -1,0 +1,48 @@
+/**
+ * @file custom_A1_model.cpp
+ * @brief Example 7 (Developer manual, "Adding a model"): rcslacpol_cpp with a
+ *        different DIS A1 for the proton, everything else from the 2012 model set.
+ *
+ * The A1 used here, A1p = x^0.7, is an illustration of the mechanism, not a fit.
+ * Build: see CMakeLists.txt in this directory.  Run exactly like rcslacpol_cpp.
+ */
+#include <cmath>
+#include <memory>
+#include <string>
+
+#include "driver/program.hpp"
+#include "models/sf2012.hpp"
+#ifdef RCSLACPOL_HAS_ROOT
+#include "io/root_writer.hpp"
+#endif
+
+namespace {
+
+using rcslacpol::models::StructureFunctions2012;
+
+/// The 2012 model set with a user-defined DIS A1 of the proton.
+class MyA1Model : public StructureFunctions2012 {
+ public:
+  using StructureFunctions2012::StructureFunctions2012;  // same constructor (Context&, data_dir)
+
+  /// Called wherever the 2012 code needs the DIS A1 (W > 2 GeV, or Q2 > 10 GeV^2).
+  void dis_A1(double x, double Q2, char target, double& sigma_n_over_p, double& A1) override {
+    // the 2012 fit first: it also sets sigma_n/sigma_p and handles n, d, 3He
+    StructureFunctions2012::dis_A1(x, Q2, target, sigma_n_over_p, A1);
+    if (target == 'P') A1 = std::pow(x, 0.7);  // the new proton A1
+  }
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  using namespace rcslacpol;
+  driver::Options opt;
+#ifdef RCSLACPOL_HAS_ROOT
+  opt.root_writer_factory = [](bool tree, bool pdf) { return output::make_root_writer(tree, pdf); };
+#endif
+  opt.model_factory = [](Context& ctx, const std::string& data_dir) -> std::unique_ptr<models::StructureFunctionModel> {
+    return std::make_unique<MyA1Model>(ctx, data_dir);
+  };
+  return driver::command_line(argc, argv, opt);  // same command line as rcslacpol_cpp
+}

@@ -1,0 +1,211 @@
+\chapter{The Python code: style and conventions}\label{ch:style}
+
+This chapter describes the conventions of the Python code that came out of the
+translation: what was kept from the Fortran on purpose, what was taken from the C++, and
+how to recognise each in the source. The Developer manual explains how to work with the
+code; this chapter explains why it looks the way it does.
+
+\section{Language and dependencies}
+
+\begin{itemize}
+\item Python 3.11 or newer (the run file is read with the standard module
+  \code{tomllib}, new in 3.11). The code was developed and validated with Python 3.14.
+\item One required package, NumPy, used in one place (the error propagation of the ALLM
+  fit). Optional: matplotlib for the PDF plots, uproot for the ROOT tree. Nothing is
+  compiled.
+\item Tests use the standard \code{unittest} module; no test framework has to be installed.
+  The tests against the Fortran need the oracle library (section~\ref{sec:oracle}); the
+  regression tests do not.
+\end{itemize}
+
+\section{Modules}
+
+The package \file{rcslacpol} has the same parts as the C++, one sub-package or module each:
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.62\linewidth}@{}}
+\toprule
+Module & Content (Fortran origin)\\\midrule
+\file{constants.py}, \file{context.py} & physical constants, shared run state (\file{radcon.inc}, \file{instruct.inc})\\
+\file{fmath.py} & IEEE elementary functions and Fortran integer semantics (section~\ref{sec:fc})\\
+\file{numerics.py} & adaptive Simpson, Runge--Kutta (\file{util\_opt3.f})\\
+\file{models/} & structure functions, form factors, asymmetries (\file{newSFs.f}, \file{F1F209.f}, \file{f2allm.f}, \ldots)\\
+\file{rc/} & internal and external corrections, energy-loss spectrum (\file{sigmarNEW.f}, \file{externnew.f}, \file{extern.f}, \file{eloss\_prob.f})\\
+\file{target/} & radiator models and target integrations (\file{inte*.f}, \file{rle*.f}, \file{rleg1*.f})\\
+\file{io/} & run file, control file, kinematics, result records, writers\\
+\file{engine.py} & set-up of a run and calculation of one point (the per-point part of \file{rcslacpol.f})\\
+\file{program.py}, \file{\_\_main\_\_.py} & command line and run loop\\
+\file{data/} & the model tables\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{State: no COMMON blocks, no global variables}
+
+Every piece of state that the Fortran keeps in a COMMON block or in a static local
+variable has an owner, as in the C++:
+\begin{itemize}
+\item The switches, model codes and run constants are in one \code{Context} object
+  (\file{context.py}), created by the \code{Engine} and passed to the model, to the
+  internal and external corrections and to the target integration. \code{Context} has
+  three parts, all data classes: \code{flags} (the control-file switches),
+  \code{run\_constants} (masses, $\alpha/\pi$, the pion threshold, the integration
+  tolerance) and \code{fixes} (the selectable corrections, chapter~\ref{ch:fixes}).
+\item The kinematics of the point, the integration variables and the result table of the
+  internal correction are attributes of \code{rc.internal\_rc.InternalRC}
+  (\code{point}, \code{iv}, \code{results}); those of the external correction are
+  attributes of \code{rc.external\_rc.ExternalRC}.
+\item Tables read from files and values remembered between calls are attributes of the
+  object that uses them (for example the resonance-asymmetry tables of
+  \code{StructureFunctions2012}).
+\end{itemize}
+Modules contain only functions, classes and constants; nothing at module level changes
+during a run, so two engines in the same process do not influence each other.
+
+As in the Fortran, a few components \emph{write} to the shared state during a calculation:
+the internal correction sets the target mass for the tail it is integrating, and the
+target integration switches the polarized and unpolarized flags before each call of the
+external correction. These writes are part of the faithful behaviour; each is commented
+where it happens. Some values carry over from one kinematic point to the next, exactly as
+in the Fortran (\bugref{B16}); the points are therefore always calculated in input order.
+
+\section{Names}\label{sec:names}
+
+The Python uses the names of the C++ version 0.2, in Python spelling (\code{snake\_case}
+for functions, methods and attributes, \code{CamelCase} for classes). The Fortran name is
+kept in square brackets in the comment or docstring of each declaration:
+\begin{pycode}[basicstyle=\ttfamily\scriptsize]
+do_polarized: bool = False          #: [FL_POL] compute the polarized cross sections
+pion_threshold_MX2: float = 0.0     #: [MPITHR] lowest M_X^2 of the inelastic tail [GeV^2]
+\end{pycode}
+Table~\ref{tab:renames} gives examples. As in the C++, the short symbols of the
+Kukhto--Shumeiko formulas ($S$, $X$, $Y$, $\lambda_S$, the coefficient arrays) are kept
+short, with their definition in the comment, because they are easier to check against the
+paper that way.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}>{\raggedright}p{0.25\linewidth}>{\raggedright}p{0.44\linewidth}>{\raggedright\arraybackslash}p{0.23\linewidth}@{}}
+\toprule
+Fortran & Python & Meaning\\\midrule
+\fort{SIGMAR} & \code{InternalRC.sigma\_radiated} & internally radiated cross section\\
+\fort{SIGRF}, \fort{SIGRF\_FAST} & \code{inelastic\_tail}, \code{inelastic\_tail\_peaking} & inelastic radiative tail\\
+\fort{SIGRN} & \code{elastic\_tail} & elastic or quasi-elastic tail\\
+\fort{EXTERN2NEW} & \code{ExternalRC.sigma\_external\_new} & external correction, $t_b>0$\\
+\fort{ELOSS\_PROB} & \code{rc.eloss.energy\_loss\_probability} & bremsstrahlung loss probability\\
+\fort{QUADMO1--4} & \code{numerics.adaptive\_simpson} & adaptive Simpson integration\\
+\fort{INELnew} & \code{inelastic\_structure\_functions} & $W_1$, $W_2$, $G_1$, $G_2$ of the continuum\\
+\fort{F1F2new}, \fort{G1G2new} & \code{unpolarized\_F1F2}, \code{polarized\_g1g2} & model building blocks\\
+\fort{RADCROSS} & \code{TargetIntegration.fully\_radiated} & external correction for one vertex\\
+\fort{FL\_POL}, \fort{FL\_UNPOL} & \code{flags.do\_polarized}, \code{flags.do\_unpolarized} & what to compute\\
+\fort{EPS} & \code{run\_constants.integration\_tolerance} & relative accuracy of the integrals\\
+\fort{MN} & \code{constants.nucleon\_mass} & 0.938272\,GeV\\
+\fort{PP\_SIGA}, \fort{PP\_FRC\_E} & \code{results.born\_unpol}, \code{results.f\_rc\_external} & result table columns\\
+\bottomrule
+\end{tabular}
+\caption{Examples of names. The complete map of routines is in chapter~\ref{ch:map}.}
+\label{tab:renames}
+\end{table}
+
+\section{Interfaces}
+
+\begin{itemize}
+\item \textbf{Output arguments become return values.} A Fortran routine that writes into
+  several arguments returns a tuple, in the order of the arguments; arguments that are read
+  and written appear in both places. For example the E155 radiator model returns
+  \code{(t\_after, t\_before)}, and \code{dis\_A1(x, Q2, target, sigma\_n\_over\_p)} returns
+  \code{(sigma\_n\_over\_p, A1)}. Results with many components are named tuples
+  (\code{r1998(x, Q2).R}).
+\item \textbf{Result tables keep the Fortran indexing.} The per-point table of the internal
+  correction (\fort{/PRINPLOT/}) is a set of lists indexed by the point number 1--499, with
+  the scratch row 500 used by the external correction (\bugref{B45}); arrays whose indices
+  appear in physics formulas (four-vectors 1--4, the coefficient arrays of the
+  Kukhto--Shumeiko appendix) keep the Fortran range with an unused element 0.
+\item \textbf{Integrands are callables.} The integrators take a Python function of one
+  variable; integrands that need parameters are bound methods or closures, never globals.
+\end{itemize}
+
+\section{Comments and docstrings}
+
+\begin{itemize}
+\item Every module starts with a docstring that says what it contains, which Fortran file
+  it replaces, and the reference (paper and equation) of the physics.
+\item Every class and function has a docstring with its purpose, its arguments with units,
+  what it returns, and its Fortran name. Larger classes use the NumPy docstring layout
+  (\code{Parameters}, \code{Returns}).
+\item Calculations carry short comments: the equation they implement, the meaning of a
+  constant, the unit conversion.
+\item Every place where a defect is reproduced or corrected carries the defect identifier,
+  for example \code{\# defect B35: ...}. Searching the code for \code{B35} finds all of
+  them, in the Python as in the C++.
+\end{itemize}
+
+\section{Units and constants}
+
+Energies and masses in GeV, $Q^2$ and $W^2$ in GeV$^2$, angles in degrees at the
+interfaces and in radians inside the formulas, cross sections in nb/(sr\,GeV), radiator
+thicknesses in radiation lengths. The constants of the Fortran (\file{radcon.inc}) are in
+\file{constants.py} with their original values, even where they are rounded or dated:
+$\pi$ = 3.141592654, $\alpha$ = 0.00729735, the ``nucleon'' mass is the proton mass
+0.938272\,GeV. Several model routines use their own values (for example $M = 0.939$\,GeV in
+the asymmetry routines, 0.93827\,GeV in the $A_1$ fit, \bugref{B29}). Changing any of them
+changes the results; this would be a deliberate, documented decision, not a clean-up.
+
+\section{Errors and messages}
+
+\begin{itemize}
+\item Invalid input stops the program with a message that names the setting
+  (\code{ConfigError}); the Fortran usually continued with zeros or garbage
+  (\bugref{B05}--\bugref{B07}, \bugref{B13}). Python's \code{tomllib} does not report line
+  numbers, so the messages name the key instead.
+\item A missing or broken data table, or a condition under which the Fortran stops (the
+  incomplete neutron fit, \bugref{B21}), raises \code{RuntimeError}; the command line
+  prints the message and exits with code 2, as the C++.
+\item Conditions that the Fortran tolerates but that make a result meaningless produce a
+  warning and, for each point, a \emph{status} value in the result table (bit 1: nothing
+  computed; bit 2: $f_\text{rc}$ not computed; bit 4: a result is not finite; bit 8: the
+  polarized Born cross section is zero).
+\item Messages that the Fortran prints at every call (for example for an unimplemented
+  model code, \bugref{B07}) are kept for faithful runs of legacy control files.
+\end{itemize}
+
+\section{Faithful details and selectable fixes}\label{sec:faithful-style}
+
+The default behaviour is the Fortran's. A defect is reproduced with a comment that names
+it; where a correction exists, it is guarded by a flag of \code{Fixes}, for example
+(E$'$-side weight of the external correction, \bugref{B32}):
+\begin{pycode}[basicstyle=\ttfamily\scriptsize]
+if not self.ctx.fixes.b32_b33_extern_ep_weight:
+    brems_after, bc.F_Z, bc.b = bremsstrahlung_spectrum(self._y_ep_never_set, k.Z_eff)   # = 1 + F(Z)
+else:
+    # E'-side density I(E', E_p, t_a) dE' = phi(y)/(1-y) du / norm, y = 1 - E_p/E'
+    brems_after, bc.F_Z, bc.b = bremsstrahlung_spectrum(self._y_after_current, k.Z_eff)
+    brems_after = brems_after / (1.0 - self._y_after_current)
+\end{pycode}
+The fixes are switched on by the user (\code{-{}-fix=B32} on the command line, or the run
+file setting \key{fixes.enable}); chapter~\ref{ch:fixes} lists them. The names of the
+flags and the ids are the same as in the C++.
+
+\section{Arithmetic helpers}\label{sec:fc}
+
+\file{fmath.py} collects the functions that make Python arithmetic behave like the compiled
+Fortran (section~\ref{sec:ieee}):
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.62\linewidth}@{}}
+\toprule
+Helper & Behaviour\\\midrule
+\code{sqrt}, \code{log}, \code{log10}, \code{exp}, \code{pow} & IEEE results instead of exceptions: NaN for $\sqrt{x<0}$, $-\infty$ for $\log 0$, $+\infty$ on overflow, NaN for a negative base with a non-integer exponent (never a complex number)\\
+\code{div(a, b)} & $a/b$ with the IEEE result for $b=0$: $\pm\infty$, or NaN for $0/0$\\
+\code{sign(a, b)}, \code{nint(x)} & Fortran \fort{SIGN} and \fort{NINT} (halves away from zero; Python's \code{round} rounds halves to even)\\
+\code{fint(x)} & Fortran \fort{INT} of a \code{REAL*8} on x86-64: truncation toward zero, and $-2^{31}$ for NaN, $\pm\infty$ or out-of-range values (Python's \code{int} raises)\\
+\code{cos\_atan\_gfortran(x)} & $\cos(\arctan x)$ as gfortran compiles it: $1/\sqrt{x^2+1}$ (0 for $|x| \ge 2^{512}$)\\
+\code{sq}, \code{ipow3}, \code{ipow4}, \code{ipow5} & Fortran \fort{X**2} \ldots\ \fort{X**5}: the multiplications of gfortran (\code{x ** n} would call \code{pow})\\
+\code{tgamma(x)} & $\Gamma(x)$ of the C library (through \code{ctypes}), as gfortran's \fort{GAMMA} and \code{std::tgamma}; \code{math.gamma} differs by a few units in the last place\\
+\bottomrule
+\end{tabular}
+\end{center}
+Integer powers are written as products in gfortran's order: \code{x * x}, or
+\code{fmath.sq}, \code{ipow3}, \code{ipow4}, \code{ipow5} (never \code{x ** n}, which calls
+\code{pow}); run-time exponents use \code{\_powi}, the order of the C++ helper
+\code{fc::powi\_rt}. The IEEE helpers cost
+time; they are used only where an argument can leave the domain or where the rounding
+matters, and the fast \code{math} functions everywhere else.

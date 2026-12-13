@@ -1,0 +1,191 @@
+\chapter{The selectable fixes and their effect}\label{ch:fixes}
+
+By default \RCcpp reproduces the Fortran, defects included, so that its results can be
+compared with every earlier analysis. Eleven defects have a correction that can be
+switched on. This chapter lists the switches and gives the measured effect of each one.
+
+\section{Switching a fix on}
+
+A fix is selected by the identifier of its defect, on the command line or in the run file:
+\begin{shellcode}
+rcslacpol_cpp run.toml --fix=B38 --fix=B32
+\end{shellcode}
+\begin{tomlcode}
+[fixes]
+enable = ["B38", "B32"]     # or ["all"]
+\end{tomlcode}
+\code{all} switches on every fix. An identifier without a fix is an error. The fixes in
+use are recorded in \file{run\_info.toml}.
+
+\begin{longtable}{@{}>{\raggedright}p{0.12\linewidth}>{\raggedright}p{0.42\linewidth}>{\raggedright\arraybackslash}p{0.38\linewidth}@{}}
+\caption{The selectable fixes. A switch with two identifiers corrects both defects; either
+identifier selects it.}\label{tab:fixes}\\
+\toprule
+Switch & Correction & Active when\\\midrule\endfirsthead
+\toprule Switch & Correction & Active when\\\midrule\endhead
+\bottomrule\endfoot
+B02 & resonance $A_2$ of p and n scaled once each below $Q^2_0$ & resonance region, $Q^2 < 0.0101$\,GeV$^2$\\
+B03 & $\sin^2(\theta/2)$ with the angle converted to radians & \key{models.g2 = "A\_perp\_zero"}\\
+B18 & $^3$He asymmetries weighted with $F_1^n$, $F_1^p$ & $^3$He, $W < 2.035$\,GeV and $Q^2 < 12.0$\,GeV$^2$ (resonance tables)\\
+B22, B23 & standard deviations instead of variances in the $A_1$ error; proton term for $^3$He & \key{models.dis\_A1\_variation} $\pm1\sigma$; $^3$He only for $Q^2 \gtrsim 12.0$\,GeV$^2$\\
+B25 & the $F_2\to F_L$ kernel of the deuteron smearing is accumulated & ND$_3$, LiD\\
+B26 & $x_\text{eff}$ used throughout the $\sigma_n/\sigma_p$ fit & neutron, deuteron, $^3$He; $Q^2<0.4$, $W^2>6$\,GeV$^2$\\
+B28 & $\sigma_n/\sigma_p = F_1^n/F_1^p$ in the $^3$He $A_1$ fit & no effect in the program (latent)\\
+B32, B33 & $E'$-side weight $\phi(y')/(1-y')$ in the full external correction & \key{radiative\_correction.external = "full"} with $t_b>0$\\
+B38 & EG1 radiators evaluated at the scattering angle & \key{geometry.model = "EG1a"} or \code{"EG1b"}\\
+\end{longtable}
+
+\section{How the effects were measured}
+
+Each fix was measured by running the same run file twice, without and with the fix, and
+comparing every column of the result table. The kinematics were chosen where the defect is
+active. Fixed radiators were used except for \bugref{B38}, whose subject is the target
+model. Cases that need the deep-inelastic $A_1$ of the neutron (deuteron and $^3$He above
+the resonance region) used the padded test copy of the neutron fit (\bugref{B21}); for
+them only the unpolarized numbers and the \emph{size} of the polarized change are
+meaningful. The Fermi momentum was left at its default (0). In the tables, ``rel.'' is a
+relative change of a cross section; asymmetries, $\delta$ and $f_\text{rc}$ changes are
+absolute; $A_\text{rc}$ is $A_\text{Born}-A_\text{rad}/f_\text{rc}$.
+
+\section{B38: EG1 exit angle}
+
+NH$_3$, EG1b target, $E = 5.7$\,GeV. The fix increases $t_a$ (average over the vertices)
+from 0.0232 to 0.0255\,$X_0$ at 15$^\circ$ and to 0.0267\,$X_0$ at 30$^\circ$.
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$\theta$ & $W$ & $x$ & $\sigma_\text{rad,u}$ rel. & $\Delta\delta_\text{u}$ & $\Delta\delta_\text{p}$ & $\Delta f_\text{rc}$ & $\Delta A_\text{rc}$\\\midrule
+15$^\circ$ & 1.30 & 0.677 & $-0.61\,\%$ & $-0.0055$ & $-0.0067$ & $-0.0015$ & $+0.00009$\\
+ & 1.70 & 0.426 & $-0.61\,\%$ & $-0.0053$ & $-0.0051$ & $-0.0003$ & $-0.00012$\\
+ & 2.20 & 0.226 & $-0.20\,\%$ & $-0.0021$ & $-0.0020$ & $-0.00002$ & $-0.00002$\\
+ & 2.80 & 0.084 & $+0.02\,\%$ & $+0.0003$ & $+0.0038$ & $+0.0006$ & $-0.00016$\\
+30$^\circ$ & 1.30 & 0.846 & $-1.21\,\%$ & $-0.0102$ & $-0.0115$ & $-0.0019$ & $+0.00049$\\
+ & 1.70 & 0.660 & $-1.12\,\%$ & $-0.0095$ & $-0.0093$ & $-0.0002$ & $-0.00018$\\
+ & 2.20 & 0.433 & $-0.64\,\%$ & $-0.0065$ & $-0.0060$ & $+0.00002$ & $-0.00019$\\
+ & 2.80 & 0.194 & $-0.26\,\%$ & $-0.0037$ & $-0.0008$ & $+0.0005$ & $-0.00043$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The correction factors change by up to 1\,\% and $A_\text{rc}$ by up to $5\times10^{-4}$;
+the effect grows with the angle.
+
+\section{B32/B33: full external correction}
+
+NH$_3$, fixed radiators $t_b = 0.02$, $t_a = 0.04$\,$X_0$, full external integration.
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$E$ & $E'$ & $x$ & $y$ & $\sigma_\text{rad,u}$ rel. & $\sigma_\text{rad,p}$ rel. & $\Delta\delta_\text{u}$ & $\Delta f_\text{rc}$ & $\Delta A_\text{rc}$\\\midrule
+5.7 & 1.5 & 0.074 & 0.74 & $+0.22\,\%$ & $+0.30\,\%$ & $+0.0040$ & $+0.0001$ & $-0.00008$\\
+5.7 & 3.0 & 0.230 & 0.47 & $+0.03\,\%$ & $+0.03\,\%$ & $+0.0003$ & $-0.00004$ & $-0.00001$\\
+29 & 8.0 & 0.054 & 0.72 & $+0.24\,\%$ & $+0.34\,\%$ & $+0.0041$ & $+0.00014$ & $-0.00008$\\
+29 & 16.0 & 0.175 & 0.45 & $+0.02\,\%$ & $+0.02\,\%$ & $+0.0002$ & $+0.00013$ & $+0.00002$\\
+\bottomrule
+\end{tabular}
+\end{center}
+As expected from the form of the defect, the effect grows with $y$; it is a few
+$10^{-3}$ at $y\approx0.7$. The peaking approximation of the external correction (the
+default) is not affected.
+
+\section{B18: $^3$He asymmetries in the resonance region}
+
+$^3$He, fixed radiators $t_b = 0.01$, $t_a = 0.03$\,$X_0$, $Z = 2$, $E = 5.7$\,GeV,
+$\theta = 15^\circ$.
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$W$ & $x$ & \multicolumn{2}{c}{$A_\text{Born}$} & \multicolumn{2}{c}{$A_\text{rad}$} & \multicolumn{2}{c}{$A_\text{rc}$}\\
+ & & Fortran & fixed & Fortran & fixed & Fortran & fixed\\\midrule
+1.25 & 0.716 & $-0.0001$ & $-0.0160$ & $+0.0027$ & $-0.0134$ & $-0.0031$ & $-0.0012$\\
+1.45 & 0.571 & $-0.0050$ & $+0.0125$ & $-0.0032$ & $+0.0093$ & $-0.0017$ & $+0.0028$\\
+1.65 & 0.452 & $-0.0051$ & $+0.0098$ & $-0.0041$ & $+0.0094$ & $-0.0009$ & $+0.0001$\\
+1.85 & 0.355 & $-0.0035$ & $-0.0058$ & $-0.0030$ & $-0.0030$ & $-0.0004$ & $-0.0027$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The asymmetries change sign over most of the resonance region: with the defect the $^3$He
+asymmetry is $-0.027\,A^p$, with the fix it is dominated by the neutron, as it should be.
+At $W = 1.85$\,GeV the fully radiated asymmetry happens to be almost unchanged: the larger
+Born and internally radiated values at the point are compensated by the change of sign at
+lower $W$, which enters through the radiative tail: the polarized inelastic tail changes
+from $-0.027$ to $+0.303$\,nb/(sr\,GeV) while the Born term goes from $-0.77$ to $-1.29$. (That
+the fix reaches the polarized calculation was checked separately: with vanishing radiators
+the fixed $\sigma_\text{rad,p}$ equals the fixed internally radiated cross section.)
+
+While these measurements were made, the first implementation of this fix was found to give
+NaN below the pion threshold, where $F_1^p = F_1^n = 0$; it was corrected (the asymmetries
+are set to 0 there, where $F_1$ of the nucleons vanishes). The numbers above are from the
+corrected version.
+
+\section{B25: deuteron $F_L$ kernel}
+
+ND$_3$, fixed radiators $t_b = 0.02$, $t_a = 0.04$\,$X_0$, $E = 2.3$\,GeV,
+$\theta = 20^\circ$, $W = 1.15$, 1.30, 1.50, 1.70\,GeV: the Born cross section changes by
+$-0.06$, $-0.07$, $-0.08$, $-0.09\,\%$, $A_\text{Born}$ by at most $6\times10^{-5}$,
+$A_\text{rc}$ by at most $3\times10^{-5}$ and $f_\text{rc}$ by at most $6\times10^{-6}$.
+Small in the resonance region; larger effects can be expected where the inelastic part of
+the smearing dominates.
+
+\section{B26: $\sigma_n/\sigma_p$ at low $Q^2$}
+
+$^3$He, fixed radiators, $E = 5.7$\,GeV, $\theta = 6^\circ$:
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$E'$ & $x$ & $Q^2$ & $W$ & $\sigma_\text{Born,u}$ rel. & $\sigma_\text{rad,u}$ rel. & $\Delta f_\text{rc}$\\\midrule
+1.5 & 0.012 & 0.094 & 2.94 & $-0.88\,\%$ & $-0.21\,\%$ & $-0.0013$\\
+2.5 & 0.026 & 0.156 & 2.59 & $-0.14\,\%$ & $-0.05\,\%$ & $-0.00015$\\
+3.5 & 0.053 & 0.219 & 2.19 & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+The third point has $W^2 < 6$\,GeV$^2$, where the fit is not used.
+
+\section{B02: resonance $A_2$ at very low $Q^2$}
+
+NH$_3$, transverse polarization, fixed radiators, $E = 1.6$\,GeV, $\theta = 3.5^\circ$:
+at $W = 1.2$\,GeV ($Q^2 = 0.008$) the polarized Born cross section changes by
+$+0.3\,\%$; at $W = 1.4$ ($Q^2 = 0.006$) by $+75\,\%$ ($A_\text{Born}$ 0.0032 $\to$
+0.0056); at $W = 1.6$ ($Q^2 = 0.004$) by $+31\,\%$ (0.0058 $\to$ 0.0076). $A_\text{rc}$
+changes by at most $6\times10^{-4}$. Large in relative terms on a very small asymmetry,
+and only for a transverse target at very forward angles.
+
+\section{B03: the option $A_\perp = 0$}
+
+NH$_3$, fixed radiators, $E = 29$\,GeV, $\theta = 5.5^\circ$, $E' = 8$ and 16\,GeV,
+\key{models.g2 = "A\_perp\_zero"}. Transverse target: $A_\text{Born}$ changes from
+$-0.00066$ to $6\times10^{-7}$ and from $-0.0051$ to $2.5\times10^{-6}$: with the fix the
+option does what its name says. Longitudinal target: $A_\text{Born}$ changes by
+$2.4\times10^{-5}$ and $6\times10^{-4}$, $A_\text{rc}$ by $-0.0002$ and $-0.0005$.
+
+\section{B22/B23 and B28: the $A_1$ fit for deuteron and $^3$He}
+
+$E = 48.3$\,GeV, $\theta = 5.5^\circ$, $E' = 30$\,GeV ($x = 0.39$, $Q^2 = 13.3$\,GeV$^2$,
+above the resonance tables), padded neutron fit:
+\begin{itemize}
+\item $^3$He, $+1\sigma$ variation of $A_1$: the nominal $A_\text{Born}$ is 0.0263; the
+  Fortran's $+1\sigma$ value is 0.0271 (a shift of 0.0007), the fixed one 0.0342 (a shift
+  of 0.0078). The defect makes the model error band about ten times too narrow there. The
+  size of the corrected band depends on the neutron error matrix, which in this test is
+  the padded one.
+\item ND$_3$, $+1\sigma$: identical with and without the fix (\bugref{B22} is latent).
+\item $^3$He, nominal, fix \bugref{B28}: changes below $10^{-8}$ (latent).
+\end{itemize}
+
+\section{Summary and recommendation}
+
+\begin{itemize}
+\item \bugref{B18} changes the $^3$He resonance asymmetries qualitatively and should be
+  switched on for any $^3$He calculation in the resonance region.
+\item \bugref{B38} changes the EG1 corrections at the 1\,\% level and $A_\text{rc}$ by up to
+  $5\times10^{-4}$; it should be switched on for EG1 unless a comparison with the original
+  numbers is intended.
+\item \bugref{B32}/\bugref{B33} matter only for the full external integration, at the
+  $10^{-3}$ level at high $y$.
+\item \bugref{B23} matters for the $^3$He model uncertainty at $Q^2 \gtrsim 12$\,GeV$^2$.
+\item \bugref{B02}, \bugref{B03}, \bugref{B25}, \bugref{B26} are small or confined to
+  special options or kinematics.
+\item Defects without a fix that can matter: \bugref{B30}/\bugref{B31} (quasi-elastic tail
+  of ND$_3$ and LiD), \bugref{B44} (no external correction for E154 kinematics) and
+  \bugref{B52} (sign of the proton in the $^3$He quasi-elastic spin structure).
+\end{itemize}

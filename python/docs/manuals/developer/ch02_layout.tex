@@ -1,0 +1,123 @@
+\chapter{Package layout and installation}
+\label{ch:layout}
+
+\section{Modules}
+
+All sources are in the package folder \file{rcslacpol/}, one sub-package per part of the
+calculation. The Fortran file or routine each part comes from is given in parentheses.
+The C++ file with the same content has the same name with \file{.cpp}.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth}>{\raggedright\arraybackslash}p{0.62\linewidth}@{}}
+\toprule
+\textsf{\bfseries File} & \textsf{\bfseries Content (Fortran origin)}\\
+\midrule\endhead
+\file{\_\_main\_\_.py} & \code{python -m rcslacpol}: calls \code{program.command\_line()}\\
+\file{program.py} & the run loop and the command line (\fort{PROGRAM RCSLACPOL}); data-directory search, table check\\
+\file{engine.py} & \code{Engine}: sets up the objects of a run and computes one point; the map of the selectable fixes\\
+\file{context.py} & \code{Context}: \code{Flags}, \code{RunConstants}, \code{Fixes} (the COMMON blocks \fort{/INSTRUCT*/}, \fort{/RADCONST/})\\
+\file{constants.py} & physical constants (\file{radcon.inc})\\
+\file{fmath.py} & mathematical functions with Fortran/IEEE behaviour (section~\ref{sec:fmath})\\
+\file{numerics.py} & adaptive Simpson (\fort{QUADMO}, \file{util\_opt3.f}) and the adaptive Runge--Kutta quadrature of the old external code (\fort{ODEINT}, \file{extern.f})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries models/} -- structure functions}\\
+\file{structure\_function\_model.py} & the plug-in interface (chapter~\ref{ch:models})\\
+\file{sf2012.py} & the 2012 model set (\file{newSFs.f}, \file{DSFs.f}, \file{Yoni.f}, \file{sek\_me.f}): \fort{INELnew}, \fort{ELASnew}, \fort{F1F2new}, \fort{G1G2new}, \fort{G1G2DIS}, Pauli suppression, deuteron smearing, DIS $A_1$ fit\\
+\file{christy\_bosted09.py}, \file{\ldots\_tables.py} & Christy--Bosted 2009 (\file{F1F209.f}, \file{f1f209\_dr.f}) and its parameter tables\\
+\file{allm07.py}, \file{r1998.py}, \file{form\_factors.py} & ALLM07 (\file{f2allm.f}), R1998 (\file{r1998.f}, \file{rdcorr.f}), nucleon and nuclear form factors (\file{newSFs.f})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries rc/} -- radiative corrections}\\
+\file{internal\_rc.py} & Kukhto--Shumeiko internal RC (\file{sigmarNEW.f}): Born, $\delta_{VR}$, tails\\
+\file{external\_rc.py} & external RC (\file{externnew.f}, \file{extern.f})\\
+\file{eloss.py} & bremsstrahlung energy-loss spectrum and depolarization (\file{eloss\_prob.f})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries target/} -- material and vertex averaging}\\
+\file{radiators.py} & $t_b$, $t_a$ for a vertex (\file{inte143.f}, \file{rle155.f}, \file{rleg1.f}, \file{rleg1b.f})\\
+\file{integration.py} & averaging over vertices (\fort{RADCROSS}, \fort{INTSIMPLE}, \fort{INTE142}, \fort{INTE154}, \fort{INTE143}, \fort{INTE155}, \fort{INTEG1}, \fort{INTEG1B})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries io/} -- input and output}\\
+\file{config.py} & \code{RunConfig}: the typed description of a run; checks; translation into the codes of the 2012 program\\
+\file{run\_file.py} & TOML run files: option table, reading, \code{--set}, template, writing\\
+\file{legacy\_control\_file.py} & the Fortran control file (\file{rcslacpol.file})\\
+\file{kinematics.py} & kinematics files, inline points, grids; derived kinematics\\
+\file{results.py} & \code{PointResult}, the status bits and the column schema of all writers\\
+\file{writers.py} & table, CSV, legacy, PDF plots (matplotlib), ROOT tree (uproot), run record\\
+\file{fortran\_format.py}, \file{list\_directed.py} & Fortran edit descriptors and list-directed input, for byte-identical legacy files\\
+\midrule
+\file{data/} & the model tables read at run time, with a \file{README.md} describing each file\\
+\bottomrule
+\end{longtable}}
+
+\section{The rest of the distribution}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\file{pyproject.toml} & package metadata for \code{pip}: dependencies, the optional extras
+  \code{plots} and \code{root}, the command \code{rcslacpol-py}, the data files\\
+\file{examples/} & complete examples (run files, kinematics, a systematics driver and a
+  program with a user-defined model) and their \file{README.md}\\
+\file{tests/} & the routine-level tests against the Fortran (\file{test\_oracle\_*.py}),
+  their oracle bindings (\file{oracle/}), and the regression runners
+  (\file{regression/}); chapter~\ref{ch:testing}\\
+\file{tests/data/} & padded neutron $A_1$ fit used by the tests only (not physics data,
+  \bugref{B21})\\
+\file{docs/manuals/} & the four manuals (LaTeX; \code{make} in each directory), with the
+  common style and bibliography in \file{common/}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Installation and use without installation}
+
+The package can be used directly from the source folder:
+\begin{shellcode}
+export PYTHONPATH=/path/to/python      # the folder that contains rcslacpol/
+python3 -m rcslacpol --version
+\end{shellcode}
+or installed with \code{pip} (in a virtual environment, or with \code{--user}):
+\begin{shellcode}
+pip install /path/to/python                 # NumPy only
+pip install "/path/to/python[plots]"        # with matplotlib for the PDF plots
+pip install -e /path/to/python              # editable: the sources stay where they are
+\end{shellcode}
+\code{pip} installs the package with its data tables and the command \code{rcslacpol-py}
+(the same as \code{python -m rcslacpol}). For development use the editable install or
+\code{PYTHONPATH}, so that changes to the sources take effect without reinstalling.
+
+\section{How the program finds the model tables}
+\label{sec:datadir}
+\code{program.run()} decides the data directory once, in this order:
+\begin{enumerate}
+\item \key{run.data\_dir} of the run file, if not empty;
+\item the environment variable \code{RCSLACPOL\_DATA};
+\item the current directory, if it contains \file{F2ALLM07.inp1};
+\item otherwise the \file{data/} folder of the package (\code{program.PACKAGE\_DATA\_DIR}).
+\end{enumerate}
+The current directory comes before the package data so that an old working directory with
+its own tables (as the original program required) keeps working. The tables needed by the
+target are checked before the first point (\code{required\_tables()}); a missing table
+stops the run with the list of missing files. The directory actually used is recorded in
+the comment line \code{\# tables} of \file{run\_info.toml}.
+
+\section{Using the package from another program}
+
+The program is a function: \code{program.run()} takes the input file and options and
+returns the exit code; \code{program.command\_line(argv, model\_factory)} parses a command
+line. A script can also drive the \code{Engine} directly, point by point, and use the
+results without writing files:
+\begin{pycode}
+from rcslacpol.io.run_file import read_run_file
+from rcslacpol.io.kinematics import load as load_kinematics
+from rcslacpol.engine import Engine
+from rcslacpol.program import PACKAGE_DATA_DIR
+
+cfg = read_run_file("e143_nh3.toml", overrides=[], warnings=[])
+points = load_kinematics(cfg.kinematics, cfg.rc.x_cut, False)
+engine = Engine(cfg, PACKAGE_DATA_DIR)
+for p in points:
+    r = engine.compute(p)
+    print(r.x, r.Q2_GeV2, r.f_rc, r.A_rc_additive)
+\end{pycode}
+Each \code{Engine} holds the complete state of one run. Points must be computed in order
+within one \code{Engine} (section~\ref{sec:order}); for parallel work use one process per
+run, as \file{examples/run\_systematics.py} does.

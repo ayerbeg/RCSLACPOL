@@ -1,0 +1,14 @@
+# Regression case: deuteron (ND3), Delta(1232) region, EG1b radiators: Fermi smearing,
+# deuteron elastic tail, Tsai Pauli suppression with k_F = 0.05 GeV.
+[run]
+title = "regression: ND3 resonance EG1b"
+output_formats = ["table"]
+[target]
+material = "ND3"
+fermi_momentum_GeV = 0.05
+[geometry]
+model = "EG1b"
+[kinematics.grid]
+beam_energy_GeV = [2.3]
+theta_deg = [20.0]
+W_GeV = [1.23]

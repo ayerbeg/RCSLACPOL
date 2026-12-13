@@ -1,0 +1,146 @@
+\chapter{Source layout and build}
+\label{ch:layout}
+
+\section{Directories}
+
+All sources are in \file{cpp/}: the executable's \file{main.cpp} at the top, one folder per
+module, headers next to their sources. The Fortran file or routine each part comes from is
+given in parentheses.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth}>{\raggedright\arraybackslash}p{0.62\linewidth}@{}}
+\toprule
+\textsf{\bfseries File} & \textsf{\bfseries Content (Fortran origin)}\\
+\midrule\endhead
+\file{main.cpp} & the executable: supplies the ROOT writer, calls \code{driver::command\_line}\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries core/} -- shared definitions}\\
+\file{constants.hpp} & physical constants (\file{radcon.inc})\\
+\file{context.hpp} & \code{Context}: \code{Flags}, \code{RunConstants}, \code{Fixes} (the COMMON blocks \fort{/INSTRUCT*/}, \fort{/RADCONST/})\\
+\file{fortran\_compat.hpp} & helpers reproducing gfortran's integer powers and a folded $\cos(\arctan x)$ (to be removed)\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries numerics/} -- integrators}\\
+\file{adaptive\_simpson.hpp} & adaptive Simpson with Richardson extrapolation (\fort{QUADMO}, \file{util\_opt3.f})\\
+\file{runge\_kutta.hpp} & adaptive Runge--Kutta quadrature of the old external code (\fort{ODEINT}, \file{extern.f})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries models/} -- structure functions}\\
+\file{structure\_function\_model.hpp} & the plug-in interface (chapter~\ref{ch:models})\\
+\file{sf2012.hpp/.cpp} & the 2012 model set (\file{newSFs.f}): \fort{INELnew}, \fort{ELASnew}, \fort{F1F2new}, \fort{G1G2new}, \fort{G1G2DIS}, Pauli suppression\\
+\file{sf2012\_deuteron.cpp}, \file{sf2012\_yoni\_tables.hpp} & deuteron smearing (\file{DSFs.f}, \file{Yoni.f}) and the DIS $A_1$ fit (\file{sek\_me.f})\\
+\file{christy\_bosted09.*}, \file{\ldots\_tables.inc} & Christy--Bosted 2009 (\file{F1F209.f}, \file{f1f209\_dr.f})\\
+\file{allm07.*}, \file{r1998.*}, \file{form\_factors.*} & ALLM07 (\file{f2allm.f}), R1998 (\file{r1998.f}, \file{rdcorr.f}), form factors (\file{newSFs.f})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries rc/} -- radiative corrections}\\
+\file{internal\_rc.*} & Kukhto--Shumeiko internal RC (\file{sigmarNEW.f}): Born, $\delta_{VR}$, tails\\
+\file{external\_rc.*} & external RC (\file{externnew.f}, \file{extern.f})\\
+\file{eloss.*} & bremsstrahlung energy-loss spectrum and depolarization (\file{eloss\_prob.f})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries target/} -- material and vertex averaging}\\
+\file{radiator\_models.hpp}, \file{radiator\_e143/e155/eg1.cpp} & $t_b$, $t_a$ for a vertex (\file{inte143.f}, \file{rle155.f}, \file{rleg1.f}, \file{rleg1b.f})\\
+\file{target\_integration.*} & averaging over vertices (\fort{RADCROSS}, \fort{INTSIMPLE}, \fort{INTE142}, \fort{INTE154}, \fort{INTE143}, \fort{INTE155}, \fort{INTEG1}, \fort{INTEG1B})\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries io/} -- input and output}\\
+\file{run\_config.*} & \code{RunConfig}: the typed description of a run\\
+\file{run\_file.*} & TOML run files: option table, reading, checking, template, writing\\
+\file{legacy\_control\_file.*} & the Fortran control file (\file{rcslacpol.file})\\
+\file{kinematics.*} & kinematics files, inline points, grids\\
+\file{point\_result.hpp} & \code{PointResult} and the column schema of all writers\\
+\file{writers.*}, \file{root\_writer.*} & table, CSV, legacy, run record; ROOT tree and plots\\
+\file{fortran\_format.*}, \file{list\_directed.*} & Fortran edit descriptors and list-directed input, for byte-identical legacy files\\
+\midrule
+\multicolumn{2}{@{}l}{\textsf{\bfseries driver/} -- the calculation and the program}\\
+\file{engine.*} & \code{Engine}: sets up the objects of a run and computes one point\\
+\file{program.*} & the run loop and the command line (\fort{PROGRAM RCSLACPOL})\\
+\midrule
+\file{tests/regression/} & regression cases (run files and reference results) and the CMake scripts that run them (chapter~\ref{ch:testing})\\
+\file{tests/tools/compare\_results.cpp} & comparison of two result tables with a relative tolerance\\
+\file{tests/test\_*.cpp}, \file{oracle.hpp}, \file{compare.hpp} & unit tests against the original Fortran (maintainers only, section~\ref{sec:oracle})\\
+\file{tests/data/} & padded neutron $A_1$ fit used by the tests only (not physics data)\\
+\file{third\_party/tomlplusplus/} & toml++ 3.4.0 (MIT), header only\\
+\bottomrule
+\end{longtable}}
+
+\section{The rest of the distribution}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\file{data/} & the model tables read at run time, with a \file{README.md} describing each file\\
+\file{examples/} & seven complete examples with run files and a \file{README.md}; example~7 is a
+  program with a user-defined model (chapter~\ref{ch:models})\\
+\file{docs/manuals/} & the four manuals (LaTeX; \code{make} in each directory), with the
+  common style and bibliography in \file{common/}\\
+\file{CMakeLists.txt} & the build (library, executable, tests, installation)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Build}
+
+CMake builds
+\begin{itemize}
+\item the static library \code{rcslacpol}: everything except the ROOT writer;
+\item the optional library \code{rcslacpol\_root}: the ROOT and PDF writer, only if ROOT is
+  found;
+\item the executable \code{rcslacpol\_cpp} (\file{main.cpp});
+\item the tool \code{compare\_results} and the regression tests (chapter~\ref{ch:testing}).
+\end{itemize}
+Headers are included with their directory, relative to the top of the source tree
+(\code{\#include "rc/internal\_rc.hpp"}). The configuration options are CMake cache
+variables, set with \code{-D} at the first \code{cmake} call:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Variable (default)} & \textsf{\bfseries Meaning}\\
+\midrule
+\code{RCSLACPOL\_WITH\_ROOT} (\code{ON}) & build the ROOT/PDF writer if ROOT is found\\
+\code{RCSLACPOL\_DATA} (\file{data/} of the source tree) & model-table directory compiled into
+  the executable as a fallback (below)\\
+\code{RCSLACPOL\_INSTALL\_DATA} & where \code{cmake --install} puts the tables
+  (\file{<prefix>/share/rcslacpol/data})\\
+\code{RCSLACPOL\_REGRESSION\_TOLERANCE} (\code{1e-5}) & relative tolerance of the regression
+  tests; \code{0} for refactorings (section~\ref{sec:bitid})\\
+\code{RCSLACPOL\_ORACLE\_TESTS} (\code{OFF}), \code{ORACLE\_LIB} & unit tests against the
+  original Fortran (section~\ref{sec:oracle})\\
+\code{CMAKE\_BUILD\_TYPE}, \code{CMAKE\_INSTALL\_PREFIX} & as usual; the default build type is
+  \code{Release}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The compile options matter for reproducibility:
+\begin{itemize}
+\item \code{-O2 -ffp-contract=off}: no fused multiply--add, so that the evaluation order
+  is that of the source. Two builds on different machines then give the same numbers to
+  the last printed digit in almost all cases.
+\item No \code{-ffast-math}, no \code{-march=native} for validated builds: both change the
+  rounding of intermediate results.
+\item \code{RCSLACPOL\_LIBMVEC}: one Christy--Bosted routine calls glibc's vectorised
+  \code{pow}, as the gfortran-compiled original did; the scalar \code{pow} differs in the
+  last bit.
+\end{itemize}
+
+\section{How the program finds the model tables}
+\label{sec:datadir}
+\code{driver::run()} decides the data directory once, in this order:
+\begin{enumerate}
+\item \key{run.data\_dir} of the run file, if not empty;
+\item the environment variable \code{RCSLACPOL\_DATA};
+\item the current directory, if it contains \file{F2ALLM07.inp1};
+\item the directory compiled in from \code{RCSLACPOL\_DATA} (the \file{data/} folder of the
+  source tree), if it contains that file;
+\item the installed directory \code{RCSLACPOL\_INSTALL\_DATA}, likewise;
+\item otherwise the current directory, and the check of the tables before the first point
+  stops the run with the list of missing files.
+\end{enumerate}
+The current directory comes before the compiled-in paths so that an old working directory
+with its own tables (as the original program required) keeps working. The logic is in
+\code{default\_data\_dir()} in \file{driver/program.cpp}; the directory actually used is
+recorded in the comment line \code{\# tables} of \file{run\_info.toml}.
+
+\section{Using the library from another project}
+
+Example~7 of the distribution (\file{examples/07\_custom\_model/}) builds an executable with
+a user-defined model against the library, without touching the source tree:
+\lstinputlisting[language={},basicstyle=\ttfamily\footnotesize]{../../../examples/07_custom_model/CMakeLists.txt}
+\code{add\_subdirectory} builds the library with the same options and compiler flags as the
+main build.

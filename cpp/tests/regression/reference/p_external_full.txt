@@ -1,0 +1,48 @@
+# RCSLACPOL radiative corrections: regression: NH3 full external RC, fixed radiator
+# rcslacpol_cpp 0.2 (C++ translation of RCSLACPOL, 2012 configuration), compiler 16.2.1 20260819 (Red Hat 16.2.1-2), built Dec 12 2026, run started 2026-12-12 07:11:06
+# configuration: run_info.toml in the same directory
+# cross sections in nb/(sr GeV); corrections are fractions (not %)
+# status bits: 1 = no target integration (nothing computed), 2 = f_rc not computed (x_cut >= 1), 4 = non-finite result, 8 = polarized Born cross section is 0
+# columns:
+#   1  point                                   kinematic point (input order)
+#   2  status                                  status bits (see above)
+#   3  E_GeV                      GeV          beam energy
+#   4  Eprime_GeV                 GeV          scattered-electron energy
+#   5  theta_deg                  deg          scattering angle
+#   6  phi_deg                    deg          azimuth of the scattered electron (arbitrary polarization)
+#   7  x                                       Bjorken x
+#   8  Q2_GeV2                    GeV^2        four-momentum transfer squared
+#   9  W_GeV                      GeV          invariant mass of the hadronic final state
+#  10  nu_GeV                     GeV          energy transfer E - E'
+#  11  y                                       nu / E
+#  12  epsilon                                 virtual-photon polarization parameter
+#  13  x_cut                                   x_cut used for f_rc
+#  14  t_before_X0                X0           radiator before the vertex (mean over vertices, scaled)
+#  15  t_after_X0                 X0           radiator after the vertex (mean over vertices, scaled)
+#  16  sigma_born_unpol           nb/(sr GeV)  Born cross section, unpolarized
+#  17  sigma_born_pol             nb/(sr GeV)  Born cross section, polarized component
+#  18  A_born                                  Born asymmetry sigma_born_pol / sigma_born_unpol
+#  19  delta_vertex_vacuum                     vertex + vacuum-polarization correction delta_VR (KS83 Eq. 33)
+#  20  tail_elastic_unpol         nb/(sr GeV)  elastic radiative tail (internal), unpolarized
+#  21  tail_elastic_pol           nb/(sr GeV)  elastic radiative tail (internal), polarized
+#  22  tail_quasielastic_unpol    nb/(sr GeV)  quasi-elastic radiative tail (internal), unpolarized
+#  23  tail_quasielastic_pol      nb/(sr GeV)  quasi-elastic radiative tail (internal), polarized
+#  24  tail_inelastic_unpol       nb/(sr GeV)  inelastic radiative tail (internal), unpolarized
+#  25  tail_inelastic_pol         nb/(sr GeV)  inelastic radiative tail (internal), polarized
+#  26  sigma_int_unpol            nb/(sr GeV)  internally radiated cross section, unpolarized
+#  27  sigma_int_pol              nb/(sr GeV)  internally radiated cross section, polarized
+#  28  A_int                                   internally radiated asymmetry
+#  29  sigma_rad_unpol            nb/(sr GeV)  fully radiated cross section, unpolarized
+#  30  sigma_rad_unpol_no_tails   nb/(sr GeV)  fully radiated, unpolarized, without tails (for f_rc)
+#  31  sigma_rad_pol              nb/(sr GeV)  fully radiated cross section, polarized
+#  32  A_rad                                   fully radiated asymmetry
+#  33  delta_unpol_int                         sigma_int_unpol / sigma_born_unpol - 1
+#  34  delta_pol_int                           sigma_int_pol / sigma_born_pol - 1
+#  35  delta_unpol                             sigma_rad_unpol / sigma_born_unpol - 1
+#  36  delta_pol                               sigma_rad_pol / sigma_born_pol - 1
+#  37  f_rc                                    radiative dilution sigma_rad_unpol_no_tails / sigma_rad_unpol
+#  38  A_rc_additive                           A_born - A_rad (E143 Eq. 54)
+#  39  A_rc_with_frc                           A_born - A_rad / f_rc
+#
+#point status             E_GeV        Eprime_GeV         theta_deg           phi_deg                 x           Q2_GeV2             W_GeV            nu_GeV                 y           epsilon             x_cut       t_before_X0        t_after_X0  sigma_born_unpol    sigma_born_pol            A_born delta_vertex_vacuum tail_elastic_unpol  tail_elastic_pol tail_quasielastic_unpol tail_quasielastic_pol tail_inelastic_unpol tail_inelastic_pol   sigma_int_unpol     sigma_int_pol             A_int   sigma_rad_unpol sigma_rad_unpol_no_tails     sigma_rad_pol             A_rad   delta_unpol_int     delta_pol_int       delta_unpol         delta_pol              f_rc     A_rc_additive     A_rc_with_frc
+     1      0  2.3000000000e+00  1.2000000000e+00  2.0000000000e+01  0.0000000000e+00  1.6127167489e-01  3.3289673326e-01  1.6160618839e+00  1.1000000000e+00  4.7826086957e-01  7.7627662077e-01  9.9000000000e-01  2.0000000000e-02  4.0000000000e-02  3.0964196547e+02  3.3565037036e+01  1.0839950904e-01  2.1491077551e-02  4.1638634274e+01  8.2770284117e+00  0.0000000000e+00  0.0000000000e+00  1.1726909172e+01 -9.8312836469e-01  3.6966204841e+02  4.1580285897e+01  1.1248189008e-01  3.9547107867e+02  3.2968951857e+02  4.4065420354e+01  1.1142514012e-01  1.9383704288e-01  2.3879755748e-01  2.7718824568e-01  3.1283693524e-01  8.3366277927e-01 -3.0256310757e-03 -2.5257819662e-02

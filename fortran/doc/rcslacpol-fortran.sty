@@ -1,0 +1,176 @@
+% rcslacpol-fortran.sty -- layout of the documentation of the RCSLACPOL Fortran package.
+% Derived from the style of the RCSLACPOL C++ manuals, so that the documents of the suite look
+% alike, but self-contained: only packages of a standard TeX Live installation are used.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{rcslacpol-fortran}[2026/12/12 RCSLACPOL Fortran package documentation style]
+
+% ---- fonts and encoding ----------------------------------------------------------------
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{mathpazo}                  % Palatino-like mathematics
+\RequirePackage{tgpagella}                 % text
+\RequirePackage[scale=0.92]{tgheros}       % sans serif for headings
+\RequirePackage[scaled=0.95]{inconsolata}  % code
+\RequirePackage{textcomp}
+\RequirePackage{microtype}
+\DisableLigatures[-]{family=tt*}
+
+% ---- page ------------------------------------------------------------------------------
+\RequirePackage[a4paper,top=26mm,bottom=28mm,left=27mm,right=27mm,headheight=14pt]{geometry}
+\RequirePackage{parskip}
+\setlength{\emergencystretch}{3em}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{siunitx}
+\sisetup{per-mode=symbol,range-phrase=--}
+\RequirePackage{booktabs,tabularx,longtable,array,colortbl,multirow}
+\RequirePackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt}
+\RequirePackage{caption}
+\captionsetup{font=small,labelfont={bf,sf,color=rcaccent}}
+\RequirePackage{float}
+\RequirePackage{xspace}
+\RequirePackage{pifont}
+% \needspace{length}: start a new page unless that much space is left (as the needspace package)
+\newcommand{\needspace}[1]{\par\penalty-100\begingroup\setlength{\dimen@}{#1}%
+  \dimen@ii\pagegoal\advance\dimen@ii-\pagetotal
+  \ifdim\dimen@>\dimen@ii\ifdim\dimen@ii>\z@\vfil\fi\penalty-\@M\fi\endgroup}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+
+% ---- colours ---------------------------------------------------------------------------
+\definecolor{rcaccent}{HTML}{1F5E73}   % deep teal: headings, rules
+\definecolor{rcsecond}{HTML}{B5651D}   % copper: highlights
+\definecolor{rccodebg}{HTML}{F4F6F7}
+\definecolor{rcnotebg}{HTML}{EAF2F4}
+\definecolor{rcwarnbg}{HTML}{FBEFE6}
+\definecolor{rcgrey}{HTML}{5E6B70}
+\definecolor{rcgood}{HTML}{2E7D4F}
+\definecolor{rcrowbg}{HTML}{F6F8F9}
+
+% ---- headings --------------------------------------------------------------------------
+\RequirePackage{titlesec}
+\newcommand{\rc@secnum}[1]{\begin{tikzpicture}[baseline=(n.base)]\node[fill=rcaccent,text=white,
+   inner xsep=5pt,inner ysep=3pt,font=\sffamily\bfseries\Large](n){#1};\end{tikzpicture}}
+\titleformat{\section}{\sffamily\bfseries\Large\color{rcaccent}\raggedright}
+  {\rc@secnum{\thesection}}{0.6em}{}[\vspace{-4pt}{\color{rcaccent!50}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{20pt}{10pt}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{rcaccent}\raggedright}{\thesubsection}{0.7em}{}
+\titlespacing*{\subsection}{0pt}{14pt}{6pt}
+\titleformat{\subsubsection}{\sffamily\bfseries\color{rcgrey}}{\thesubsubsection}{0.6em}{}
+\titleformat{\paragraph}[runin]{\sffamily\bfseries\color{rcgrey}}{}{0pt}{}[.]
+
+% ---- header and footer -----------------------------------------------------------------
+\RequirePackage{fancyhdr}
+\newcommand{\rcdoctitle}{RCSLACPOL Fortran package}
+\newcommand{\rcdocversion}{release 1, December 2026}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{rcgrey}\rcdoctitle}
+\fancyhead[R]{\sffamily\small\color{rcgrey}\nouppercase{\leftmark}}
+\fancyfoot[R]{\sffamily\small\color{rcaccent}\thepage}
+\fancyfoot[L]{\sffamily\scriptsize\color{rcgrey}RCSLACPOL Fortran (2012 code) \,|\, \rcdocversion}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{rcaccent!40}\hrule width\headwidth height\headrulewidth}}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\quad #1}{}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[R]{\sffamily\small\color{rcaccent}\thepage}}
+
+% ---- code listings ---------------------------------------------------------------------
+\RequirePackage{listings}
+\RequirePackage{upquote}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{rccodebg},
+  frame=leftline, framerule=2pt, rulecolor=\color{rcaccent!60},
+  xleftmargin=10pt, framexleftmargin=6pt, aboveskip=6pt, belowskip=6pt,
+  columns=fullflexible, keepspaces=true, breaklines=true,
+  showstringspaces=false, upquote=true,
+  keywordstyle=\color{rcaccent}\bfseries,
+  commentstyle=\color{rcgrey},
+  stringstyle=\color{rcsecond},
+  literate={-}{-}1 {--}{{-}{-}}2,
+}
+\lstdefinestyle{shell}{language=bash,keywordstyle=\color{black},morekeywords={},
+  literate={\$}{{\textcolor{rcaccent}{\$}}}1}
+\lstdefinestyle{fortran}{language={[77]Fortran},morekeywords={OPENDATA,GET_ENVIRONMENT_VARIABLE,INQUIRE,TRIM},
+  basicstyle=\ttfamily\footnotesize}
+\lstnewenvironment{shellcode}[1][]{\lstset{style=shell,#1}}{}
+\lstnewenvironment{plaincode}[1][]{\lstset{language={},#1}}{}
+\lstnewenvironment{fortrancode}[1][]{\lstset{style=fortran,#1}}{}
+% before / after pairs of the changes: original lines on copper, package lines on teal
+\lstnewenvironment{origcode}[1][]{\lstset{style=fortran,backgroundcolor=\color{rcwarnbg},
+  rulecolor=\color{rcsecond},title={\sffamily\scriptsize\bfseries\color{rcsecond}original 2012 code},#1}}{}
+\lstnewenvironment{pkgcode}[1][]{\lstset{style=fortran,backgroundcolor=\color{rcnotebg},
+  rulecolor=\color{rcaccent},title={\sffamily\scriptsize\bfseries\color{rcaccent}package},#1}}{}
+\captionsetup[lstlisting]{singlelinecheck=false,justification=raggedright,skip=2pt}
+
+% ---- inline markup ---------------------------------------------------------------------
+\newcommand{\rc@breakable}{%
+  \renewcommand{\_}{\textunderscore\penalty50\hskip0pt\relax}%
+  \renewcommand{\slash}{/\penalty50\hskip0pt\relax}}
+\DeclareRobustCommand{\code}[1]{\texttt{\color{rcaccent!80!black}\rc@breakable#1}}
+\DeclareRobustCommand{\file}[1]{\texttt{\rc@breakable#1}}
+\DeclareRobustCommand{\key}[1]{\texttt{\color{rcsecond!85!black}\rc@breakable#1}}
+\newcommand{\fort}[1]{\textsf{\small #1}}                     % a Fortran routine or variable
+\newcommand{\bugref}[1]{\textsf{\bfseries\color{rcsecond}#1}}  % defect id (Translation guide)
+\newcommand{\RC}{\textsf{RCSLACPOL}\xspace}
+\newcommand{\ok}{\textcolor{rcgood}{\ding{51}}}
+\newcommand{\Qsq}{Q^2}
+
+% ---- boxes (fcolorbox + minipage; keep their content short and verbatim-free) -----------
+\newsavebox{\rcboxcontent}
+\newcommand{\rc@box}[3]{% rule colour, background, content box
+  \par\smallskip\noindent
+  {\setlength{\fboxsep}{6pt}\setlength{\fboxrule}{0pt}%
+   \colorbox{#2}{\hspace{-6pt}\color{#1}\vrule width 2.5pt\hspace{6pt}%
+   \color{black}\usebox{#3}}}\par\smallskip}
+\newenvironment{rcnote}[1][Note]
+  {\begin{lrbox}{\rcboxcontent}\begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+   \textsf{\bfseries\color{rcaccent}#1.}\ }
+  {\end{minipage}\end{lrbox}\rc@box{rcaccent}{rcnotebg}{\rcboxcontent}}
+\newenvironment{rcwarn}[1][Caution]
+  {\begin{lrbox}{\rcboxcontent}\begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+   \textsf{\bfseries\color{rcsecond}#1.}\ }
+  {\end{minipage}\end{lrbox}\rc@box{rcsecond}{rcwarnbg}{\rcboxcontent}}
+
+% ---- title page ------------------------------------------------------------------------
+% \rctitlepage{Title}{Subtitle}{abstract}
+\newcommand{\rctitlepage}[3]{%
+  \begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[rcaccent] (current page.north west) rectangle ([yshift=-7.2cm]current page.north east);
+    \fill[rcsecond] ([yshift=-7.2cm]current page.north west) rectangle ([yshift=-7.45cm]current page.north east);
+    \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{40}{44}\selectfont]
+      at ([xshift=2.6cm,yshift=-2.0cm]current page.north west) {RCSLACPOL};
+    \node[anchor=north west,text=white!85!rcaccent,font=\sffamily\Large]
+      at ([xshift=2.65cm,yshift=-3.7cm]current page.north west)
+      {Radiative corrections for polarized deep-inelastic scattering};
+    \node[anchor=north west,text=white!85!rcaccent,font=\sffamily\large]
+      at ([xshift=2.65cm,yshift=-4.6cm]current page.north west)
+      {The Fortran program, 2012 version \textperiodcentered{} reference package};
+  \end{tikzpicture}\par
+  \vspace*{6.3cm}
+  {\sffamily\bfseries\fontsize{30}{36}\selectfont\color{rcaccent}#1\par}
+  \vspace{4mm}
+  {\sffamily\Large\color{rcgrey}#2\par}
+  \vspace{14mm}
+  \begin{minipage}{0.88\linewidth}\small #3\end{minipage}
+  \vfill
+  {\sffamily\small\color{rcgrey}
+   \begin{tabular}{@{}ll}
+     Package & folder \texttt{fortran} of the RCSLACPOL suite, \rcdocversion\\
+     Code    & RCSLACPOL Fortran, 2012 version (L.~Stuart, D.~Reyna, S.~Kuhn,\\
+             & F.~Wesselmann, K.~Griffioen)\\
+     Tested with & GNU Fortran 16.2.1, Fedora 44\\
+     Companion documents & RCSLACPOL C++: User, Developer and Physics manuals, Translation guide
+   \end{tabular}\par}
+  \end{titlepage}}
+
+% ---- hyperlinks (last) -----------------------------------------------------------------
+\RequirePackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=rcaccent,citecolor=rcsecond,urlcolor=rcaccent}
+\RequirePackage{bookmark}
+\endinput

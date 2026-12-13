@@ -1,0 +1,174 @@
+\chapter{External radiative correction}
+\label{ch:external}
+
+\section{Bremsstrahlung in matter}
+A high-energy electron that crosses matter loses energy mainly by bremsstrahlung in the
+field of the nuclei and atomic electrons. The \emph{radiation length} $X_0$ is the
+thickness over which the mean energy of the electron falls by a factor $e$. For thin
+layers it is convenient to measure thickness in radiation lengths, $t=L/X_0$. Some values:
+36.1~cm for water, 8.9~cm for aluminium, 304~m for air. For a mixture the inverse
+radiation lengths of the components add, weighted by their mass fractions.
+
+The energy loss is not a smooth slowing-down. Most electrons lose almost nothing, and a few
+lose a large fraction of their energy in one hard emission. With the spectrum of
+Eq.~\eqref{eq:Ib} below, an electron that crosses $t$ radiation lengths loses on average
+the fraction $1-e^{-t}\approx t$ of its energy, but the probability of losing more than a
+fraction $y$ is about $1-y^{bt}$ ($b\approx4/3$):
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+$t$ (radiation lengths) & mean loss & $P(\text{loss}>1\,\%)$ & $P(\text{loss}>10\,\%)$\\
+\midrule
+0.009 (EG1b, before the vertex) & 0.9\,\% & 0.054 & 0.028\\
+0.026 (E143, before the vertex) & 2.6\,\% & 0.149 & 0.078\\
+0.047 (E143, after the vertex, $4.5^\circ$) & 4.6\,\% & 0.25 & 0.14\\
+\bottomrule
+\end{tabular}
+\end{center}
+The external correction therefore cannot be represented by a shift of the beam energy. The
+whole loss distribution must be folded with the cross section. A few percent of electrons
+that lost 10\,\% or more scatter at kinematics where the cross section may be much larger
+(towards the elastic peak), and they can dominate the correction where the cross section
+at the measured point is small. Ionization adds a loss of about 2~MeV per g/cm$^2$; it is
+much narrower and is neglected here, as in the E143 analysis, which found ionization
+effects negligible~\cite{E143:1998}.
+
+\section{The folding}
+
+Before and after the scattering the electron crosses material: target, cell walls,
+windows, shields, helium. Because of bremsstrahlung the scattering happens at a lower beam
+energy $E\le E_s$ than the nominal $E_s$, and the scattered electron is detected with an
+energy $E_p$ lower than its energy at the vertex, $E_p\le E'$. The measured
+cross section is the internally radiated one folded with the two energy-loss
+distributions (Mo and Tsai~\cite{MoTsai:1969}, Tsai~\cite{Tsai:1971}; E143 Eq.~53):
+\begin{align}
+\sigma^\pol_R(E_s,E_p) &= \int_{E_\mathrm{min}}^{E_s}\!\dd E\int_{E_p}^{E'_\mathrm{max}(E)}\!\dd E'\;
+I(E_s,E,t_b)\,\sigma^\pol_r(E,E')\,I(E',E_p,t_a)\,\bigl[1-D(E_s,E,Z)\bigr],\nonumber\\
+\sigma^\unp_R(E_s,E_p) &= \int_{E_\mathrm{min}}^{E_s}\!\dd E\int_{E_p}^{E'_\mathrm{max}(E)}\!\dd E'\;
+I(E_s,E,t_b)\,\sigma^\unp_r(E,E')\,I(E',E_p,t_a),
+\label{eq:ext}
+\end{align}
+$t_b$ and $t_a$ being the thicknesses in radiation lengths before and after the vertex
+(chapter~\ref{ch:radiators}) and $D$ the depolarization of the beam by the emission of
+polarized photons. The angle is not changed: multiple scattering and angular straggling
+are ignored. The upper limit $E'_\mathrm{max}(E)$ is the elastic peak at vertex energy
+$E$.
+
+\section{Energy-loss distribution}
+For an electron of energy $E_0$ crossing $t$ radiation lengths, with
+$y=(E_0-E)/E_0$ the fraction of energy lost, the code uses
+(\code{energy\_loss\_probability}; Tsai~\cite{Tsai:1971} Eqs.~B.43 and B.3 with the improved spectrum
+of Ref.~\cite{Tsai:1974}, Eqs.~3.83--3.84, as stated in the Fortran)
+\begin{equation}
+I(E_0,E,t)\,\dd E = \frac{bt\;y^{bt-1}\,\varphi(y)}{\mathcal{N}(bt)}\,\dd y,\qquad
+\varphi(y) = 1-y+\tfrac34y^2 + F(Z)\,(1-y),
+\label{eq:Ib}
+\end{equation}
+where $\varphi$ is the complete-screening bremsstrahlung spectrum $k\,\dd\sigma/\dd k$
+normalised to $1+F(Z)$ at $y=0$ (Tsai RMP~46, Eq.~3.83, as cited in the code),
+\begin{gather}
+F(Z) = \frac{Z+1}{12\,\bigl[Z\,(L_\mathrm{rad}-f(Z))+L'_\mathrm{rad}\bigr]},\qquad b=\tfrac43\bigl(1+F(Z)\bigr),\\
+L_\mathrm{rad}=\ln(184.15\,Z^{-1/3}),\quad L'_\mathrm{rad}=\ln(1194\,Z^{-2/3})\quad (Z>4;\ \text{tabulated for } Z\le4),\\
+f(Z) = 1.202\,(Z\alpha)^2 - 1.0369\,(Z\alpha)^4 + \frac{1.008\,(Z\alpha)^6}{1+(Z\alpha)^2},
+\end{gather}
+and $\mathcal{N}$ the analytic integral of the numerator over $0<y<1$,
+\begin{equation}
+\mathcal{N}(bt) = 1-\frac{bt}{1+bt}+\frac{3bt}{4(2+bt)}+F(Z)\Bigl(1-\frac{bt}{1+bt}\Bigr),
+\end{equation}
+which makes $I$ a normalised probability density. Tsai's approximate formula carries the
+factor $1/\Gamma(1+bt)$ instead and is normalised only approximately (with the spectrum
+above, $\mathcal{N}/\Gamma(1+bt)=1.010$ for $t=0.026$, i.e.\ $bt=0.035$); the code
+normalises exactly (Fortran comment: ``\fort{GAMFAC factor cancels out when NORMCOR is
+applied}''). The Fortran also warns that with this spectrum a normalisation correction of
+0.98--0.99 is needed, and that it is ``not clear whether this function, when used with IB,
+still satisfies the diffusion eq.\ given by Tsai, B.8''. For $bt\ll1$ the density is sharply peaked at $y=0$ (the probability of
+losing less than $\Delta$ is $\simeq(\Delta/E_0)^{bt}$), which is why the integration is
+split as below.
+
+The effective $Z$ of the radiators is a single number per geometry: $Z=7$ for the
+ammonia targets (E143, E155, EG1, and E80/E130), $Z=14$ for the $^3$He glass cells
+(E142, E154); \key{systematics.external\_Z} overrides it. $Z$ enters only through $F(Z)$,
+$b$ and $D$, i.e.\ weakly.
+
+\begin{rcnote}[Constants]
+The spectrum routine uses its own $\alpha=7.2973515\times10^{-3}$ (as the Fortran), not
+the value of \file{core/constants.hpp}. The difference is irrelevant numerically.
+\end{rcnote}
+
+\section{Beam depolarization}
+A beam electron that radiates a photon of energy $k=E_0-E$ loses part of its longitudinal
+polarization to the photon. The code uses the complete-screening result of Olsen and
+Maximon~\cite{OlsenMaximon:1959} (Eqs.~6.20, 9.11, 9.13 as cited in the code,
+\code{bremsstrahlung\_depolarization}):
+\begin{gather}
+D(E_0,E,Z) = \frac{k^2\,\bigl[\psi_1-\xi^2(\psi_1-\tfrac23\psi_2)\bigr]}
+{(E_0^2+E^2)\,\psi_1 - \tfrac23E_0E\,\psi_2},\qquad \xi=1,\\
+\psi_1 = 4\Bigl[\ln\bigl(183\,Z^{-1/3}\bigr)-f\Bigr],\quad \psi_2=\psi_1-\tfrac23,\quad
+f=(Z\alpha)^2\sum_{n=1}^{20}\frac{1}{n\bigl(n^2+(Z\alpha)^2\bigr)}.
+\end{gather}
+It multiplies only the polarized cross section, only on the incident side (the scattered
+electron's polarization is not measured), and only with
+\key{radiative\_correction.beam\_depolarization} (on by default; fixed on in the Fortran control file).
+
+\section{Evaluation}
+\subsection{Four regions}
+The double integral \eqref{eq:ext} is split with a soft cut $\Delta$ (0.01~GeV;
+\key{systematics.external\_soft\_cut\_GeV}) into
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+& beam side & scattered side\\
+\midrule
+$I_1 = \sigma_r(E_s,E_p)\,P_b(\Delta)\,P_a(\Delta)$ & loss $<\Delta$ & loss $<\Delta$\\
+$I_2 = P_b(\Delta)\int\dd E'\,\sigma_r(E_s,E')\,I(E',E_p,t_a)$ & loss $<\Delta$ & integrated\\
+$I_3 = P_a(\Delta)\int\dd E\,I(E_s,E,t_b)\,\sigma_r(E,E_p)$ & integrated & loss $<\Delta$\\
+$I_4$ & integrated & integrated\\
+\bottomrule
+\end{tabular}
+\end{center}
+with $P(\Delta)$, the probability of losing less than $\Delta$, obtained analytically from
+Eq.~\eqref{eq:Ib}:
+$P(\Delta)=\bigl[y_\Delta^{bt}\bigl((1-\tfrac{bt}{1+bt}y_\Delta)(1+F)+\tfrac{3bt}{4(2+bt)}y_\Delta^2\bigr)\bigr]/\bigl[(1-\tfrac{bt}{1+bt})(1+F)+\tfrac{3bt}{4(2+bt)}\bigr]$, $y_\Delta=\Delta/E$.
+The integrals run up to the elastic kinematics (minus $10^{-5}$~GeV), so that the elastic
+and quasi-elastic tails of $\sigma_r$ are included; with the tails switched off (the
+$f_\mathrm{rc}$ calculation) they stop where the vertex $x$ reaches $x_\mathrm{cut}$. When
+$t_b=0$ (E142) only $I_1+I_2$ remain.
+
+\subsection{Change of variable}
+The nominal code (\key{radiative\_correction.external\_code = "externnew"}) integrates $I_3$ and $I_4$ in
+$u=y^{bt}$, for which $\dd u = bt\,y^{bt-1}\dd y$ absorbs the integrable singularity of
+Eq.~\eqref{eq:Ib}: the integrands become $\varphi(y)\,\sigma_r/\mathcal{N}$, smooth in $u$.
+$I_2$ is integrated in $E'$ directly (as in the older code, by the original author's
+choice). The integrals use adaptive Simpson with relative tolerance $10^{-3}$
+($5\times10^{-4}$ for the inner integral of $I_4$).
+
+\subsection{External peaking approximation}
+With \key{radiative\_correction.external = "peaking"} (the 2012 configuration of the original program) the expensive $I_4$ is
+not computed but estimated from $I_2$ and $I_3$, assuming that the shapes of the
+single-side convolutions carry over to the double one:
+\begin{equation}
+I_4 \simeq \frac12\left[\frac{P_b^\mathrm{tot}-P_b(\Delta)}{P_b(\Delta)}\,I_2 +
+\frac{P_a^\mathrm{tot}-P_a(\Delta)}{P_a(\Delta)}\,I_3\right],
+\end{equation}
+$P^\mathrm{tot}$ being the probability of any loss that still allows scattering. With
+both peaking approximations a DIS point of E143 or E155 takes $\sim$1.5~s; exact internal
+and full external together take $\sim$340~s.
+
+\subsection{The older code}
+\key{radiative\_correction.external\_code = "extern"} (\fort{extern.f}) integrates in the direct variables
+$E$, $E'$ and does $I_4$ in $(W^2,Q^2)$ of the vertex, with a Runge--Kutta integrator and
+Tsai's $\Gamma(1+bt)$ (here the Fortran intrinsic, not the polynomial \fort{GAMMA} of
+\fort{eloss\_prob.f}). It is kept for comparison.
+
+\section{Known limitations}
+\begin{itemize}
+\item The elastic kinematics that bound the integrals use the proton mass for every
+  target. For a nucleus the coherent elastic peak lies at higher $E'$ than the proton
+  one; the region between them is not part of the external convolution.
+\item In the full (non-peaking) $I_4$ of the nominal code, the $E'$-side spectrum weight
+  uses a variable that is never set (\bugref{B32}) and misses the Jacobian $1/(1-y)$ of the
+  change of variable (\bugref{B33}); the two partly compensate. \key{fixes.enable =
+  ["B32"]} applies the correct weight. The peaking approximation is not affected.
+\item Ionization loss, multiple scattering and the angular distribution of the
+  bremsstrahlung are neglected; the angle of the electron is unchanged.
+\end{itemize}

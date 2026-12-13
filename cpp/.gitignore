@@ -1,0 +1,20 @@
+# build directories
+build/
+build*/
+# LaTeX by-products of the manuals (the PDFs are built with make in each manual directory)
+docs/manuals/*/*.aux
+docs/manuals/*/*.bbl
+docs/manuals/*/*.blg
+docs/manuals/*/*.log
+docs/manuals/*/*.out
+docs/manuals/*/*.toc
+docs/manuals/*/build.log
+docs/manuals/*/aux_old/
+# outputs of the examples
+examples/*/*_out/
+examples/06_systematics/syst_out/
+examples/05_legacy_control_file/test.out
+examples/05_legacy_control_file/test.top
+examples/05_legacy_control_file/run_info.toml
+# runs that produce the figures of the Physics manual (make figures)
+docs/manuals/physics/figures/*_out/

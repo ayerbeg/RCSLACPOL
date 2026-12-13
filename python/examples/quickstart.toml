@@ -1,0 +1,32 @@
+# Example 1 -- quick start.
+# Radiative corrections for a polarized proton (NH3) target in the resonance region:
+# CLAS EG1b, beam energy 2.3 GeV, scattering angle 20 deg, W from 1.10 to 1.95 GeV.
+# Run:   python -m rcslacpol quickstart.toml          (about 3 s; results in quickstart_out/)
+
+[run]
+title          = "Quick start: EG1b NH3, E = 2.3 GeV, theta = 20 deg"
+output_dir     = "quickstart_out"
+output_formats = ["table", "csv", "pdf"]   # pdf needs matplotlib
+
+[target]
+material     = "NH3"            # polarized protons
+polarization = "longitudinal"   # target spin along the beam: A_parallel
+
+[geometry]
+model           = "EG1b"        # radiators of the CLAS EG1b target and of the beam line
+vertex_sampling = "center"      # scattering vertex at the target centre
+
+[radiative_correction]
+internal = "peaking"            # internal bremsstrahlung: peaking approximation
+external = "peaking"            # external bremsstrahlung: peaking approximation
+
+[models]
+unpolarized              = "CB09"              # F1, F2: Christy-Bosted 2009
+g2                       = "wandzura_wilczek"  # g2 = g2^WW in the DIS region
+dis_A1                   = "sek_me"            # DIS A1 fit
+quasielastic_suppression = "tsai"              # (only for nuclear targets)
+
+[kinematics.grid]
+beam_energy_GeV = [2.3]
+theta_deg       = [20.0]
+W_GeV           = {from = 1.10, to = 1.95, step = 0.05}

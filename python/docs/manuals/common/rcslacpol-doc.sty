@@ -1,0 +1,187 @@
+% rcslacpol-doc.sty -- common layout of the RCSLACPOL manuals (user, developer, physics,
+% translation).  Only packages of a standard TeX Live installation are used (no
+% tcolorbox, no physics package).  Load with \usepackage{../common/rcslacpol-doc}.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{rcslacpol-doc}[2026/12/11 RCSLACPOL documentation style]
+
+% ---- fonts and encoding ----------------------------------------------------------
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{mathpazo}            % Palatino-like mathematics
+\RequirePackage{tgpagella}           % text
+\RequirePackage[scale=0.92]{tgheros} % sans serif for headings
+\RequirePackage[scaled=0.95]{inconsolata} % code
+\RequirePackage{textcomp}
+\RequirePackage{microtype}
+\DisableLigatures[-]{family=tt*}  % keep "--" as two hyphens in code
+
+% ---- page ---------------------------------------------------------------------------
+\RequirePackage[a4paper,top=26mm,bottom=28mm,inner=28mm,outer=26mm,headheight=14pt]{geometry}
+\RequirePackage{parskip}
+\setlength{\emergencystretch}{3em}  % avoid overfull lines with long code names
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{amsmath,amssymb,mathtools,bm}
+\RequirePackage{siunitx}
+\sisetup{per-mode=symbol,range-phrase=--}
+\DeclareSIUnit\radlen{X_0}
+\RequirePackage{booktabs,tabularx,longtable,multirow,array,colortbl}
+\RequirePackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt}
+\RequirePackage{caption}
+\captionsetup{font=small,labelfont={bf,sf,color=rcaccent}}
+\RequirePackage{float}
+\RequirePackage{xspace}
+\RequirePackage{etoolbox}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+
+% ---- colours ------------------------------------------------------------------------
+\definecolor{rcaccent}{HTML}{2B4C7E}   % indigo: headings, rules (Python edition)
+\definecolor{rcsecond}{HTML}{B07A12}   % amber: highlights
+\definecolor{rccodebg}{HTML}{F4F6F7}
+\definecolor{rcnotebg}{HTML}{EAF2F4}
+\definecolor{rcwarnbg}{HTML}{FBEFE6}
+\definecolor{rcfortbg}{HTML}{F1EFEA}
+\definecolor{rcgrey}{HTML}{5E6B70}
+
+% ---- headings -----------------------------------------------------------------------
+\RequirePackage{titlesec}
+\titleformat{\chapter}[display]
+  {\sffamily\bfseries\color{rcaccent}\raggedright}
+  {\begin{tikzpicture}[baseline]\node[fill=rcaccent,text=white,inner sep=6pt,
+     font=\sffamily\bfseries\Huge]{\thechapter};\end{tikzpicture}}
+  {8pt}{\Huge}[{\color{rcaccent}\titlerule[0.8pt]}]
+\titleformat{name=\chapter,numberless}[display]
+  {\sffamily\bfseries\color{rcaccent}\raggedright}{}{0pt}{\Huge}[{\color{rcaccent}\titlerule[0.8pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+\titleformat{\section}{\sffamily\bfseries\Large\color{rcaccent}\raggedright}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{rcaccent}\raggedright}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\sffamily\bfseries\color{rcgrey}}{\thesubsubsection}{0.6em}{}
+\titleformat{\paragraph}[runin]{\sffamily\bfseries\color{rcgrey}}{}{0pt}{}[.]
+
+% ---- header and footer --------------------------------------------------------------
+\RequirePackage{fancyhdr}
+\newcommand{\rcbooktitle}{RCSLACPOL}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE]{\sffamily\small\color{rcgrey}\rcbooktitle}
+\fancyhead[RO]{\sffamily\small\color{rcgrey}\nouppercase{\leftmark}}
+\fancyfoot[LE,RO]{\sffamily\small\color{rcaccent}\thepage}
+\fancyfoot[RE,LO]{\sffamily\scriptsize\color{rcgrey}RCSLACPOL Python \,|\, \rcdocversion}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{rcaccent!40}\hrule width\headwidth height\headrulewidth}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[LE,RO]{\sffamily\small\color{rcaccent}\thepage}}
+\newcommand{\rcdocversion}{version 0.2, December 2026}
+
+% ---- code listings ------------------------------------------------------------------
+\RequirePackage{listings}
+\RequirePackage{upquote}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{rccodebg},
+  frame=leftline, framerule=2pt, rulecolor=\color{rcaccent!60},
+  xleftmargin=10pt, framexleftmargin=6pt, aboveskip=6pt, belowskip=6pt,
+  columns=fullflexible, keepspaces=true, breaklines=true,
+  showstringspaces=false, upquote=true,
+  keywordstyle=\color{rcaccent}\bfseries,
+  commentstyle=\color{rcgrey},
+  stringstyle=\color{rcsecond},
+  literate={-}{-}1 {--}{{-}{-}}2,
+}
+\lstdefinelanguage{toml}{
+  morecomment=[l]{\#}, morestring=[b]", sensitive=true,
+  morekeywords={true,false},
+}
+\lstdefinestyle{shell}{language=bash,keywordstyle=\color{black},
+  morekeywords={}, literate={\$}{{\textcolor{rcaccent}{\$}}}1}
+\lstdefinestyle{cpp}{language=C++,morekeywords={override,nullptr,constexpr,std}}
+\lstdefinestyle{py}{language=Python,morekeywords={self,None,True,False,with,as,yield,lambda}}
+\lstdefinestyle{fortran}{language=Fortran,morekeywords={REAL,SAVE,COMMON}}
+\lstdefinestyle{rctoml}{language=toml}
+% optional argument: further listings keys, e.g. \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+\lstnewenvironment{shellcode}[1][]{\lstset{style=shell,#1}}{}
+\lstnewenvironment{cppcode}[1][]{\lstset{style=cpp,#1}}{}
+\lstnewenvironment{pycode}[1][]{\lstset{style=py,#1}}{}
+\lstnewenvironment{tomlcode}[1][]{\lstset{language=toml,#1}}{}
+\lstnewenvironment{fortrancode}[1][]{\lstset{style=fortran,#1}}{}
+\lstnewenvironment{plaincode}[1][]{\lstset{language={},#1}}{}
+\newcommand{\rcsmallcode}{basicstyle=\ttfamily\scriptsize}
+
+% ---- inline markup ------------------------------------------------------------------
+% \code, \file, \key may break a line after an underscore, a dot or a slash (no hyphen)
+\newcommand{\rc@breakable}{%
+  \renewcommand{\_}{\textunderscore\penalty50\hskip0pt\relax}%
+  \renewcommand{\slash}{/\penalty50\hskip0pt\relax}}
+\DeclareRobustCommand{\code}[1]{\texttt{\color{rcaccent!80!black}\rc@breakable#1}}
+\DeclareRobustCommand{\file}[1]{\texttt{\rc@breakable#1}}
+\DeclareRobustCommand{\key}[1]{\texttt{\color{rcsecond!85!black}\rc@breakable#1}}
+\newcommand{\fort}[1]{\textsf{\small #1}}            % a Fortran routine or variable
+\newcommand{\bugref}[1]{\textsf{\bfseries\color{rcsecond}#1}}  % defect id (listed in the Translation guide)
+\newcommand{\RC}{\textsf{RCSLACPOL}\xspace}
+\newcommand{\RCcpp}{\texttt{rcslacpol\_cpp}\xspace}
+\newcommand{\RCpy}{\texttt{python -m rcslacpol}\xspace}
+\newcommand{\Qsq}{Q^2}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Born}{{\mathrm{Born}}}
+\newcommand{\unp}{{\mathrm{u}}}
+\newcommand{\pol}{{\mathrm{p}}}
+
+% ---- boxes (fcolorbox + minipage; keep their content short and verbatim-free) --------
+\newsavebox{\rcboxcontent}
+\newcommand{\rc@box}[4]{% colour, background, label, content box
+  \par\smallskip\noindent
+  {\setlength{\fboxsep}{6pt}\setlength{\fboxrule}{0pt}%
+   \colorbox{#2}{\hspace{-6pt}\color{#1}\vrule width 2.5pt\hspace{6pt}%
+   \color{black}\usebox{#4}}}\par\smallskip}
+\newenvironment{rcnote}[1][Note]
+  {\begin{lrbox}{\rcboxcontent}\begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+   \textsf{\bfseries\color{rcaccent}#1.}\ }
+  {\end{minipage}\end{lrbox}\rc@box{rcaccent}{rcnotebg}{}{\rcboxcontent}}
+\newenvironment{rcwarn}[1][Caution]
+  {\begin{lrbox}{\rcboxcontent}\begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+   \textsf{\bfseries\color{rcsecond}#1.}\ }
+  {\end{minipage}\end{lrbox}\rc@box{rcsecond}{rcwarnbg}{}{\rcboxcontent}}
+\newenvironment{rcfortran}[1][Fortran]
+  {\begin{lrbox}{\rcboxcontent}\begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+   \small\textsf{\bfseries\color{rcgrey}#1.}\ }
+  {\end{minipage}\end{lrbox}\rc@box{rcgrey}{rcfortbg}{}{\rcboxcontent}}
+
+% ---- title page -----------------------------------------------------------------------
+% \rctitlepage{Title}{Subtitle}{one-paragraph abstract}
+\newcommand{\rctitlepage}[3]{%
+  \begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[rcaccent] (current page.north west) rectangle ([yshift=-7.2cm]current page.north east);
+    \fill[rcsecond] ([yshift=-7.2cm]current page.north west) rectangle ([yshift=-7.45cm]current page.north east);
+    \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{40}{44}\selectfont]
+      at ([xshift=2.6cm,yshift=-2.0cm]current page.north west) {RCSLACPOL};
+    \node[anchor=north west,text=white!85!rcaccent,font=\sffamily\Large]
+      at ([xshift=2.65cm,yshift=-3.7cm]current page.north west)
+      {Radiative corrections for polarized deep-inelastic scattering};
+    \node[anchor=north west,text=white!85!rcaccent,font=\sffamily\large]
+      at ([xshift=2.65cm,yshift=-4.6cm]current page.north west) {Python translation of the SLAC/JLab code};
+  \end{tikzpicture}\par
+  \vspace*{6.3cm}
+  {\sffamily\bfseries\fontsize{30}{36}\selectfont\color{rcaccent}#1\par}
+  \vspace{4mm}
+  {\sffamily\Large\color{rcgrey}#2\par}
+  \vspace{14mm}
+  \begin{minipage}{0.86\linewidth}\small #3\end{minipage}
+  \vfill
+  {\sffamily\small\color{rcgrey}
+   \begin{tabular}{@{}ll}
+     Program & Python package \texttt{rcslacpol} \rcdocversion\\
+     Origin  & RCSLACPOL Fortran, 2012 configuration (L.~Stuart, D.~Reyna, S.~Kuhn,\\
+             & F.~Wesselmann, K.~Griffioen)\\
+     Companion documents & User manual $\cdot$ Developer manual $\cdot$ Physics manual $\cdot$ Translation guide
+   \end{tabular}\par}
+  \end{titlepage}}
+
+% ---- hyperlinks (last) ----------------------------------------------------------------
+\RequirePackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=rcaccent,citecolor=rcsecond,urlcolor=rcaccent}
+\RequirePackage{bookmark}
+\endinput

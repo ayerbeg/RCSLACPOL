@@ -1,0 +1,18 @@
+# Regression case: 3He, resonance region, fixed radiator, Stein Pauli suppression.
+[run]
+title = "regression: 3He resonance fixed radiator"
+output_formats = ["table"]
+[target]
+material = "3He"
+fermi_momentum_GeV = 0.17
+[geometry]
+model = "fixed"
+t_before_X0 = 0.01
+t_after_X0 = 0.03
+radiator_Z = 2.0
+[models]
+quasielastic_suppression = "stein"
+[kinematics.grid]
+beam_energy_GeV = [5.7]
+theta_deg = [15.0]
+W_GeV = [1.25, 1.65]

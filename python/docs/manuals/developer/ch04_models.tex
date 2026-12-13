@@ -1,0 +1,120 @@
+\chapter{Adding a structure-function model}
+\label{ch:models}
+
+\section{What the radiative correction needs from a model}
+
+The internal RC evaluates the hadronic tensor at the measured point and, inside the
+radiative-tail integrals, at every $(\nu',Q'^2)$ the radiated electron can reach; the external
+RC repeats this at shifted beam and scattered energies. The model must therefore be defined
+everywhere from the threshold to the largest $W$ and $Q^2$ of the integration, not only in
+the measured range. All of this goes through two methods of the abstract class
+\code{StructureFunctionModel} (\file{models/structure\_function\_model.py}):
+
+\begin{pycode}
+class StructureFunctionModel(ABC):
+    @abstractmethod
+    def inelastic_structure_functions(self, E_beam, E_prime, theta_deg, target):
+        """Continuum W1, W2, G1, G2 per nucleus; target 'P', 'N', 'D', '3'.
+        Returns (W1, W2, G1, G2)."""
+
+    @abstractmethod
+    def elastic_structure_functions(self, form_factor_model, pauli_model, Q2, E_beam,
+                                    target, tail_type, M, W1, W2, G1, G2):
+        """Elastic (tail_type 1, coherent nucleus) or quasi-elastic / proton peak
+        (tail_type 2).  Returns (form_factor_model, W1, W2, G1, G2)."""
+
+    def van_orden_init(self, Z, A, k_fermi_GeV, option):
+        """Van Orden Pauli suppression set-up (pauli_model 4 only)."""
+\end{pycode}
+
+The normalisation is that of Kukhto and Shumeiko~\cite{KukhtoShumeiko:1983}, per nucleus,
+with the nucleon mass $M=0.938272$~GeV also for nuclear targets:
+\begin{equation}
+W_1=\frac{F_1}{M},\qquad W_2=\frac{F_2}{\nu},\qquad
+G_1=\frac{g_1}{M^2\nu},\qquad G_2=\frac{g_2}{M\nu^2}\quad[\mathrm{GeV}^{-1},\mathrm{GeV}^{-3}].
+\end{equation}
+\code{ctx.flags.do\_polarized} and \code{do\_unpolarized} tell which outputs are needed in a
+call (the polarized-only calls may skip $W_1,W_2$). The arguments that the Fortran
+modifies (\code{form\_factor\_model}, \bugref{B04}) are returned, as everywhere in the
+package: a Python function returns its results, it never changes its arguments.
+
+\section{Route 1: modify one building block of the 2012 set}
+
+\code{StructureFunctions2012} implements the interface from building blocks; any of its
+methods can be overridden in a subclass, and four are meant for it:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Method $\to$ returns} & \textsf{\bfseries Role; called from}\\
+\midrule
+\code{unpolarized\_F1F2(x, Q2, target, suppress)} $\to$ \code{(F1, F2, sigma\_n\_over\_p)} & $F_1,F_2$ per nucleus everywhere
+  (Christy--Bosted in the resonance region, ALLM07 + $\sigma_n/\sigma_p$ + R1998 in DIS, blended for
+  $6<W^2<9$, $4<Q^2<10$); called for p, n, $^3$He and by the deuteron smearing for p and n\\
+\code{polarized\_g1g2(x, Q2, theta\_deg, target)} $\to$ \code{(g1, g2, A1, A2)} & $g_1,g_2,A_1,A_2$ everywhere: resonance
+  tables for $W<2.005$~GeV, \code{dis\_g1g2} above 2.035~GeV, blended in between\\
+\code{dis\_g1g2(x, Q2, theta\_deg, target, A1, A2)} & DIS $g_1,g_2$ from $A_1$ and the $g_2$ model (\key{models.g2});
+  integrates the Wandzura--Wilczek relation\\
+\code{dis\_A1(x, Q2, target, sigma\_n\_over\_p)} $\to$ \code{(sigma\_n\_over\_p, A1)} & DIS $A_1$ (the Teama--Guler--Kuhn fit)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Overriding one of them changes it everywhere it is used, including inside the deuteron
+smearing and the $g_2^{WW}$ integral, while the rest of the 2012 machinery stays. Call the
+method of the base class first (\code{super()}) if you only want to replace part of its
+output: it also sets \code{sigma\_n\_over\_p} and handles the other targets.
+
+\section{Route 2: a new model from scratch}
+
+Derive directly from \code{StructureFunctionModel} and implement both abstract methods. You
+then also provide the elastic and quasi-elastic peaks (form factors, Pauli suppression),
+which the 2012 set does in \code{elastic\_structure\_functions}. A hybrid is often simplest:
+hold a \code{StructureFunctions2012} attribute and delegate the elastic part to it.
+
+\section{Using the model: the model factory}
+
+The \code{Engine} receives the model through a factory, any callable that creates it from
+the shared \code{Context} and the data directory:
+\begin{pycode}
+engine = Engine(cfg, data_dir, model_factory=lambda ctx, data_dir: MyModel(ctx, data_dir))
+\end{pycode}
+\code{None} selects the 2012 set. \code{program.command\_line()} and \code{program.run()}
+accept the factory, so a program with a new model is a few lines. The example
+\file{examples/custom\_A1\_model.py} replaces the DIS $A_1$ of the proton:
+\lstinputlisting[style=py,basicstyle=\ttfamily\footnotesize,firstline=1]{../../../examples/custom_A1_model.py}
+It accepts the same run files and options as \code{python -m rcslacpol}. In a test with
+an EG1b NH$_3$ target at $E=5.7$~GeV, $\theta=25^\circ$, the Born asymmetry at $x=0.30$
+($W=2.40$~GeV) changed from 0.3014 to 0.3241 and $A_\text{rc}$ from 0.0016 to 0.0051,
+while the point at $x=0.50$ ($W=1.93$~GeV, resonance tables) was unchanged, as expected;
+the C++ example gives the same numbers.
+
+\begin{rcnote}[Selecting the model from the run file]
+To choose among several models by name, add a setting (e.g.\ \key{models.structure\_functions})
+as described in section~\ref{sec:newkey} and create the factory from it in
+\code{program.run()}. Keep the default equal to the 2012 set so that existing run files keep
+their meaning, and so that the C++ and the Python keep reading the same run files.
+\end{rcnote}
+
+\section{Checklist for a new model}
+\begin{enumerate}
+\item State in the class docstring what the model is, its reference (paper, equation), its
+  validity range and what it does outside that range.
+\item Units and normalisation: per nucleus, the conventions above; for $^3$He and the
+  deuteron, say whether nuclear effects are included.
+\item Thresholds: return zero below the pion threshold (or the quasi-elastic region for
+  nuclei) as appropriate; the integrals sample there.
+\item Floating-point behaviour: the integrals also sample unphysical corners (for example
+  $W^2<0$ in a branch that is discarded later). Use \file{fmath.py} (\code{sqrt},
+  \code{log}, \code{div}, \ldots) where an argument can leave the domain, or guard the
+  expression, so that the run does not stop with \code{ValueError} or
+  \code{ZeroDivisionError} (section~\ref{sec:fmath}).
+\item Smoothness: the tail integrals are adaptive; steps in $W$ or $Q^2$ (e.g.\ at model
+  boundaries) cost time and precision (see \bugref{B49} for an example).
+\item Speed: the model is called several hundred thousand times per point. Keep it scalar
+  and cheap; read tables once (in \code{\_\_init\_\_} or on first use), not at each call.
+\item Tabulate the new building block against the one it replaces over the full range,
+  and compare complete runs for the kinematics of interest; report the change of
+  $A_{\mathrm{rc}}$ and $f_{\mathrm{rc}}$.
+\item Model tables: read them on first use, with a clear error naming the missing file.
+  \code{program.run()} checks the tables of the 2012 set before the first point
+  (\code{required\_tables()}); extend that list if your model needs other files.
+\end{enumerate}

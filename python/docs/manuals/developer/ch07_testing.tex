@@ -1,0 +1,201 @@
+\chapter{Testing and validation}
+\label{ch:testing}
+
+Three kinds of tests protect the code:
+\begin{description}
+\item[Regression against the Fortran outputs] (section~\ref{sec:regression}): the 24
+  control files of the Fortran package, run by the Python, with their \file{test.out} and
+  \file{test.top} compared with those written by the Fortran. Every user can run them: the
+  Fortran outputs are stored in the package.
+\item[Regression of the run-file route] (section~\ref{sec:tomlreg}): eleven run files with
+  reference result tables, covering the settings that the control file does not have.
+\item[Unit tests against the original Fortran] (section~\ref{sec:oracle}): each Python
+  routine compared with its Fortran twin over grids of kinematics, through a shared
+  library of the Fortran package. They were the basis of the validation of the translation
+  (\emph{Translation guide}) and need gfortran.
+\end{description}
+All tests use the standard library (\code{unittest}, \code{subprocess}); none needs a
+package beyond NumPy.
+
+\section{Regression against the Fortran outputs}
+\label{sec:regression}
+
+\subsection{Running it}
+\begin{shellcode}
+$ cd python
+$ python3 tests/regression/run_legacy_cases.py --jobs 6          # the 15 quick cases
+$ python3 tests/regression/run_legacy_cases.py all --jobs 8      # all 24 cases
+$ python3 tests/regression/run_legacy_cases.py e143_1 eg1b_3     # named cases
+\end{shellcode}
+The 15 quick cases take about 45 minutes of computing time (25 minutes of wall time with
+\code{-{}-jobs 2}); the nine long ones about eight hours of computing time (the longest,
+\code{eg1b\_1\_full} with the full external integration, three and a half hours, and
+\code{nd3\_eg1b} with 82 deuteron points, two and a half). Each case runs in a new folder
+\file{tests/regression/runs/<date-time>/<case>} (\code{-{}-runs DIR} puts them elsewhere),
+which is kept for inspection. A line per case gives the verdict for each file:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+e143_1                86 s  test.out identical, test.top identical
+nd3_short            201 s  test.out last digit, test.top last digit
+      test.out: 1 line(s) differ
+      test.top: 1 line(s) differ
+e155_1_oldext        308 s  test.out known deviation, test.top known deviation
+      known deviation: extern.f (IEXTERNAL=1) integrates with a fixed-step Runge-Kutta ...
+      test.out: 2 line(s) differ
+      test.out: line 5 field 12: 0.268 -> 0.270 (2 units of the last digit)
+      ...
+ALL CASES PASSED
+\end{plaincode}
+
+\subsection{How it works}
+The control files and their kinematics files are in \file{tests/regression/legacy\_cases/},
+the outputs of the Fortran (built from the Fortran package with gfortran) in
+\file{tests/regression/legacy\_reference/}. For each case the runner copies the control
+file and the kinematics files into the run folder together with the model tables
+(the package tables, overlaid with \file{tests/data/}, which holds a neutron $A_1$ fit
+padded to 7 parameters, \bugref{B21}; the padding lets the deuteron and $^3$He cases run,
+their DIS results are a test of the code, not physics), runs \code{python -m rcslacpol} on
+the control file, and compares the output files line by line. Numbers are compared in
+units of their last printed digit:
+\begin{description}
+\item[identical] the files are byte-identical;
+\item[last digit] every number differs by at most one unit of its last printed digit,
+  the expected effect of the double-precision constants (Translation guide);
+\item[known deviation] larger differences in a case listed in \code{KNOWN\_DEVIATIONS}
+  with the reason, up to the number of units given there; these are the ill-conditioned
+  cases of the Translation guide (a point just above the pion threshold, the integration
+  noise of the old external code, the $^3$He polarized tail);
+\item[DIFFERS] anything else; a failure.
+\end{description}
+The Python has been compared with the C++ on every case that is not identical to the
+Fortran: its output files are byte-identical to those of the C++ (version 0.2) in all of
+them. The Fortran is the reference; the C++ is the sharper second reference, because it
+shares the double-precision constants of the Python (Translation guide, chapter
+``Validation'').
+
+\section{Regression of the run-file route}
+\label{sec:tomlreg}
+\begin{shellcode}
+$ python3 tests/regression/run_toml_cases.py --jobs 4            # all 11 cases
+$ python3 tests/regression/run_toml_cases.py p_variations        # one case
+\end{shellcode}
+The run files are in the folder \file{toml\_cases/} of
+\file{tests/regression/}, the reference tables in \file{toml\_reference/}; they are the regression cases of the C++, with
+the results of the C++. The runner compares every number of \file{results.txt}; two
+numbers $a$, $b$ agree if
+\begin{equation}
+|a-b|\le\tau\,\max(|a|,|b|),\qquad\tau=10^{-5},
+\end{equation}
+ten times below the accuracy of the integrals. Non-numeric fields (\code{nan},
+\code{inf}) must be identical (a NaN matches a NaN of either sign), and the number of rows
+and columns must agree. The summary also says whether every printed number (11
+significant digits) is identical, which is what the Python gives.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textsf{\bfseries Case} & \textsf{\bfseries Covers}\\
+\midrule
+\code{p\_res\_eg1b} & NH$_3$, EG1b radiators, resonance region, peaking/peaking\\
+\code{p\_dis\_e143\_zscan} & NH$_3$, E143, DIS, averaging over vertices along the cell\\
+\code{p\_dis\_e155\_arbitrary} & NH$_3$, E155, arbitrary spin direction, kinematics file with $\phi$\\
+\code{p\_variations} & transverse spin, old external code, multi-soft photons, $x_\mathrm{cut}$, CB09\_dr,
+  $R$ error, resonance $A_2$ column, DIS $A_1-1\sigma$, Soffer $g_2$, radiator scale, soft cut\\
+\code{p\_fixes\_all} & E155 with all selectable fixes enabled\\
+\code{p\_internal\_exact} & exact internal correction\\
+\code{p\_external\_full} & full external integration, user radiator\\
+\code{d\_res\_eg1b} & ND$_3$: smearing, quasi-elastic peak, Pauli suppression\\
+\code{he3\_res\_fixed}, \code{he3\_res\_fixes} & $^3$He, user radiator, resonance region, quasi-elastic tail; without and with all fixes\\
+\code{he3\_dis\_fixed} & $^3$He in the DIS region (uses the padded neutron fit)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Adding a case, or changing the numbers on purpose}
+A new case is a run file in \file{toml\_cases/} (a few points: the purpose is coverage of
+code paths, not physics; paths in it are relative to that folder; \code{table} among the
+output formats). Run it, check the result (physics, status column) and copy its
+\file{results.txt} to \file{toml\_reference/<case>.txt}. When a change of the physics
+makes cases fail on purpose (a corrected defect made the default, a new model):
+\begin{enumerate}
+\item check every case that changed: the differences must be explained by the change and
+  nothing else;
+\item measure the change of $A_\mathrm{rc}$ and $f_\mathrm{rc}$ at the kinematics of
+  interest (the examples are a good start) and document it;
+\item replace the references of the changed cases and record the reason. The references
+  then no longer agree with the C++; say so in the record.
+\end{enumerate}
+
+\section{Identity of refactorings}
+\label{sec:bitid}
+A change that should not alter any number (renaming, moving code, comments, interfaces,
+output formatting) must leave every output file byte-identical. Run the quick legacy cases
+and the run-file cases before and after the change: the verdicts must be the same and the
+summary of \file{run\_toml\_cases.py} must still say ``identical''. Python's floating-point
+arithmetic is the same on every IEEE machine, and the package uses no compiled code, so
+two machines give the same numbers unless the C mathematical library differs in the last
+bit of \code{exp}, \code{log} or \code{pow} (rarely, but possible between operating
+systems).
+
+\section{Unit tests against the original Fortran}
+\label{sec:oracle}
+The files \file{tests/test\_oracle\_*.py} call each Python function and its Fortran twin
+over a grid of arguments and accumulate the differences:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\code{test\_oracle\_models\_basic} & R1998, its error, the $R_d$ correction, ALLM07\\
+\code{test\_oracle\_christy\_bosted09} & Christy--Bosted 2009 inelastic and quasi-elastic, standard and ``dr'', p to nuclei; FITEMC\\
+\code{test\_oracle\_targets} & radiator models E143, E155, EG1a, EG1b over vertex and angle grids\\
+\code{test\_oracle\_sf2012} & the 2012 model set: $F_1,F_2,g_1,g_2,A_1,A_2$, deuteron, $^3$He, form factors, Pauli suppression, $A_1$ fit\\
+\code{test\_oracle\_rc\_core} & the integrators (answer, number of evaluations and the sequence of abscissae), the energy-loss functions, the internal RC (Born, $\delta_{VR}$, tails) for all targets and both methods, the external RC (old and new code, peaking and full)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{The oracle} \file{tests/oracle/build\_oracle.sh} compiles the sources of the
+Fortran package with the options of the original build file plus \code{-fPIC}, renames the
+entry point of the main program (\code{objcopy}) and links the shared library
+\file{tests/oracle/build/liboracle.so}. \file{tests/oracle/fortran.py} loads it with
+\code{ctypes}: \code{fortran.call(name, *args)} passes every argument by reference (as
+Fortran expects) and returns the function result and the values of all arguments after the
+call, so that output arguments can be read; the COMMON blocks are declared as
+\code{ctypes.Structure} subclasses with the layout of the Fortran declarations, and are
+read and set directly. The tests are skipped when the library is missing.
+
+\paragraph{Running them}
+\begin{shellcode}
+$ tests/oracle/build_oracle.sh                     # needs gfortran and ../fortran
+$ python3 -m unittest discover -s tests -v         # all (about one hour)
+$ RCSLACPOL_QUICK=1 python3 -m unittest tests.test_oracle_rc_core   # thinned grids
+\end{shellcode}
+Each test works in a fresh directory with links to the model tables (some Fortran routines
+write files into their working directory). It prints, per quantity, the number of points,
+the largest relative difference and the largest difference relative to the scale of the
+quantity, and fails if
+\begin{equation}
+\max|P-F|\;>\;10^{-4}\,\max|F|
+\end{equation}
+over the grid (\file{tests/compare.py}). Two documented exceptions concern grid points
+exactly on the step of the Christy--Bosted deuteron smearing at $W^2=1.30$~GeV$^2$
+(\bugref{B49}). \code{RCSLACPOL\_FULL=1} adds the slowest configuration of the RC test
+($^3$He, exact internal correction, multi-soft photons; several hours).
+
+\paragraph{One state per process} The Fortran routines keep their SAVEd variables and
+COMMON blocks between calls, and the library is loaded once per Python process. Tests that
+need a clean Fortran state (for example the first call of a routine that reads its tables)
+run in a fresh directory and set the COMMON blocks explicitly before each call, as the
+Fortran main program does.
+
+\section{What to run when}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Change} & \textsf{\bfseries Check}\\
+\midrule
+comments, names, code moved, new output format & quick legacy cases and run-file cases: unchanged verdicts, ``identical''\\
+new setting with a default that keeps the old behaviour & as above, plus a run-file case that uses the setting\\
+new model behind a new setting & as above (default unchanged), plus a case with the new model\\
+change of numbers on purpose & regression (expected failures explained), new references, documentation\\
+change in a routine with a Fortran twin & also the unit tests of that routine\\
+\bottomrule
+\end{tabularx}
+\end{center}

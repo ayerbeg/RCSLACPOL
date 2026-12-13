@@ -1,0 +1,159 @@
+\chapter{Output}
+\label{ch:output}
+
+All files are written to \key{run.output\_dir}. The formats are chosen with
+\key{run.output\_formats}; \file{run\_info.toml} is always written.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+\textsf{\bfseries Format} & \textsf{\bfseries File} & \textsf{\bfseries Content}\\
+\midrule
+\code{table} & \file{results.txt} & one row per point, 39 aligned columns; header with
+  description and unit of every column\\
+\code{csv} & \file{results.csv} & the same columns, comma separated, one header row\\
+\code{root} & \file{results.root} & TTree \code{rc}, configuration, plots (needs ROOT)\\
+\code{pdf} & \file{rc\_plots.pdf} & overview page and one 6-panel page per series of points
+  (needs ROOT)\\
+\code{legacy} & \file{test.out}, \file{test.top} & the tables of the Fortran program,
+  character for character (chapter~\ref{ch:legacy})\\
+\code{legacy\_high} & \file{test.out.high} & the Fortran ``high precision'' table\\
+(always) & \file{run\_info.toml} & complete configuration + program version, start/end time,
+  warnings; re-runnable\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The result columns}
+\label{sec:columns}
+
+The file \file{results.txt} starts with a header of comment lines (starting with
+\code{\#}): the title, the program version, the units, the meaning of the status bits and
+one line per column with its name, unit and description. Then follows one line per point.
+The beginning of the quick-start file:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+# RCSLACPOL radiative corrections: Quick start: EG1b NH3, E = 2.3 GeV, theta = 20 deg
+# rcslacpol_cpp 0.2 (C++ translation of RCSLACPOL, 2012 configuration), compiler ..., run started ...
+# configuration: run_info.toml in the same directory
+# cross sections in nb/(sr GeV); corrections are fractions (not %)
+# status bits: 1 = no target integration (nothing computed), 2 = f_rc not computed (x_cut >= 1), ...
+# columns:
+#   1  point                                   kinematic point (input order)
+#   2  status                                  status bits (see above)
+#   3  E_GeV                      GeV          beam energy
+...
+\end{plaincode}
+
+Cross sections are in nb/(sr\,GeV), i.e.\ $\dd^2\sigma/\dd\Omega\,\dd E'$ per nucleus of the
+polarizable species; corrections are \emph{fractions} (not percent); angles in degrees.
+{\small
+\begin{longtable}{@{}r>{\raggedright\arraybackslash}p{0.40\linewidth}>{\raggedright\arraybackslash}p{0.48\linewidth}@{}}
+\toprule
+\# & \textsf{\bfseries Column} & \textsf{\bfseries Meaning}\\
+\midrule\endhead
+1 & \code{point} & index of the point (input order)\\
+2 & \code{status} & status bits, see below\\
+3--6 & \code{E\_GeV}, \code{Eprime\_GeV}, \code{theta\_deg}, \code{phi\_deg} & input kinematics\\
+7--12 & \code{x}, \code{Q2\_GeV2}, \code{W\_GeV}, \code{nu\_GeV}, \code{y}, \code{epsilon} &
+  derived kinematics; $\epsilon$ = virtual-photon polarization\\
+13 & \code{x\_cut} & $x_{\mathrm{cut}}$ used for $f_{\mathrm{rc}}$\\
+14, 15 & \code{t\_before\_X0}, \code{t\_after\_X0} & $t_b$, $t_a$ in radiation lengths
+  (mean over the vertices, \key{radiator\_scale} included)\\
+\midrule
+16, 17 & \code{sigma\_born\_unpol}, \code{sigma\_born\_pol} & Born cross sections
+  $\sigma^\unp_\Born$, $\sigma^\pol_\Born$\\
+18 & \code{A\_born} & $A_\Born=\sigma^\pol_\Born/\sigma^\unp_\Born$\\
+19 & \code{delta\_vertex\_vacuum} & $\delta_{VR}$: vertex and vacuum polarization
+  (Kukhto--Shumeiko Eq.~33)\\
+20--25 & \code{tail\_\{elastic,quasielastic,inelastic\}\_\{unpol,pol\}} & internal radiative
+  tails; the inelastic one is the infrared-finite remainder and can be negative\\
+26--28 & \code{sigma\_int\_unpol}, \code{sigma\_int\_pol}, \code{A\_int} & internally radiated
+  cross sections and asymmetry\\
+\midrule
+29--32 & \code{sigma\_rad\_unpol}, \code{sigma\_rad\_unpol\_no\_tails}, \code{sigma\_rad\_pol},
+  \code{A\_rad} & fully radiated (internal + external) cross sections and asymmetry;
+  ``no tails'' = without elastic and quasi-elastic tails and without radiation from
+  $x'>x_{\mathrm{cut}}$\\
+33, 34 & \code{delta\_unpol\_int}, \code{delta\_pol\_int} & $\sigma_{\mathrm{int}}/\sigma_\Born-1$\\
+35, 36 & \code{delta\_unpol}, \code{delta\_pol} & $\sigma_{\mathrm{rad}}/\sigma_\Born-1$\\
+37 & \code{f\_rc} & radiative dilution
+  $\sigma^\unp_{\mathrm{rad}}(\text{no tails})/\sigma^\unp_{\mathrm{rad}}$\\
+38 & \code{A\_rc\_additive} & $A_\Born-A_{\mathrm{rad}}$ (E143 Eq.~54)\\
+39 & \code{A\_rc\_with\_frc} & $A_\Born-A_{\mathrm{rad}}/f_{\mathrm{rc}}$\\
+\bottomrule
+\end{longtable}}
+
+\paragraph{Status bits} The column \code{status} is the sum of
+\begin{center}\small
+\begin{tabular}{@{}rl@{}}
+1 & no target integration: geometry \code{none}, nothing computed (B43)\\
+2 & $x_{\mathrm{cut}}\geq1$: $f_{\mathrm{rc}}$ and \code{A\_rc\_with\_frc} not computed (NaN)\\
+4 & a main result is NaN or infinite\\
+8 & $\sigma^\pol_\Born=0$: \code{delta\_pol} undefined\\
+\end{tabular}
+\end{center}
+A value that cannot be computed is written as \code{nan}, never as a stale number of a
+previous point (the legacy tables, in contrast, keep the Fortran behaviour).
+
+\section{ROOT file}
+\label{sec:rootfile}
+\file{results.root} contains
+\begin{itemize}
+\item the TTree \code{rc}, one entry per point, one branch per column (branch titles give
+  description and unit), e.g.
+\begin{plaincode}
+root [0] rc->Draw("100*delta_unpol:x")
+root [1] rc->Scan("x:Q2_GeV2:f_rc:A_rc_with_frc")
+\end{plaincode}
+\item \code{run\_config} and \code{program} (TObjString): the configuration (TOML text) and
+  the program version and start time;
+\item the directory \code{plots/} with an overview canvas (kinematic coverage) and one
+  sub-directory per \emph{series} of points (same beam energy and angle, or same $Q^2$),
+  holding graphs versus $x$ (or $W$) and the 6-panel canvas \code{c\_summary}:
+  \begin{center}\small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.55\linewidth}X@{}}
+  \code{g\_delta\_unpol\_int}, \code{g\_delta\_unpol} & unpolarized correction [\%], internal and total\\
+  \code{g\_delta\_pol\_int}, \code{g\_delta\_pol} & polarized correction [\%]\\
+  \code{g\_tail\_elastic}, \code{g\_tail\_quasielastic}, \code{g\_tail\_inelastic} & tails / $\sigma^\unp_{\mathrm{int}}$ [\%]\\
+  \code{g\_A\_born}, \code{g\_A\_int}, \code{g\_A\_rad} & asymmetries\\
+  \code{g\_A\_rc\_additive}, \code{g\_A\_rc\_with\_frc} & asymmetry corrections\\
+  \code{g\_f\_rc}; \code{g\_t\_before}, \code{g\_t\_after} & dilution; radiators [$X_0$]\\
+  \end{tabularx}
+  \end{center}
+\end{itemize}
+The abscissa is chosen by \key{run.plot\_x\_axis}. \file{rc\_plots.pdf} contains the same
+canvases (figure~\ref{fig:quickplots}).
+
+\section{The run record}
+\file{run\_info.toml} starts with comments (program version, start and end time, number of
+points, warnings) followed by the complete configuration, defaults included. It is a valid
+run file: running it again reproduces the run (after changing \key{run.output\_dir} or
+setting \key{run.overwrite}). Keep it with the results.
+
+\section{Reading the results in other programs}
+
+The text and CSV tables are plain columns of numbers; any tool can read them. Three
+examples that print $x$, $Q^2$, $f_{\mathrm{rc}}$ and $A_\Born-A_{\mathrm{rad}}$ for every point:
+
+\paragraph{Shell} (columns of \file{results.txt}, comment lines skipped)
+\begin{shellcode}
+$ awk '!/^#/ {print $7, $8, $37, $38}' quickstart_out/results.txt
+\end{shellcode}
+
+\paragraph{ROOT} (macro \file{show.C}, run with \code{root -l -b -q show.C})
+\begin{cppcode}
+void show() {
+  TFile f("quickstart_out/results.root");
+  auto* rc = f.Get<TTree>("rc");
+  rc->Scan("x:Q2_GeV2:f_rc:A_rc_additive");
+}
+\end{cppcode}
+
+\paragraph{Python} (with pandas)
+\begin{plaincode}
+import pandas as pd
+r = pd.read_csv("quickstart_out/results.csv")
+print(r[["x", "Q2_GeV2", "f_rc", "A_rc_additive"]])
+\end{plaincode}
+Values that could not be computed are written as \code{nan}, which all three read as
+``not a number''.

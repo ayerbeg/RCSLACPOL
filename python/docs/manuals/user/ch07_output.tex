@@ -1,0 +1,168 @@
+\chapter{Output}
+\label{ch:output}
+
+All files are written to \key{run.output\_dir}. The formats are chosen with
+\key{run.output\_formats}; \file{run\_info.toml} is always written.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+\textsf{\bfseries Format} & \textsf{\bfseries File} & \textsf{\bfseries Content}\\
+\midrule
+\code{table} & \file{results.txt} & one row per point, 39 aligned columns; header with
+  description and unit of every column\\
+\code{csv} & \file{results.csv} & the same columns, comma separated, one header row\\
+\code{pdf} & \file{rc\_plots.pdf} & overview page and one 6-panel page per series of points
+  (needs matplotlib)\\
+\code{root} & \file{results.root} & TTree \code{rc}, one branch per column (needs uproot)\\
+\code{legacy} & \file{test.out}, \file{test.top} & the tables of the Fortran program,
+  character for character (chapter~\ref{ch:legacy})\\
+\code{legacy\_high} & \file{test.out.high} & the Fortran ``high precision'' table\\
+(always) & \file{run\_info.toml} & complete configuration + program version, start/end time,
+  warnings; re-runnable\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The result columns}
+\label{sec:columns}
+
+The file \file{results.txt} starts with a header of comment lines (starting with
+\code{\#}): the title, the program version, the units, the meaning of the status bits and
+one line per column with its name, unit and description. Then follows one line per point.
+The beginning of the quick-start file:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+# RCSLACPOL radiative corrections: Quick start: EG1b NH3, E = 2.3 GeV, theta = 20 deg
+# rcslacpol (Python) 0.2.0 (Python translation of RCSLACPOL, 2012 configuration), Python 3.14.8, run started ...
+# configuration: run_info.toml in the same directory
+# cross sections in nb/(sr GeV); corrections are fractions (not %)
+# status bits: 1 = no target integration (nothing computed), 2 = f_rc not computed (x_cut >= 1), ...
+# columns:
+#   1  point                                   kinematic point (input order)
+#   2  status                                  status bits (see above)
+#   3  E_GeV                      GeV          beam energy
+...
+\end{plaincode}
+
+Cross sections are in nb/(sr\,GeV), i.e.\ $\dd^2\sigma/\dd\Omega\,\dd E'$ per nucleus of the
+polarizable species; corrections are \emph{fractions} (not percent); angles in degrees.
+{\small
+\begin{longtable}{@{}r>{\raggedright\arraybackslash}p{0.40\linewidth}>{\raggedright\arraybackslash}p{0.48\linewidth}@{}}
+\toprule
+\# & \textsf{\bfseries Column} & \textsf{\bfseries Meaning}\\
+\midrule\endhead
+1 & \code{point} & index of the point (input order)\\
+2 & \code{status} & status bits, see below\\
+3--6 & \code{E\_GeV}, \code{Eprime\_GeV}, \code{theta\_deg}, \code{phi\_deg} & input kinematics\\
+7--12 & \code{x}, \code{Q2\_GeV2}, \code{W\_GeV}, \code{nu\_GeV}, \code{y}, \code{epsilon} &
+  derived kinematics; $\epsilon$ = virtual-photon polarization\\
+13 & \code{x\_cut} & $x_{\mathrm{cut}}$ used for $f_{\mathrm{rc}}$\\
+14, 15 & \code{t\_before\_X0}, \code{t\_after\_X0} & $t_b$, $t_a$ in radiation lengths
+  (mean over the vertices, \key{radiator\_scale} included)\\
+\midrule
+16, 17 & \code{sigma\_born\_unpol}, \code{sigma\_born\_pol} & Born cross sections
+  $\sigma^\unp_\Born$, $\sigma^\pol_\Born$\\
+18 & \code{A\_born} & $A_\Born=\sigma^\pol_\Born/\sigma^\unp_\Born$\\
+19 & \code{delta\_vertex\_vacuum} & $\delta_{VR}$: vertex and vacuum polarization
+  (Kukhto--Shumeiko Eq.~33)\\
+20--25 & \code{tail\_\{elastic,quasielastic,inelastic\}\_\{unpol,pol\}} & internal radiative
+  tails; the inelastic one is the infrared-finite remainder and can be negative\\
+26--28 & \code{sigma\_int\_unpol}, \code{sigma\_int\_pol}, \code{A\_int} & internally radiated
+  cross sections and asymmetry\\
+\midrule
+29--32 & \code{sigma\_rad\_unpol}, \code{sigma\_rad\_unpol\_no\_tails}, \code{sigma\_rad\_pol},
+  \code{A\_rad} & fully radiated (internal + external) cross sections and asymmetry;
+  ``no tails'' = without elastic and quasi-elastic tails and without radiation from
+  $x'>x_{\mathrm{cut}}$\\
+33, 34 & \code{delta\_unpol\_int}, \code{delta\_pol\_int} & $\sigma_{\mathrm{int}}/\sigma_\Born-1$\\
+35, 36 & \code{delta\_unpol}, \code{delta\_pol} & $\sigma_{\mathrm{rad}}/\sigma_\Born-1$\\
+37 & \code{f\_rc} & radiative dilution
+  $\sigma^\unp_{\mathrm{rad}}(\text{no tails})/\sigma^\unp_{\mathrm{rad}}$\\
+38 & \code{A\_rc\_additive} & $A_\Born-A_{\mathrm{rad}}$ (E143 Eq.~54)\\
+39 & \code{A\_rc\_with\_frc} & $A_\Born-A_{\mathrm{rad}}/f_{\mathrm{rc}}$\\
+\bottomrule
+\end{longtable}}
+
+\paragraph{Status bits} The column \code{status} is the sum of
+\begin{center}\small
+\begin{tabular}{@{}rl@{}}
+1 & no target integration: geometry \code{none}, nothing computed (B43)\\
+2 & $x_{\mathrm{cut}}\geq1$: $f_{\mathrm{rc}}$ and \code{A\_rc\_with\_frc} not computed (NaN)\\
+4 & a main result is NaN or infinite\\
+8 & $\sigma^\pol_\Born=0$: \code{delta\_pol} undefined\\
+\end{tabular}
+\end{center}
+A value that cannot be computed is written as \code{nan}, never as a stale number of a
+previous point (the legacy tables, in contrast, keep the Fortran behaviour).
+
+\section{Plots}
+\label{sec:plots}
+\file{rc\_plots.pdf} (format \code{pdf}) starts with an overview page: the kinematic
+coverage in $(x,Q^2)$, and $\delta_u$, $A_\Born-A_{\mathrm{rad}}$ and $f_{\mathrm{rc}}$ for all
+points. It continues with one page per \emph{series} of points (same beam energy and angle,
+or same $Q^2$), with six panels versus $x$ or $W$ (figure~\ref{fig:quickplots}):
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X@{}}
+unpolarized correction & $\delta_u$ [\%], internal and total\\
+polarized correction & $\delta_p$ [\%], internal and total\\
+internal tails & elastic, quasi-elastic and inelastic tails / $\sigma^\unp_{\mathrm{int}}$ [\%]\\
+asymmetries & $A_\Born$, internally radiated, fully radiated\\
+asymmetry corrections & $A_\Born-A_{\mathrm{rad}}$ and $A_\Born-A_{\mathrm{rad}}/f_{\mathrm{rc}}$\\
+radiative dilution & $f_{\mathrm{rc}}$\\
+\end{tabularx}
+\end{center}
+The abscissa is chosen by \key{run.plot\_x\_axis}. The vertical range of each panel covers
+the central 90\,\% of the values with a margin, because near the pion threshold and where
+$\sigma^\pol_\Born$ changes sign the corrections diverge; such points are outside the frame
+but remain in the tables. The plots are a quick look; for publication, make your own from
+\file{results.csv}.
+
+\section{ROOT file}
+\label{sec:rootfile}
+\file{results.root} (format \code{root}) contains the TTree \code{rc}, one entry per point,
+one branch per column of \file{results.txt} (same names, double precision; \code{point} and
+\code{status} as integers). It is written with the Python package uproot, so ROOT itself
+is not needed to write it; in ROOT:
+\begin{plaincode}
+root [0] TFile f("quickstart_out/results.root"); auto rc = f.Get<TTree>("rc");
+root [1] rc->Draw("100*delta_unpol:x")
+root [2] rc->Scan("x:Q2_GeV2:f_rc:A_rc_with_frc")
+\end{plaincode}
+Unlike the C++, the Python stores neither the configuration nor plots in the ROOT file:
+the configuration is in \file{run\_info.toml}, the plots in \file{rc\_plots.pdf}.
+
+\section{The run record}
+\file{run\_info.toml} starts with comments (program version, start and end time, number of
+points, warnings) followed by the complete configuration, defaults included. It is a valid
+run file: running it again reproduces the run (after changing \key{run.output\_dir} or
+setting \key{run.overwrite}). Keep it with the results.
+
+\section{Reading the results in other programs}
+
+The text and CSV tables are plain columns of numbers; any tool can read them. Three
+examples that print $x$, $Q^2$, $f_{\mathrm{rc}}$ and $A_\Born-A_{\mathrm{rad}}$ for every point:
+
+\paragraph{Shell} (columns of \file{results.txt}, comment lines skipped)
+\begin{shellcode}
+$ awk '!/^#/ {print $7, $8, $37, $38}' quickstart_out/results.txt
+\end{shellcode}
+
+\paragraph{Python} (standard library only)
+\begin{pycode}
+import csv
+with open("quickstart_out/results.csv") as f:
+    for r in csv.DictReader(f):
+        print(r["x"], r["Q2_GeV2"], r["f_rc"], r["A_rc_additive"])
+\end{pycode}
+
+\paragraph{Python} (with NumPy or pandas)
+\begin{pycode}
+import numpy as np
+r = np.genfromtxt("quickstart_out/results.csv", delimiter=",", names=True)
+print(r["x"], r["f_rc"])
+# or: import pandas as pd; r = pd.read_csv("quickstart_out/results.csv")
+\end{pycode}
+Values that could not be computed are written as \code{nan}, which all of these read as
+``not a number''. In a Python program the results can also be used without files, by
+calling the package directly (Developer manual, ``Using the package from another
+program'').

@@ -1,0 +1,94 @@
+\chapter{Comparing with the Fortran}\label{app:compare}
+
+This appendix explains how to repeat the comparisons of chapter~\ref{ch:validation}, for
+example after a change of Python version, of compiler, or of a model. The Fortran sources
+are not part of the Python package. They come as a separate package of the suite, the
+folder \file{fortran} next to \file{python}: the 2012 program with a Makefile, its data
+tables, test cases and a test script that compares its outputs with those of the original
+build. Its README and its PDF documentation list the few changes (data-table location,
+\bugref{B14}, \bugref{B24}, a stray \file{fort.66}, \bugref{B20}); none of them changes
+the outputs of its 24 test cases.
+
+\section{What the package contains for the comparison}
+
+\begin{description}
+\item[Regression against the Fortran outputs]
+  \file{tests/regression/run\_legacy\_cases.py} runs the 24 control files of the Fortran
+  package (copied to \file{tests/regression/legacy\_cases/}, with their kinematics files)
+  and compares \file{test.out}, \file{test.top} and the high-precision file with the
+  outputs of the Fortran (\file{tests/regression/legacy\_reference/}). It needs neither
+  the Fortran nor a compiler.
+\item[Regression of the TOML route] \file{tests/regression/run\_toml\_cases.py} runs the
+  eleven run files of \file{tests/regression/toml\_cases/} and compares the result tables
+  with \file{tests/regression/toml\_reference/} (the C++ results), number by number.
+\item[Routine-level tests] \file{tests/test\_oracle\_*.py}: the tests of
+  section~\ref{sec:val-l1}. Each calls a Python function and its Fortran twin and compares
+  the results. They need the oracle library (below); without it they are skipped.
+\item[Oracle bindings] \file{tests/oracle/fortran.py} declares how the Fortran routines and
+  COMMON blocks look from Python (section~\ref{sec:oracle});
+  \file{tests/oracle/build\_oracle.sh} builds the library.
+\end{description}
+
+\section{Running the regression}
+
+From the folder \file{python}:
+\begin{shellcode}
+python3 tests/regression/run_legacy_cases.py --jobs 4          # 15 cases, ~25 min on 4 cores
+python3 tests/regression/run_legacy_cases.py all --jobs 8      # all 24, several hours
+python3 tests/regression/run_legacy_cases.py e143_1 eg1b_3      # named cases
+python3 tests/regression/run_toml_cases.py --jobs 4             # 11 run files
+\end{shellcode}
+Each case runs in a new folder \file{tests/regression/runs/<date-time>/<case>}, which is
+kept (\code{-{}-runs DIR} puts them elsewhere). The model tables are those of the package,
+overlaid with the padded neutron $A_1$ fit of \file{tests/data} (\bugref{B21}), as in the
+tests of the Fortran package. The legacy runner reports for each file \emph{identical},
+\emph{last digit} (every differing number differs by at most one unit of its last printed
+digit), \emph{known deviation} (a documented ill-conditioned case,
+section~\ref{sec:val-regression}) or \emph{DIFFERS}; only the last is a failure.
+
+\section{Building the oracle and running the routine tests}
+
+The routine tests need gfortran and the Fortran package:
+\begin{shellcode}
+tests/oracle/build_oracle.sh                  # or: build_oracle.sh /path/to/fortran/src
+python3 -m unittest discover -s tests -v      # all routine tests (about one hour)
+RCSLACPOL_QUICK=1 python3 -m unittest tests.test_oracle_sf2012   # thinned grids
+\end{shellcode}
+\file{build\_oracle.sh} compiles every source of the package with the options of the
+original build file plus \code{-fPIC}, renames the entry point of the main program and links
+\file{tests/oracle/build/liboracle.so}; \code{\$RCSLACPOL\_ORACLE\_LIB} can point to
+another copy. The tests run in fresh scratch directories (some Fortran routines write files
+into the working directory, and \file{Yoni.out} is opened with status \code{NEW}). Each
+test prints, for every quantity, the number of points, the largest relative difference and
+the largest difference relative to the scale of the quantity; it fails above $10^{-4}$ of
+the scale, except for the documented threshold points of \bugref{B49}.
+\code{RCSLACPOL\_FULL=1} adds the slowest configuration of the RC core test ($^3$He with the
+exact internal correction and multi-soft photons, several hours in Python).
+
+\section{Comparing complete runs by hand}
+
+\begin{enumerate}
+\item Write a control file for the Fortran (or convert a run file in the other direction
+  by hand; \code{-{}-convert} shows the run file equivalent to a control file).
+\item Run the Fortran in a fresh directory with the data tables
+  (\file{fortran/build/rcslacpol control.file}).
+\item Run the Python on the same control file in another fresh directory; with a control
+  file it writes \file{test.out} and \file{test.top} in the working directory, as the
+  Fortran does (add \code{high} for the high-precision variant):
+\begin{shellcode}
+mkdir py_run && cd py_run && python -m rcslacpol ../control.file
+\end{shellcode}
+\item Compare \file{test.out} and \file{test.top}: \code{cmp} for identity, otherwise
+  \code{compare\_files} of \file{run\_legacy\_cases.py}, which expresses each difference in
+  units of the last printed digit.
+\end{enumerate}
+Remember the differences of chapter~\ref{ch:deviations}; in particular E155 results of
+the original 2012 executable cannot be reproduced by any current build (\bugref{B20}).
+
+\section{Comparing with the C++}
+
+The two translations accept the same run files and control files. For a direct
+comparison, run both on the same input with the table output and compare
+\file{results.txt} with \file{run\_toml\_cases.py}'s \code{compare\_tables}, or the
+legacy files with \code{cmp}: in every comparison made the files were identical
+(section~\ref{sec:val-cpp}).

@@ -1,0 +1,303 @@
+\chapter{The original Fortran program}\label{ch:original}
+
+This chapter describes the Fortran RCSLACPOL as it was received: its history, its files,
+which of them make up the working program, how one kinematic point is calculated, and the
+state shared between its routines. It is written so that the C++ can be understood without
+the Fortran source.
+
+\section{Origin}\label{sec:origin}
+
+RCSLACPOL was written by L.~Stuart at SLAC for the radiative corrections of the polarized
+deep-inelastic experiment E143, whose final paper describes the procedure
+\cite{E143:1998}. A note in the distribution (dated April 2000) says that the code is ``the
+result of work by Linda [Stuart], David Reyna, Sebastian Kuhn, Frank Wesselmann and
+probably others'' and that ``no documentation exists''; it points to the PhD dissertations
+of D.~Reyna and F.~Wesselmann for a description. The same note lists the changes made for
+E155 (1998--2000):
+\begin{itemize}
+\item the target material LiD (treated like ND$_3$);
+\item a new external-correction code selected by the switch \fort{IEXTERNAL} (2, the
+  default; 1 keeps the old one);
+\item the optional exponentiation of the soft-photon correction (``multi-soft photons'');
+\item the model R1998 for $R=\sigma_L/\sigma_T$ in place of R1990;
+\item the E155 target model of A.~Tobias (\fort{RLE155});
+\item and, in May 2000 (initials KAG), arbitrary spectrometer angles in $\theta$ and $\phi$
+  and arbitrary target-polarization directions, for E155x.
+\end{itemize}
+Later the program was used for the CLAS EG1 experiments at Jefferson Lab: target models for
+EG1a and EG1b were added (\file{integ1.f}, \file{rleg1.f}, \file{integ1b.f},
+\file{rleg1b.f}), and the structure-function layer was rewritten between 2007 and 2012
+(\file{newSFs.f}): the Christy--Bosted 2009 fits of $F_1$ and $F_2$ \cite{ChristyBosted:2010,BostedChristy:2008},
+tables of the resonance asymmetries $A_1$ and $A_2$, fits of the deep-inelastic $A_1$ of
+the proton and the neutron (\file{sek\_me.f}), and a Fermi-smearing model for the
+deuteron (\file{DSFs.f}, \file{Yoni.f}) following Kahn, Melnitchouk and Kulagin
+\cite{KahnMelnitchouk:2009}. Comments in the code are signed LMS, FRW, SEK (or CSK) and
+KAG.
+
+The physics is that of the Physics manual: the internal correction follows Kukhto and
+Shumeiko \cite{KukhtoShumeiko:1983}, built on the covariant method of Bardin and Shumeiko
+\cite{BardinShumeiko:1977}; the external correction follows Tsai \cite{Tsai:1974} and Mo and
+Tsai \cite{MoTsai:1969}.
+
+\section{The distribution and the 2012 configuration}\label{sec:distribution}
+
+The distribution contains 136 files: Fortran sources, include files, data tables, a
+control file, a kinematics file, two reference output files, shell scripts, a build file
+(\file{Makefile}), a prebuilt library and a prebuilt executable. The executable was built
+on 16 April 2012 with gcc~4.6.1; the newest source files carry the same date. Four more
+files were received next to the distribution (\file{DSFs.f}, \file{models.f},
+\file{newSFs.f}, \file{Yoni.f}); they are discussed in section~\ref{sec:variants}.
+
+\paragraph{The working program} The build file compiles a list of object files into a
+library and links it with the main program. Not everything that is linked is used:
+an analysis of the linked program (the linker's removal of unreferenced code, checked
+against the call statements) shows which routines can actually be reached from the main
+program. Table~\ref{tab:files} lists the files that make up the working program; all of
+them were translated.
+
+\begin{longtable}{@{}>{\raggedright}p{0.24\linewidth}>{\raggedright\arraybackslash}p{0.70\linewidth}@{}}
+\caption{The Fortran files of the working program (2012 configuration). All were
+translated. Line counts include comments.}\label{tab:files}\\
+\toprule
+File (lines) & Content\\\midrule\endfirsthead
+\toprule File (lines) & Content\\\midrule\endhead
+\bottomrule\endfoot
+\multicolumn{2}{@{}l}{\textit{Main program and target integration}}\\
+\file{rcslacpol.f} (751) & main program: reads the control file and the kinematics, loops
+  over the points, writes the output; target integrations for fixed radiators
+  (\fort{INTSIMPLE}, E80/E130), E142 (\fort{INTE142}) and E154 (\fort{INTE154}); the
+  external-correction dispatcher \fort{RADCROSS}\\
+\file{inte143.f} (397) & E143 target: vertex averaging \fort{INTE143} and the radiator
+  model \fort{RLE143}\\
+\file{inte155.f}, \file{rle155.f} (195, 877) & E155/E155x target: \fort{INTE155} and the
+  radiator model \fort{RLE155} (A.~Tobias)\\
+\file{integ1.f}, \file{rleg1.f} (165, 483) & CLAS EG1a target: \fort{INTEG1}, \fort{RLEG1}\\
+\file{integ1b.f}, \file{rleg1b.f} (165, 493) & CLAS EG1b target: \fort{INTEG1B}, \fort{RLEG1B}\\[3pt]
+\multicolumn{2}{@{}l}{\textit{Radiative corrections}}\\
+\file{sigmarNEW.f} (1217) & internal correction: \fort{SIGMAR} and its 18 helper
+  routines (Born cross section, vertex and vacuum-polarization correction, inelastic,
+  elastic and quasi-elastic radiative tails)\\
+\file{externnew.f} (485) & external correction, new code (\fort{IEXTERNAL} = 2):
+  \fort{EXTERN1NEW}, \fort{EXTERN2NEW} and their integrands\\
+\file{extern.f} (496) & external correction, old code (\fort{IEXTERNAL} = 1):
+  \fort{EXTERN1}, \fort{EXTERN2}\\
+\file{eloss\_prob.f} (242) & bremsstrahlung energy-loss probability, the bremsstrahlung
+  spectrum, the beam depolarization, a Gamma function\\
+\file{util\_opt3.f} (1192) & numerical integration: adaptive Simpson (\fort{QUADMO1--4})
+  and Runge--Kutta (\fort{ODEINT\_EX1})\\[3pt]
+\multicolumn{2}{@{}l}{\textit{Structure functions (the 2012 model layer)}}\\
+\file{newSFs.f} (1442) & the model interface used by the RC: \fort{INELnew},
+  \fort{ELASnew}, and the models behind them (\fort{F1F2new}, \fort{G1G2new},
+  \fort{G1G2DIS}, \fort{A1new}, \fort{G2TW3new}, form factors, Pauli suppression)\\
+\file{DSFs.f}, \file{Yoni.f} (54, 352) & deuteron: smeared proton plus smeared neutron\\
+\file{sek\_me.f} (189) & fits of the deep-inelastic $A_1$ of proton and neutron with their
+  error matrices\\
+\file{F1F209.f}, \file{f1f209\_dr.f} (1682, 1795) & Christy--Bosted 2009 fits of $F_1$,
+  $F_2$, inelastic and quasi-elastic, in two variants\\
+\file{f2allm.f} (286) & ALLM fit of the proton total cross section\\
+\file{r1998.f}, \file{rdcorr.f} (167, 31) & $R=\sigma_L/\sigma_T$ (R1998) and the
+  deuteron correction of $R$\\[3pt]
+\multicolumn{2}{@{}l}{\textit{Include files (shared declarations)}}\\
+\file{radcon.inc}, \file{instruct.inc}, \file{radvarfix.inc}, \file{radvar.inc},
+\file{prinplot.inc} & physical constants; the switches of the control file; the
+  kinematics of the point; the integration variables; the result arrays\\
+\end{longtable}
+
+\paragraph{Linked but never reached} In the 2012 configuration the following files are
+compiled and linked but no routine in them can be reached from the main program, so they
+were not translated: the old model layer \file{models.f} (structure functions and
+asymmetries of the 1990s: \fort{F2NMC}, \fort{A1MOD}, \fort{G1G2RES}, \ldots; it is not
+even in the distribution, a script copies it from a sibling directory), \file{frw\_fit.f},
+\file{sek\_fit.f}, \file{sek\_nce.f}, \file{RRicco.f}, \file{F1F2IN06.f}, \file{resmod.f},
+\file{H2HallC.f}, \file{christy.f}, \file{h2model\_thia.f}, \file{i\_d2\_model.f} and
+\file{plotrad.f} (a plotting routine called only by another main program). The build
+file also lists two objects, \file{sf} and \file{sf\_cc}, whose sources do not exist and
+which nothing references.
+
+\paragraph{Other programs} \file{rcslacint.f} is an older main program for the internal
+correction only, \file{radlentest.f} a ten-line test of a radiator model. Neither was
+translated.
+
+\section{Variants of the same file}\label{sec:variants}
+
+Several files exist in more than one version. The translation follows the version that
+the build file actually uses:
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.27\linewidth}>{\raggedright}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.35\linewidth}@{}}
+\toprule
+Used (translated) & Not used & Difference\\\midrule
+\file{sigmarNEW.f} & \file{sigmar.f} & older internal correction (before the 2012 model layer)\\
+\file{externnew.f}, \file{extern.f} & \file{externnewSEK.f} & a later variant (September 2012), not linked\\
+\file{DSFs.f}, \file{Yoni.f} & \file{DSFs\_old.f}, \file{Yoni\_old.f} & 2011 versions\\
+\file{newSFs.f} (2012) & \file{newSFs.f} (2021, received separately) & see below\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The four files received next to the distribution are:
+\begin{itemize}
+\item \file{newSFs.f}, a 2021 version that adds further structure-function and
+  asymmetry fits. It calls routines that are not available (\fort{SF21}, \fort{SEK\_2021},
+  \fort{F1F2IN07}, \fort{F1F2QE07}), so it cannot be built, and was not translated. It also
+  contains an I/O defect (\bugref{B19}).
+\item \file{models.f}, identical to the old model layer except for one loop bound; never
+  reached.
+\item \file{Yoni.f}, which differs from the 2012 version only by moving an \code{OPEN}
+  statement of a diagnostic output file before its first use. The C++ does not write that
+  file, so the difference does not matter.
+\item \file{DSFs.f}, identical to \file{DSFs\_old.f}.
+\end{itemize}
+
+\section{The input}\label{sec:fortran-input}
+
+The program reads three kinds of input:
+\begin{description}
+\item[The control file] (\file{rcslacpol.file}) holds 26 settings, read by record
+  position: blocks of comment lines are skipped by counting lines, so an extra comment
+  line shifts every later value (\bugref{B47}). The settings choose what to calculate
+  (internal correction exact or peaking, external correction full or peaking, polarized
+  and/or unpolarized, radiative tails on or off), the target, the experiment, the
+  polarization direction, the models (by integer codes such as \fort{SFchoice},
+  \fort{AsymChoice}, \fort{IA1}, \fort{IPOL}) and the names of the input and output
+  files. Five of the 26 settings have no effect in the 2012 code, and the in-file
+  comments of three of them describe values that the 2012 code no longer implements
+  (\bugref{B47}, \bugref{B05}--\bugref{B07}). The User manual (chapter on the legacy
+  control file) lists all settings and their equivalents in the new run file.
+\item[The kinematics file] holds one point per line: beam energy $E$, scattered energy
+  $E'$, angle $\theta$ and the cut $x_\text{cut}$ used to separate the radiative tails
+  (fixed-format \code{(3D10.3,D10.4)}, rcslacpol.f:243; for arbitrary polarization also the
+  azimuth of the scattered electron).
+\item[The model tables] 19 data files read by the structure-function routines: the
+  resonance asymmetry tables, the deep-inelastic $A_1$ fits and their error matrices, the
+  deuteron smearing functions, the quasi-elastic peak positions, and the ALLM parameters.
+  The User manual (appendix on the data tables) describes them.
+\end{description}
+
+\section{Flow of one kinematic point}\label{sec:flow}
+
+Figure~\ref{fig:callgraph} shows the calls made for one kinematic point. In words:
+\begin{enumerate}
+\item The main program reads the point and, according to the \fort{EXPERIMENT} setting,
+  calls one \emph{target integration} (\fort{INTSIMPLE}, \fort{INTE142}, \fort{INTE143},
+  \fort{INTE154}, \fort{INTE155}, \fort{INTEG1}, \fort{INTEG1B}). If the experiment name is
+  not one of these, nothing at all is calculated for the point (\bugref{B43}).
+\item The target integration first calls the internal correction \fort{SIGMAR} at the
+  point, which fills the Born cross section, the radiative tails and the internally
+  radiated cross section of the point. Then it samples interaction vertices in the target
+  (a single central vertex, steps along the beam, or a grid in $z$, $r$ and $\phi$,
+  depending on the mode \fort{TMOD}). For each vertex the \emph{radiator model}
+  (\fort{RLE143}, \fort{RLE155}, \fort{RLEG1}, \fort{RLEG1B}) gives the material before and
+  after the vertex, $t_b$ and $t_a$ in radiation lengths, and \fort{RADCROSS} computes the
+  fully radiated cross section for those thicknesses. The results are averaged over the
+  vertices.
+\item \fort{RADCROSS} calls the external correction (\fort{EXTERN2NEW} if $t_b>0$, else
+  \fort{EXTERN1NEW}; or the old \fort{EXTERN2}, \fort{EXTERN1}) three times: unpolarized,
+  unpolarized without the elastic and quasi-elastic tails (for the dilution $f_\text{rc}$),
+  and polarized.
+\item The external correction folds the internally radiated cross section with the
+  probability of energy loss by bremsstrahlung before and after the vertex
+  (\fort{ELOSS\_PROB}, \fort{BREMS}). It calls \fort{SIGMAR} at shifted beam and
+  scattered energies, many times per point.
+\item \fort{SIGMAR} computes the Born cross section (\fort{SIG0}), the vertex and
+  vacuum-polarization correction (\fort{DELTAVR}), the inelastic radiative tail by a
+  two-dimensional integral over the hadronic mass $M_X^2$ and the momentum transfer $t$
+  (\fort{SIGRF}, or \fort{SIGRF\_FAST} in the peaking approximation), and the elastic and
+  quasi-elastic tails by an integral over $t$ (\fort{SIGRN}).
+\item The integrands need the structure functions of the target at each integration
+  point: \fort{INELnew} gives $W_1$, $W_2$, $G_1$, $G_2$ of the continuum, \fort{ELASnew}
+  those of the elastic and quasi-elastic peaks. Behind them sit the model routines:
+  Christy--Bosted $F_1$, $F_2$, the resonance and deep-inelastic asymmetries, the
+  deuteron smearing, the form factors.
+\item The results of the point are stored in the result arrays (\file{prinplot.inc}) and
+  written to the output files \file{test.out} and \file{test.top}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.97,transform shape,
+  box/.style={draw=rcaccent,fill=rcnotebg,rounded corners=2pt,font=\sffamily\scriptsize,
+    align=center,inner sep=3pt,minimum height=7mm},
+  data/.style={draw=rcgrey,fill=rcfortbg,font=\sffamily\scriptsize,align=center,inner sep=3pt},
+  arr/.style={-{Stealth[length=2mm]},rcaccent,thick},
+  lab/.style={font=\sffamily\tiny,text=rcgrey,align=left},
+  node distance=6mm and 6mm]
+\node[box] (main) {\textbf{RCSLACPOL} (main program)\\control file, kinematics, output};
+\node[box,below=of main] (int) {target integration\\INTSIMPLE, INTE142, INTE143, INTE154,\\INTE155, INTEG1, INTEG1B};
+\node[box,right=12mm of int] (rle) {radiator model\\RLE143, RLE155, RLEG1, RLEG1B\\$\to t_b,\ t_a$ per vertex};
+\node[box,below=of int] (radx) {RADCROSS\\(per vertex: unpolarized,\\no tails, polarized)};
+\node[box,below=of radx] (ext) {external correction\\EXTERN1NEW, EXTERN2NEW\\(or EXTERN1, EXTERN2)};
+\node[box,right=12mm of ext] (eloss) {ELOSS\_PROB, BREMS,\\DEPOLARIZATION\\QUADMO3/4 or ODEINT\_EX1};
+\node[box,below=of ext] (sigmar) {\textbf{SIGMAR} internal correction\\GETREADY, DELTAVR, SIG0,\\SIGRF / SIGRF\_FAST, SIGRN};
+\node[box,right=12mm of sigmar] (quad) {QUADMO1/2\\(adaptive Simpson)};
+\node[box,below=of sigmar] (sf) {INELnew, ELASnew\\(structure functions of the target)};
+\node[box,below=8mm of sf,minimum width=0.92\linewidth] (models) {F1F2new, G1G2new, G1G2DIS, A1new $\to$ sek\_me, G2TW3new, DSFs $\to$ Yoni,\\
+  F1F2IN09 / F1F2QE09 (and dr variants), SIGMATOT\_PARAM, R1998, rdcorr, NewFORM, FFDnew, FFHE3new, PAULI\_SUPPnew};
+\node[data,left=10mm of sigmar] (pp) {result arrays\\(prinplot.inc)\\$\to$ test.out,\\test.top};
+\draw[arr] (main) -- (int);
+\draw[arr] (int) -- (rle);
+\draw[arr] (int) -- (radx);
+\draw[arr] (radx) -- (ext);
+\draw[arr] (ext) -- (eloss);
+\draw[arr] (ext) -- node[lab,left]{at shifted\\$E$, $E'$} (sigmar);
+\draw[arr] (sigmar) -- (quad);
+\draw[arr] (sigmar) -- (sf);
+\draw[arr] (sf) -- (models);
+\draw[arr,dashed] (int.west) to[out=200,in=160] node[lab,left,pos=0.3]{at the\\point} (sigmar.west);
+\draw[arr,rcgrey] (sigmar) -- (pp);
+\end{tikzpicture}
+\caption{Calls made by the Fortran RCSLACPOL for one kinematic point. Boxes are routines
+or groups of routines; arrows go from the caller to the routine it calls. The C++ has
+the same structure (chapter~\ref{ch:map}).}
+\label{fig:callgraph}
+\end{figure}
+
+\section{Shared state}\label{sec:sharedstate}
+
+The routines communicate less through their arguments than through \emph{COMMON blocks},
+named areas of memory that every routine declaring them can read and write
+(appendix~\ref{app:fortran}). There are 21 of them in the working program. The most
+important:
+\begin{description}
+\item[\fort{/INSTRUCTL/}, \fort{/INSTRUCTI/}, \fort{/INSTRUCTC/}] the switches and model
+  codes of the control file, read by almost every routine;
+\item[\fort{/RADCONST/}] target and lepton masses, $\alpha/\pi$, the pion threshold, the
+  integration accuracy;
+\item[\fort{/RADVARFIX2/}, \fort{/RADVARFIX3/}] the kinematics and invariants of the current
+  point, set by \fort{SIGMAR};
+\item[\fort{/RADVAR/}] the current integration variables ($M_X^2$, $t$) and the auxiliary
+  functions of the Kukhto--Shumeiko formulas;
+\item[\fort{/PRINPLOT/}] the result arrays, one entry per kinematic point; entry 500 is a
+  scratch slot used while the external correction calls \fort{SIGMAR} (\bugref{B45});
+\item[\fort{/KINLIST/}, \fort{/KINLIST2/}, \fort{/KINLIST3/}] the arguments of the
+  external-correction integrands, which the integrators cannot pass through their call
+  interface.
+\end{description}
+Chapter~\ref{ch:map} lists all of them with their C++ replacement.
+
+Besides the COMMON blocks, the program relies on \emph{static local variables}: it is
+compiled with \code{-fno-automatic}, so every local variable of every routine keeps its
+value from one call to the next. The code depends on this in many places: tables are read
+on the first call only; integrands remember their last argument and value; several
+routines use a value computed at the previous call when a branch does not set it
+(\bugref{B15}, \bugref{B16}, \bugref{B27}, \bugref{B32}, \bugref{B38}). Without
+\code{-fno-automatic} the program gives different results. This is why the order in which
+the kinematic points are calculated matters, in the Fortran and in the faithful parts of
+the C++.
+
+\section{The output}\label{sec:fortran-output}
+
+The program writes two text files with fixed-width numbers: \file{test.out}, one line per
+point with the kinematics, the asymmetries, the corrections and $f_\text{rc}$, followed by
+a footer that explains the columns; and \file{test.top}, one line per point with the cross
+sections (Born, tails, internally and fully radiated). A ``high'' option writes a third
+file with more digits. The C++ reproduces these files byte for byte on request (format
+\code{legacy}); the User manual describes them.
+
+\section{Reference outputs in the distribution}\label{sec:archived}
+
+The distribution contains output files \file{test.out} and \file{test.top} dated July
+2011. Neither the 2012 executable nor a new build of the 2012 sources reproduces them: the
+Born cross section is zero in them and the elastic tail differs by up to 6.3\,\%. They
+were made with an earlier state of the code (the sources were modified between December
+2011 and April 2012) and were therefore not used for the validation. The reference was
+established as described in section~\ref{sec:oracle}.

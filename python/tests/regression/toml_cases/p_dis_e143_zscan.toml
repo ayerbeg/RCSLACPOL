@@ -1,0 +1,11 @@
+# Regression case: proton (NH3), DIS, E143 radiators averaged over 10 vertices along the target.
+[run]
+title = "regression: NH3 DIS E143 z_scan"
+output_formats = ["table"]
+[target]
+material = "NH3"
+[geometry]
+model = "E143"
+vertex_sampling = "z_scan"
+[kinematics]
+points = [[9.7, 3.0, 4.5], [9.7, 7.0, 4.5], [9.7, 5.0, 7.0]]

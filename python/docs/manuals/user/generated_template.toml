@@ -1,0 +1,227 @@
+# RCSLACPOL run file (TOML format).
+#   [section]         starts a group of settings
+#   key = value       text in "quotes", numbers like 0.99 or 1e-4, true/false,
+#                     lists in [ ... ];  everything after '#' is a comment.
+# Active lines are the settings most runs need.  Lines '# key = value' show the
+# other settings at their default value: remove the '#' to change one.
+# Each setting is described above it; [legacy: X] = name in the old control file.
+# Run with:  python -m rcslacpol this_file.toml   (--set section.key=value overrides a setting)
+
+[run]
+# free text written into every output file
+title = ""
+
+# directory for all output files (created if needed)
+output_dir = "."
+
+# files to write: table = results.txt (aligned columns), csv = results.csv,
+# pdf = rc_plots.pdf (matplotlib), root = results.root (TTree, needs the uproot package),
+# legacy = test.out/test.top as the Fortran, legacy_high = <legacy_out_file>.high.
+# Every run also writes run_info.toml (configuration + provenance).
+#   allowed: table | csv | root | pdf | legacy | legacy_high
+output_formats = ["table", "pdf"]
+
+# directory with the model tables (*.dat, *.ful, F2ALLM07.inp*);
+# "" = environment variable RCSLACPOL_DATA, else the current directory if it holds
+# the tables, else the data/ folder of the package
+# data_dir = ""
+
+# replace existing output files (otherwise the run stops)
+# overwrite = false
+
+# file name of the legacy main table
+#   [legacy: FILENAME2]
+# legacy_out_file = "test.out"
+
+# file name of the legacy cross-section table
+#   [legacy: FILENAME3]
+# legacy_top_file = "test.top"
+
+# abscissa of the plots in rc_plots.pdf;
+# auto = W if most points have W < 2 GeV (resonance region), else x
+#   allowed: auto | x | W
+# plot_x_axis = "auto"
+
+[target]
+# polarized target (NH3 = proton, ND3/LiD = deuteron, 3He, neutron)
+#   allowed: NH3 | ND3 | LiD | 3He | neutron
+#   [legacy: TARG]
+material = "NH3"
+
+# direction of the target polarization
+#   allowed: longitudinal | transverse | arbitrary
+#   [legacy: POLTYPE]
+polarization = "longitudinal"
+
+# polarization 'arbitrary': angle of the spin to the beam [deg]
+#   [legacy: TS_ALPHA]
+# spin_polar_deg = 0.0
+
+# polarization 'arbitrary': azimuth of the spin [deg]
+#   [legacy: TS_BETA]
+# spin_azimuth_deg = 0.0
+
+# Fermi momentum k_F of the nucleus, used by quasielastic_suppression = tsai, deforest and
+# van_orden (ND3, LiD, 3He); with k_F = 0, tsai and deforest suppress nothing.
+# The Fortran control file suggests 0.050 for ND3 and 0.170 for 3He ("guesses")
+#   [legacy: PFERMI]
+# fermi_momentum_GeV = 0.0
+
+[geometry]
+# target + spectrometer material model giving the radiator thicknesses t_b, t_a;
+# fixed = use t_before_X0, t_after_X0 below; none = no calculation at all (B43)
+#   allowed: E80 | E130 | E142 | E143 | E154 | E155 | EG1a | EG1b | fixed | none
+#   [legacy: EXPERIMENT]
+model = "EG1b"
+
+# E143, E155, EG1a, EG1b: vertex at the target centre, 10 steps along z, raster disc,
+# or z steps x raster (the radiated cross sections are averaged over the vertices)
+#   allowed: center | z_scan | raster | z_scan_raster
+#   [legacy: EXPERIMENT(6:6)]
+vertex_sampling = "center"
+
+# model 'fixed': radiator before the vertex [radiation lengths]
+# t_before_X0 = 0.0
+
+# model 'fixed': radiator after the vertex [radiation lengths]
+# t_after_X0 = 0.0
+
+# model 'fixed': Z of the radiator used in the external RC
+# radiator_Z = 7.0
+
+[radiative_correction]
+# internal RC: peaking approximation (Kukhto-Shumeiko Eq. 27) or exact (Eq. 14)
+#   allowed: peaking | exact
+#   [legacy: INTPEAKING]
+internal = "peaking"
+
+# external RC: peaking approximation or full integration (full is ~100x slower)
+#   allowed: peaking | full
+#   [legacy: EXTPEAKING]
+external = "peaking"
+
+# external-RC code: externnew.f (nominal) or the older extern.f
+#   allowed: externnew | extern
+#   [legacy: IEXTERNAL]
+# external_code = "externnew"
+
+# exponentiate multiple soft-photon emission
+#   [legacy: MULTISOFT]
+# multi_soft_photons = false
+
+# include the beam depolarization by bremsstrahlung in the external RC
+#   [legacy: DEPOL (fixed)]
+# beam_depolarization = true
+
+# radiative dilution f_rc: radiation from x' > x_cut counts as tail;
+# x_cut >= 1 skips f_rc (per-point value possible in the kinematics table)
+#   [legacy: XCUT (kinematics file)]
+# x_cut = 0.99
+
+[models]
+# F1, F2: Christy-Bosted 2009 with the resonance R table, without it, or the 'dr' version
+#   allowed: CB09 | CB09_noRtable | CB09_dr
+#   [legacy: SFchoice]
+unpolarized = "CB09"
+
+# systematic variation of F1/F2: F2 + its error, or R - its error
+#   allowed: nominal | F2_error | R_error
+#   [legacy: SFchoice]
+# unpolarized_variation = "nominal"
+
+# suppress the resonance region in F1/F2
+#   [legacy: NORES]
+# suppress_resonances = false
+
+# resonance A1/A2 from column 3 (nominal) or the alternative columns 1, 2 of resa*_fit_final.dat
+#   allowed: nominal | A1_column2 | A1_column1 | A2_column2 | A2_column1
+#   [legacy: AsymChoice]
+# resonance_asymmetry = "nominal"
+
+# DIS A1 fit (sek_me: Teama/Guler/Kuhn)
+#   allowed: sek_me
+#   [legacy: IA1]
+dis_A1 = "sek_me"
+
+# one-sigma variation of the DIS A1 fit
+#   allowed: nominal | plus_1sigma | minus_1sigma
+#   [legacy: IA1]
+# dis_A1_variation = "nominal"
+
+# g2 (A2) in the DIS region
+#   allowed: wandzura_wilczek | ww_plus_twist3 | ww_plus_twist3_q2 | zero | A2_zero | A_perp_zero | soffer_limit
+#   [legacy: IPOL]
+g2 = "wandzura_wilczek"
+
+# Pauli suppression of the quasi-elastic peak
+#   allowed: stein | tsai | deforest | van_orden | none
+#   [legacy: IPAULI]
+quasielastic_suppression = "tsai"
+
+[systematics]
+# factor on t_b and t_a (TARGNEG = 0.95, TARGPOS = 1.05)
+#   [legacy: TARGNEG/TARGPOS]
+# radiator_scale = 1.0
+
+# soft cut Delta of the external RC [GeV]
+#   [legacy: DELTEST (0.05)]
+# external_soft_cut_GeV = 0.01
+
+# > 0: Z used in the external RC instead of the geometry's
+#   [legacy: ZTEST (1)]
+# external_Z = 0.0
+
+[numerics]
+# relative accuracy of the internal-RC integrals (adaptive Simpson: inelastic and
+# elastic tails).  Original value 1e-4 ("DO NOT CHANGE").  Smaller values are slower
+# but more accurate.  The external-RC integrals have fixed tolerances
+#   [legacy: EPS]
+# integration_tolerance = 0.0001
+
+# not used: kept for the legacy control-file format (the older external code
+# has a fixed first Runge-Kutta step of 0.01)
+#   [legacy: H1]
+# ode_first_step = 0.01
+
+# not used: kept for the legacy control-file format (fixed 1e-30)
+#   [legacy: HMIN]
+# ode_min_step = 1e-30
+
+[fixes]
+# corrections of defects of the original code to switch on (defect ids of the Translation guide:
+# B02 B03 B18 B22 B23 B25 B26 B28 B32 B33 B38, or "all"); [] = original behaviour.
+# On the command line: --fix=ID
+# enable = []
+
+[kinematics]
+# kinematics table: columns named in the first '#' line, e.g.
+#   # E_GeV  Eprime_GeV  theta_deg  [x_cut]  [phi_deg]
+# or (E_GeV, x, Q2_GeV2), (E_GeV, W_GeV, Q2_GeV2), (E_GeV, theta_deg, x or W_GeV);
+# or a legacy fixed-column kine.dat
+#   [legacy: FILENAME1]
+file = "kinematics.dat"
+
+# auto = table if the file starts with '#', else legacy
+#   allowed: auto | table | legacy
+# format = "auto"
+
+# instead of a file: list of [E_GeV, Eprime_GeV, theta_deg] or [E, E', theta, x_cut]
+# points = [[5.7, 2.0, 15.0], [5.7, 2.5, 15.0]]
+
+[kinematics.grid]
+# instead of a file: grid of all combinations, e.g.
+# beam_energy_GeV = [5.7], theta_deg = [15.0, 20.0],
+# x = {from = 0.1, to = 0.9, step = 0.05}   (or Eprime_GeV, or W_GeV)
+# beam_energy_GeV = []
+
+# scattering angles [deg]
+# theta_deg = []
+
+# scattered energies [GeV]
+# Eprime_GeV = []
+
+# Bjorken x values
+# x = []
+
+# invariant masses W [GeV]
+# W_GeV = []

@@ -1,0 +1,29 @@
+# Example 2 -- proton target in the deep-inelastic region, kinematics from a table.
+# SLAC E143-like kinematics (9.7 GeV beam, spectrometers at 4.5 and 7 deg) on NH3 with the
+# E143 target and beam-line radiators.  The kinematic points are read from
+# e143_kinematics.dat (columns E_GeV, Eprime_GeV, theta_deg).
+# Run:   python -m rcslacpol e143_nh3.toml            (about 10 s)
+
+[run]
+title          = "E143-like NH3, DIS, longitudinal"
+output_dir     = "e143_out"
+output_formats = ["table", "csv"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model           = "E143"
+vertex_sampling = "center"
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+x_cut    = 0.99                 # radiation from x' > 0.99 is counted as tail in f_rc
+
+[models]
+g2 = "wandzura_wilczek"
+
+[kinematics]
+file = "e143_kinematics.dat"

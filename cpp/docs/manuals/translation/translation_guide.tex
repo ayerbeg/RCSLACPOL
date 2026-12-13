@@ -1,0 +1,40 @@
+\documentclass[11pt,a4paper,twoside,openany]{book}
+\usepackage{rcslacpol-doc}
+\usepackage{pdflscape}
+\renewcommand{\rcbooktitle}{RCSLACPOL \textperiodcentered{} Translation guide}
+\hypersetup{pdftitle={RCSLACPOL C++ - Translation guide}}
+% defect classes and C++ treatment, used in the catalogue tables
+\newcommand{\cls}[1]{\textsf{\scriptsize\bfseries #1}}
+\newcommand{\trt}[1]{\textsf{\scriptsize\bfseries\color{rcaccent}#1}}
+
+\begin{document}
+\frontmatter
+\rctitlepage{Translation guide}{From the Fortran RCSLACPOL to \texttt{rcslacpol\_cpp}}{%
+This guide records how the Fortran program RCSLACPOL (2012 configuration) was translated
+into C++, how every step was proved against the Fortran, and what was found on the way.
+It describes the original program well enough that its source is not needed: its files,
+flow, shared state and numerical habits. It gives the map from each Fortran routine to its
+C++ replacement, the C++ conventions, and the validation evidence with its numbers.
+Its last part is the catalogue of the defects of the Fortran code (bugs, typos, dormant
+code, design hazards), each with its location, its effect and what the C++ does with it,
+followed by the measured effect of the selectable corrections and the list of places where
+the C++ deliberately behaves differently.}
+\tableofcontents
+\mainmatter
+\input{ch01_introduction}
+\input{ch02_original}
+\input{ch03_method}
+\input{ch04_style}
+\input{ch05_map}
+\input{ch06_numerics}
+\input{ch07_validation}
+\input{ch08_defects}
+\input{ch09_fixes}
+\input{ch10_deviations}
+\appendix
+\input{appA_fortran}
+\input{appB_compare}
+\backmatter
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

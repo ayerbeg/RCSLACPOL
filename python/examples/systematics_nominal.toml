@@ -1,0 +1,19 @@
+# Example 6 -- nominal settings for the RC systematic-error study (run_systematics.py).
+# Proton (NH3), E143-like DIS kinematics at 7 deg.  run_systematics.py runs this file
+# once as it is and once per model variation (--set on the command line) and tabulates
+# the change of the RC quantities.
+
+[run]
+title          = "RC systematics, E143-like NH3 at 7 deg"
+output_dir     = "syst_out/nominal"
+output_formats = ["table"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model = "E143"
+
+[kinematics]
+points = [[9.7, 3.0, 7.0], [9.7, 5.0, 7.0], [9.7, 7.0, 7.0]]

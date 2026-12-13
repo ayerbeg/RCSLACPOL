@@ -1,0 +1,153 @@
+\chapter{Installation}
+\label{ch:install}
+
+\section{Requirements}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Component} & \textsf{\bfseries Needed for} & \textsf{\bfseries Notes}\\
+\midrule
+Python $\geq3.11$ & everything & developed and tested with Python 3.14 on Linux x86-64;
+  3.11 is needed for the standard TOML reader \code{tomllib}\\
+NumPy & everything & any recent version\\
+matplotlib & output format \key{pdf} & optional; without it the default output is the
+  text table only\\
+uproot & output format \key{root} & optional (\code{pip install uproot}); writes a ROOT
+  file without needing ROOT itself\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Nothing has to be compiled, and no other library is needed (no CERNLIB, GSL or Boost): the
+numerical integrators of the original code are part of the package. The package runs
+wherever Python runs.
+
+\section{The distribution}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}p{0.25\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Path} & \textsf{\bfseries Content}\\
+\midrule
+README.md & short description\\
+pyproject.toml & package description for \code{pip}\\
+rcslacpol/ & the package: source code (Developer manual)\\
+rcslacpol/data/ & the model tables read at run time, with \file{README.md} describing each\\
+examples/ & complete examples (chapter~\ref{ch:examples})\\
+tests/ & regression tests with their reference results, and the tests against the Fortran\\
+docs/manuals/ & the LaTeX sources of the four manuals\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Using the package}
+
+There are two ways, and both give the same program.
+
+\paragraph{Without installation} Tell Python where the package is, and run it as a module:
+\begin{shellcode}
+$ export PYTHONPATH=/path/to/python          # the folder that contains rcslacpol/
+$ python -m rcslacpol --version
+rcslacpol (Python) 0.2.0 (Python translation of RCSLACPOL, 2012 configuration), Python 3.14.8
+\end{shellcode}
+This is the simplest way on a shared computer, and it is what the examples assume.
+
+\paragraph{With pip} Install it into a virtual environment (or with \code{pip install
+--user}):
+\begin{shellcode}
+$ python -m venv ~/venvs/rc && source ~/venvs/rc/bin/activate
+$ pip install "/path/to/python[plots]"       # with matplotlib; [plots,root] adds uproot
+$ rcslacpol-py --version                      # same as python -m rcslacpol
+\end{shellcode}
+\code{pip} copies the package with its model tables and installs the command
+\code{rcslacpol-py}. \code{pip install -e} (editable) leaves the sources where they are,
+which is convenient if you change them.
+
+\begin{rcnote}[Speed]
+The Python computes exactly what the C++ translation computes, 13 to 25 times more
+slowly in most configurations: 10--40\,s per kinematic point for the proton in the peaking
+approximation, a few minutes for the deuteron (table~\ref{tab:timing}). For many points or many systematic variations, run several runs in parallel
+(one process each, as the script of section~\ref{sec:ex6} does).
+\end{rcnote}
+
+\section{The model tables}
+\label{sec:data}
+
+The structure-function models read 19 text files at run time. They are in the directory
+\file{rcslacpol/data/} of the distribution, with a description of each in its
+\file{README.md}:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.50\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Files} & \textsf{\bfseries Content}\\
+\midrule
+\file{F2ALLM07.inp1}, \file{F2ALLM07.inp2} & parameters and covariance matrix of the
+  ALLM07 fit of $F_2^p$ (DIS)\\
+\file{resaR\_fit\_final.dat} & $R=\sigma_L/\sigma_T$ in the resonance region\\
+\file{resa1p\_fit\_final.dat}, \file{resa1n\_\ldots}, \file{resa2p\_\ldots}, \file{resa2n\_\ldots} &
+  $A_1$ and $A_2$ of proton and neutron in the resonance region\\
+\file{disa1p\_fit\_param.dat}, \file{disa1p\_fit\_error.dat} & DIS $A_1^p$ fit: parameters and
+  error matrix\\
+\file{disa1n\_fit\_param.dat}, \file{disa1n\_fit\_error.dat} & DIS $A_1^n$ fit (see the
+  warning below)\\
+\file{f00.ful}, \file{f11.ful}, \file{f12.ful}, \file{f21.ful}, \file{f22.ful}, \file{f90.ful},
+  \file{f99.ful}, \file{yelas.dat} & nucleon momentum distributions for the deuteron
+  (ND$_3$ and LiD only)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The program looks for the tables in this order:
+\begin{enumerate}
+\item the directory given by \key{run.data\_dir} in the run file;
+\item the directory in the environment variable \code{RCSLACPOL\_DATA};
+\item the current working directory, if it contains \file{F2ALLM07.inp1} (this is how the
+  original program worked);
+\item the \file{data/} directory of the package.
+\end{enumerate}
+Usually nothing has to be set. All tables needed for the chosen target are checked before
+the first point is computed; a missing table stops the run at once with its name. To use a
+modified table, copy the whole directory, change the file, and point \key{run.data\_dir} or
+\code{RCSLACPOL\_DATA} to the copy.
+
+\begin{rcwarn}[The neutron DIS $A_1$ fit is incomplete]
+The DIS $A_1$ parametrization has seven parameters, but the neutron files that survived
+from the original distribution contain only six (defect \bugref{B21}). The consequences:
+\begin{itemize}
+\item \textbf{Proton (NH$_3$):} none. The program prints a warning and computes normally;
+  the neutron fit does not enter proton results.
+\item \textbf{Deuteron, $^3$He, neutron:} the run stops with
+  \code{End of file reading \ldots disa1n\_fit\_param.dat} at the first point that needs
+  the neutron spin structure functions above $W=2$~GeV or $Q^2=10$~GeV$^2$. Because the
+  radiative integrals and the Fermi motion in the deuteron reach higher $W$ than the point
+  itself, this happens for the deuteron already from about $W=1.85$~GeV.
+\end{itemize}
+For these targets, DIS calculations need a valid seven-parameter neutron fit
+(\file{rcslacpol/data/README.md} describes the format).
+\end{rcwarn}
+
+\section{Checking the installation}
+\label{sec:tests}
+
+A first check takes a few seconds:
+\begin{shellcode}
+$ python -m rcslacpol --template check.toml && python -m rcslacpol --print-config check.toml
+\end{shellcode}
+The distribution also contains regression tests: complete runs of the program whose results
+are compared, number by number, with stored reference results. The eleven run-file cases
+cover proton, deuteron and $^3$He, the resonance region and DIS, and every radiator
+method; their references are the results of the C++ translation:
+\begin{shellcode}
+$ python tests/regression/run_toml_cases.py --jobs 4
+runs in tests/regression/runs/toml-20261213-072045
+d_res_eg1b                 834 s  identical
+...
+ALL CASES PASSED
+\end{shellcode}
+They take about 30 minutes on four cores. A difference larger than $10^{-5}$ relative in
+any number fails the test and prints the row and column. A second set runs the control
+files of the original Fortran program and compares the output files with those of the
+Fortran (\file{tests/regression/run\_legacy\_cases.py}, about 12 minutes on six cores for the
+quick set). Both use, for the deuteron and $^3$He DIS cases, a padded neutron $A_1$ fit that
+exists only for testing (\file{tests/data/README.md}).
+
+The next step is the quick start of chapter~\ref{ch:quick}.

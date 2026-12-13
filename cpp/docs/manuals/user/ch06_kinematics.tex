@@ -1,0 +1,139 @@
+\chapter{Kinematics}
+\label{ch:kin}
+
+For each point the calculation needs the beam energy $E$, the scattered energy $E'$ and
+the scattering angle $\theta$. Optionally a point carries its own $x_{\mathrm{cut}}$ (which
+defines $f_{\mathrm{rc}}$, section~\ref{sec:corrections}) and, for an arbitrarily polarized
+target, the azimuth $\phi$ of the scattered electron. Points given in other variables are
+converted with the nucleon mass $M=0.938272$~GeV and the relations of
+section~\ref{sec:kinvars}:
+\begin{equation}
+E'=\frac{MxE}{Mx+2E\sin^2(\theta/2)}\quad(\text{from }E,\theta,x),\qquad
+E'=\frac{M^2+2ME-W^2}{2M+4E\sin^2(\theta/2)}\quad(\text{from }E,\theta,W),
+\end{equation}
+and, from $(E,x,Q^2)$ or $(E,W,Q^2)$, $\nu=Q^2/(2Mx)$ or $\nu=(W^2-M^2+Q^2)/(2M)$,
+$E'=E-\nu$, $\sin^2(\theta/2)=Q^2/(4EE')$. Points are computed in the order given. A run
+can have at most 499 points (a limit inherited from the result arrays of the original
+program); split longer lists into several runs.
+
+There are four ways to give the points; exactly one must be used in a run file.
+
+\section{A kinematics table}
+
+A text file whose first comment line names the columns. Example
+(\file{examples/02\_proton\_dis/e143\_kinematics.dat}):
+\begin{plaincode}
+# E_GeV   Eprime_GeV   theta_deg
+# Kinematics table: the first comment line must contain only column names.
+# Spectrometer at 4.5 deg
+  9.7     3.0          4.5
+  9.7     5.0          4.5
+  9.7     7.0          4.5
+# Spectrometer at 7 deg
+  9.7     3.0          7.0
+  9.7     5.0          7.0
+  9.7     7.0          7.0
+\end{plaincode}
+and in the run file
+\begin{tomlcode}
+[kinematics]
+file = "e143_kinematics.dat"     # relative to the directory where the program is started
+\end{tomlcode}
+The rules:
+\begin{itemize}
+\item the first line starting with \code{\#} whose words are all known column names
+  defines the columns (the names may also be written in square brackets);
+\item later lines starting with \code{\#} are comments, as is everything after a \code{\#};
+  blank lines are ignored;
+\item each data line has one number per column, separated by blanks.
+\end{itemize}
+The accepted column sets are:
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textsf{\bfseries Columns} & \textsf{\bfseries Typical use}\\
+\midrule
+\code{E\_GeV Eprime\_GeV theta\_deg} & spectrometer settings as measured\\
+\code{E\_GeV x Q2\_GeV2} & DIS bins\\
+\code{E\_GeV W\_GeV Q2\_GeV2} & resonance-region bins\\
+\code{E\_GeV theta\_deg x} or \code{E\_GeV theta\_deg W\_GeV} & a fixed spectrometer angle\\
+\bottomrule
+\end{tabular}
+\end{center}
+Each set can be followed by the optional columns \code{x\_cut} (default:
+\key{radiative\_correction.x\_cut}) and \code{phi\_deg} (default 0; used only with
+\key{target.polarization = "arbitrary"}). An example with $x$ and $Q^2$ and a per-point
+$x_{\mathrm{cut}}$:
+\begin{plaincode}
+# E_GeV   x       Q2_GeV2   x_cut
+  5.7     0.20    1.00      0.99
+  5.7     0.35    1.50      0.90
+\end{plaincode}
+A malformed line, a missing column or an unphysical point (for example $E'\le0$ for the
+requested $x$ and $Q^2$) stops the run before any calculation, with the file name and line
+number:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+  = = = = =   E R R O R   = = = =
+  e143_kinematics.dat:7: E' <= 0
+\end{plaincode}
+
+\section{The legacy kinematics file}
+
+The fixed-column file of the original program, \file{kine.dat}, is read unchanged: two
+header lines, then one point per line with $E$, $E'$, $\theta$, $x_{\mathrm{cut}}$ and, for
+arbitrary polarization, $\phi$, in columns of 10 characters:
+\begin{plaincode}
+       E0        EP        TH       XCUT      PHI
+
+     1.700     1.294    25.281    0.9900     0.000
+     1.700     1.092    27.563    0.9900     0.000
+\end{plaincode}
+The format is recognised automatically because the file does not start with \code{\#}
+(\key{kinematics.format = "auto"}); it can also be forced with \code{"legacy"} or
+\code{"table"}.
+
+\section{Points in the run file}
+
+\begin{tomlcode}
+[kinematics]
+points = [[9.7, 3.0, 4.5], [9.7, 5.0, 4.5, 0.95]]   # [E, E', theta] or [E, E', theta, x_cut]
+\end{tomlcode}
+
+\section{A grid}
+
+Every combination of the listed values:
+\begin{tomlcode}
+[kinematics.grid]
+beam_energy_GeV = [4.2, 5.7]
+theta_deg       = [15.0, 20.0]
+x               = {from = 0.1, to = 0.9, step = 0.05}   # or Eprime_GeV, or W_GeV
+\end{tomlcode}
+gives $2\times2\times17=68$ points, ordered by beam energy, then angle, then $x$. A list can
+be written explicitly (\code{[1.23, 1.52, 1.70]}) or as a range
+\code{\{from, to, step\}}; the end value is included if it falls on the grid. Exactly one
+of \key{Eprime\_GeV}, \key{x}, \key{W\_GeV} must be given. A grid point that is unphysical
+stops the run.
+
+\section{Where the models are valid}
+\label{sec:validity}
+
+The program accepts any physical point, but the result is only as good as the models
+(\emph{Physics manual}):
+\begin{itemize}
+\item Below the pion threshold, $W<1.07$~GeV ($W^2<1.15$~GeV$^2$), the inelastic structure
+  functions of the proton are zero: $\sigma_\Born=0$, the asymmetries and $A_{\mathrm{rc}}$ are
+  not defined (written as \code{nan}) and $f_{\mathrm{rc}}=0$. Such points describe only the
+  radiative tails.
+\item In the resonance region ($W<2$~GeV) $F_1$ and $F_2$ come from the Christy--Bosted fit,
+  valid for $Q^2\lesssim10$~GeV$^2$, and $A_1$, $A_2$ from tables on a grid of 40 bins in
+  $Q^2$ (13 per decade, from 0.01 to 10~GeV$^2$) and of 10~MeV bins in $W$ (from 1.075 to
+  2.035~GeV). Above $Q^2=10$~GeV$^2$ the DIS fit is used instead; below
+  0.01~GeV$^2$ the values at the edge of the grid are used, with $A_2$ scaled by
+  $\sqrt{Q^2/0.01~\text{GeV}^2}$.
+\item In DIS ($W>2$~GeV) $F_2$ comes from ALLM07, $R$ from R1998 (fitted for $x\ge0.02$ and
+  $Q^2\ge0.3$~GeV$^2$) and $A_1$ from the DIS fit. For targets other than the proton, see
+  the warning of section~\ref{sec:data}.
+\item The radiative tails need the cross sections at all $W'$ below the $W$ of the point and
+  at $Q^2$ down to almost zero, so the models are used far outside the region of the point
+  itself.
+\end{itemize}

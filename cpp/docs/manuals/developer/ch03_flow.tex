@@ -1,0 +1,107 @@
+\chapter{How a run flows through the code}
+\label{ch:flow}
+
+\section{The run}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=rcaccent,fill=rcnotebg,rounded corners=2pt,align=center,font=\sffamily\small,
+              minimum width=3.4cm,minimum height=0.85cm},
+  io/.style={box,fill=rcwarnbg,draw=rcsecond},
+  arr/.style={-{Stealth[length=2.2mm]},thick,color=rcgrey},
+  node distance=0.55cm and 0.9cm]
+\node[box] (main) {\texttt{main()}\\ROOT writer, factories};
+\node[box,below=of main] (cli) {\texttt{command\_line()}\\argv $\to$ Options};
+\node[box,below=of cli] (run) {\texttt{run()}};
+\node[io,right=of run] (cfg) {\texttt{read\_run\_file()} or\\\texttt{read\_legacy\_control\_file()}\\$\to$ \texttt{RunConfig}};
+\node[io,right=of cli] (chk) {kinematics, tables,\\output files checked};
+\node[box,below=of run] (eng) {\texttt{Engine(cfg, data\_dir, model\_factory)}};
+\node[box,below=of eng] (loop) {for each point:\\\texttt{Engine::compute()}};
+\node[io,right=of loop] (wr) {\texttt{ResultWriter::write()}\\table, csv, root, legacy};
+\node[io,below=of loop] (end) {\texttt{end()}, \texttt{run\_info.toml}};
+\draw[arr] (main)--(cli); \draw[arr] (cli)--(run); \draw[arr] (run)--(cfg);
+\draw[arr] (cfg)--(chk); \draw[arr] (run)--(eng); \draw[arr] (eng)--(loop);
+\draw[arr] (loop)--(wr); \draw[arr] (loop)--(end);
+\end{tikzpicture}
+\caption{The program (\file{main.cpp}, \file{driver/program.cpp}).}
+\label{fig:run}
+\end{figure}
+
+\code{driver::run()} (figure~\ref{fig:run}) reads the configuration, checks everything that
+can be checked before the calculation (kinematics, model tables, writable output files),
+opens the writers, writes \file{run\_info.toml}, builds the \code{Engine} and loops over the
+points in input order. Errors before the first point stop the run with a message and exit
+code 1; nothing has been computed.
+
+\section{The objects of a run}
+
+The \code{Engine} constructor creates, in the order of the Fortran initialisation:
+\begin{enumerate}
+\item \code{Context} (\file{core/context.hpp}): the flags (model codes, switches), the run
+  constants and the selected fixes. Everything below holds a reference to it.
+\item the structure-function model: \code{models::StructureFunctions2012}, or the model
+  returned by the \code{ModelFactory} (chapter~\ref{ch:models});
+\item \code{rc::InternalRC}: Kukhto--Shumeiko internal RC. It owns the kinematics of the
+  current point (\code{point}) and the results table (\code{results}, rows 1--499 for the
+  points, row 500 as scratch for the external-RC calls, as in the Fortran);
+\item \code{rc::ExternalRC}: the external correction, which calls back the internal RC at
+  shifted energies;
+\item a \code{target::TargetIntegration}: the radiator model of the chosen geometry and the
+  vertex averaging.
+\end{enumerate}
+The model codes of the 2012 Fortran (\fort{IPOL}, \fort{SFchoice}, \ldots) are still the
+language between the configuration and the physics code: \code{io/run\_config.cpp}
+translates the typed settings into them (\code{legacy\_sf\_choice()} etc.), and with a
+legacy control file the raw codes are used unchanged.
+
+\section{One point}
+
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+Engine::compute(KinematicPoint {E, E', theta, x_cut, phi})
+  |- InternalRC::point <- kinematics                       (rcslacpol.f, loop over points)
+  |- TargetIntegration::integrate(n)                        (INTxxx)
+  |    |- internal_at_point(n): InternalRC::sigma_radiated  (SIGMAR at the point, row n)
+  |    |     Born (model: inelastic_structure_functions), delta_VR,
+  |    |     elastic / quasi-elastic tails (elastic_structure_functions),
+  |    |     inelastic tail (2-D integral over the model, adaptive Simpson)
+  |    |- for each vertex: radiator model -> t_before, t_after
+  |    |     fully_radiated(t_b, t_a)                        (RADCROSS)
+  |    |       ExternalRC: fold sigma_int(E_s, E_p) with the energy-loss spectra
+  |    |       (calls SIGMAR again at shifted energies, scratch row 500)
+  |    |- average over vertices -> results row n
+  |- f_rc, A_rc, deltas, status -> output::PointResult
+\end{plaincode}
+
+\begin{rcwarn}[Points depend on their predecessors]
+As in the Fortran, state carries over from one point to the next: tables are read on
+first use, some routines keep values of the previous call (documented as SAVEd members),
+and the E142/E143/E155 integrations keep the spectrometer of the previous point outside
+their angle windows (B38). Results therefore depend on the order of the points. Do not
+parallelise the loop over points inside one \code{Engine}; use one \code{Engine} per thread
+or process.
+\end{rcwarn}
+
+\section{Where the physics is}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.44\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Quantity} & \textsf{\bfseries Function}\\
+\midrule
+everything internal at one point & \code{InternalRC::sigma\_radiated} (\fort{SIGMAR})\\
+Born cross sections & \code{InternalRC::born\_cross\_section}\\
+$\delta_{VR}$ (vertex, vacuum polarization) & \code{InternalRC::vertex\_correction}\\
+elastic, quasi-elastic tails & \code{InternalRC::elastic\_tail}\\
+inelastic tail & \code{InternalRC::inelastic\_tail} (exact), \code{inelastic\_tail\_peaking}\\
+energy-loss spectrum, depolarization & \code{rc::energy\_loss\_probability}, \code{bremsstrahlung\_depolarization}\\
+external convolution & \code{ExternalRC} (\file{rc/external\_rc.cpp})\\
+$t_b$, $t_a$ & \code{RadiatorE143/E155/EG1::radiation\_lengths}\\
+$F_1,F_2$ & \code{StructureFunctions2012::unpolarized\_F1F2}\\
+$g_1,g_2,A_1,A_2$ & \code{polarized\_g1g2}, \code{dis\_g1g2}, \code{dis\_A1}\\
+deuteron & \code{deuteron\_structure\_functions}, \code{smeared\_nucleon}\\
+form factors, Pauli suppression & \code{elastic\_structure\_functions}, \code{nucleon\_form\_factors}, \code{pauli\_suppression}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The \emph{Physics manual} gives the equations; the comments in each function cite the
+equation of the paper it implements.

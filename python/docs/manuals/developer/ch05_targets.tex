@@ -1,0 +1,70 @@
+\chapter{Adding a target geometry}
+\label{ch:targets}
+
+For a target that can be described by one pair of thicknesses $(t_b,t_a)$, no code is
+needed: \key{geometry.model = "fixed"} with \key{t\_before\_X0}, \key{t\_after\_X0} and
+\key{radiator\_Z}. Write a geometry model when the thicknesses depend on the vertex, the
+angle or the spectrometer and you want them averaged over the target.
+
+\section{The two parts of a geometry}
+
+\paragraph{1. The radiator model} A function that returns $t_a$ and $t_b$ in radiation
+lengths for a vertex and the direction of the scattered electron, by following the electron
+through every material: target cell walls, target material (with its packing fraction),
+cryostat windows and shields, then exit windows, helium bags and air up to the detectors.
+The existing models are the classes \code{RadiatorE143}, \code{RadiatorE155} and
+\code{RadiatorEG1} of \file{target/radiators.py}; they keep every dimension and material
+constant as a named local variable at the top of \code{radiation\_lengths()}, which is the
+place a user edits to update a target description. Follow the same style: one named
+constant per dimension, its unit in the name or the comment, the radiation length of each
+material with its source. Note the order of the returned pair, \code{(t\_after,
+t\_before)}, inherited from the argument order of the Fortran.
+
+\paragraph{2. The target integration} A subclass of \code{TargetIntegration}
+(\file{target/integration.py}) whose \code{integrate()} computes the fully radiated
+cross sections of one point and returns its $Q^2$:
+\begin{pycode}
+from rcslacpol.target.integration import TargetIntegration
+
+class TargetMyExp(TargetIntegration):
+    """My experiment: three vertices along the cell, radiators from my_radiators()."""
+
+    def integrate(self, point_index):
+        Q2_out = self.internal_at_point(point_index)  # Born + internal RC (row n)
+        theta = self.internal.point.theta_rad
+        sums = [0.0, 0.0, 0.0]
+        vertices = (-1.0, 0.0, 1.0)                     # along the cell [cm]
+        for z in vertices:
+            t_after, t_before = my_radiators(z, theta)  # the radiator model
+            self.fully_radiated(t_before, t_after)      # external RC (scaled, recorded)
+            sums[0] += self.sig_unpol
+            sums[1] += self.sig_unpol_no_tails
+            sums[2] += self.sig_pol
+        n = len(vertices)                               # average -> row n
+        self.store(point_index, sums[0] / n, sums[1] / n, sums[2] / n)
+        return Q2_out
+\end{pycode}
+\code{fully\_radiated()} applies \key{systematics.radiator\_scale}, records the thicknesses
+for the output columns, chooses the external calculation (with or without material before
+the vertex) and leaves the three cross sections in \code{sig\_unpol},
+\code{sig\_unpol\_no\_tails} and \code{sig\_pol}. If many vertices give the same
+$(t_b,t_a)$, cache the results as \code{VertexGridTarget.fully\_radiated\_cached()} does;
+the external RC is the expensive step.
+
+\section{Registering the geometry}
+\begin{enumerate}
+\item \file{io/config.py}: add the name to the \code{"geometry"} entry of \code{CHOICES}
+  (the run file, the template and the error messages follow automatically) and its
+  experiment code (at most four significant characters, e.g.\ \code{"MYEX"}) to
+  \code{legacy\_experiment()}; extend \code{validate()} if it has settings of its own.
+\item \file{io/run\_file.py}: mention the value in the help text of the option
+  \key{geometry.model}.
+\item \file{target/integration.py}: create the class in \code{make\_target\_integration()}
+  for the new code and return its effective $Z$, used by the external RC.
+\item Document it: a docstring with the target description and its sources; a line in the
+  radiator table of the \emph{User manual}.
+\item Validate: print $t_b$, $t_a$ along the cell and compare with an independent estimate
+  (engineering drawings, a Geant4 geometry, the experiment's own numbers).
+\item If the geometry should also be available in the C++, add it there with the same name,
+  so that run files stay interchangeable, and compare the two on a few points.
+\end{enumerate}

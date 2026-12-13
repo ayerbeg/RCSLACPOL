@@ -1,0 +1,28 @@
+\documentclass[11pt,a4paper,twoside,openany]{book}
+\usepackage{rcslacpol-doc}
+\renewcommand{\rcbooktitle}{RCSLACPOL \textperiodcentered{} Developer manual}
+\hypersetup{pdftitle={RCSLACPOL Python - Developer manual}}
+
+\begin{document}
+\frontmatter
+\rctitlepage{Developer manual}{Code organisation, extension and testing}{%
+This manual is for physicists and programmers who change the Python package \texttt{rcslacpol}: who add a structure-function
+model, describe a new target, add an output format or a run-file setting, or correct the
+physics. It explains how the code is organised and why, how one kinematic point flows
+through it, the shared state inherited from the Fortran, the extension points, and the
+validation that every change must pass. It assumes the \emph{User manual} (how to run the
+program) and refers to the \emph{Physics manual} for the formalism.}
+\tableofcontents
+\mainmatter
+\input{ch01_principles}
+\input{ch02_layout}
+\input{ch03_flow}
+\input{ch04_models}
+\input{ch05_targets}
+\input{ch06_io}
+\input{ch07_testing}
+\input{ch08_conventions}
+\backmatter
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

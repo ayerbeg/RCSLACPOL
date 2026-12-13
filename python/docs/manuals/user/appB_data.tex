@@ -1,0 +1,55 @@
+\chapter{The model tables}
+\label{app:data}
+
+The files of the directory \file{data/} are plain text, read once at the first point that
+needs them. Their content and layout, for users who want to inspect or replace a table:
+
+\begin{center}\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.64\linewidth}@{}}
+\toprule
+\textsf{\bfseries File} & \textsf{\bfseries Content and layout}\\
+\midrule\endhead
+\file{F2ALLM07.inp1} & the 23 parameters of the ALLM07 fit of $F_2^p$; 23 lines
+  \code{value error}\\
+\file{F2ALLM07.inp2} & their $23\times23$ covariance matrix, one number per line (529 lines);
+  used for \key{unpolarized\_variation = "F2\_error"}\\
+\file{resaR\_fit\_final.dat} & $R=\sigma_L/\sigma_T$ in the resonance region: 3840 lines
+  \code{iQ2 iW R\_alt R}; $R$ is the nominal value and $|R-R_\mathrm{alt}|$ enters its
+  uncertainty\\
+\file{resa1p\_fit\_final.dat}, \file{resa1n\_fit\_final.dat} & $A_1$ of proton and neutron in
+  the resonance region: 3840 lines \code{iQ2 iW A1(col.\,1) A1(col.\,2) A1(col.\,3)}; column 3
+  is the nominal model, columns 1 and 2 alternatives (\key{resonance\_asymmetry})\\
+\file{resa2p\_fit\_final.dat}, \file{resa2n\_fit\_final.dat} & $A_2$, same layout\\
+\file{disa1p\_fit\_param.dat} & the 7 parameters $p_1\ldots p_7$ of the DIS fit of $A_1^p$,
+  one per line\\
+\file{disa1p\_fit\_error.dat} & its $7\times7$ error matrix, one row per line\\
+\file{disa1n\_fit\_param.dat}, \file{disa1n\_fit\_error.dat} & the same for the neutron;
+  the archived files hold only 6 parameters and a $6\times6$ matrix
+  (section~\ref{sec:data})\\
+\file{f00.ful}, \file{f90.ful}, \file{f99.ful} & deuteron smearing functions for $F_2$ and
+  $F_L$: 21\,000 lines \code{gamma\_bin y f(y)} (21 bins in $\gamma=|\bm q|/\nu$, 1000 values
+  of the light-cone fraction $y$)\\
+\file{f11.ful}, \file{f12.ful}, \file{f21.ful}, \file{f22.ful} & the same for $g_1$ and
+  $g_2$\\
+\file{yelas.dat} & position of the quasi-elastic peak in the smearing variable, on a grid of
+  $x$ (first line) and $Q^2$\\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\paragraph{Grids of the resonance tables} The index \code{iQ2} $=1\ldots40$ numbers a
+logarithmic grid in $Q^2$ with 13 bins per decade starting at $Q^2=0.0100786$~GeV$^2$; the
+index \code{iW} $=108\ldots203$ numbers $W$ in steps of 10~MeV, with
+$\code{iW}=\mathrm{int}(100\,W/\mathrm{GeV}-0.5)$. Between grid points the tables are
+interpolated linearly in $W$ and in $\log Q^2$.
+
+\paragraph{The DIS $A_1$ fit} The parametrization is
+\begin{equation}
+A_1=\xi^{\,p_1+p_2\arctan(p_3^2Q^2)}\Bigl[1+\bigl(p_4+p_5\arctan(p_6^2Q^2)\bigr)
+  \sin\bigl(\pi\xi^{p_7}\bigr)\Bigr],\qquad
+\xi=\frac{Q^2+0.2715~\mathrm{GeV}^2}{M\bigl(\nu+\sqrt{\nu^2+Q^2}\bigr)},
+\end{equation}
+($Q^2$ in GeV$^2$), and its error is propagated from the error matrix with the derivatives
+with respect to $p_1\ldots p_7$. A replacement neutron fit must have this form: 7
+parameters in \file{disa1n\_fit\_param.dat} and the $7\times7$ matrix in
+\file{disa1n\_fit\_error.dat}.

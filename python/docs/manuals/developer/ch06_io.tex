@@ -1,0 +1,81 @@
+\chapter{Input and output}
+\label{ch:io}
+
+\section{The run configuration}
+
+Every input path ends in one \code{RunConfig} (\file{io/config.py}): typed settings grouped
+as in the run file (\code{run}, \code{target}, \code{geometry}, \code{rc}, \code{models},
+\code{systematics}, \code{numerics}, \code{fixes}, \code{kinematics}), plus a \code{legacy}
+block that keeps the raw codes of a Fortran control file. The groups are dataclasses with
+their defaults. The engine reads nothing else. The run-file schema is the same as that of
+the C++ (same sections, keys and spellings), so one run file works with both programs.
+
+\section{Adding a run-file setting}
+\label{sec:newkey}
+
+Each setting is described once, in the option table \code{OPTIONS} of
+\file{io/run\_file.py}. That single entry is used to read and check run files, to apply
+\code{--set} overrides, to print the template and to write \file{run\_info.toml}. To add a
+setting:
+\begin{enumerate}
+\item Add the attribute to the right dataclass of \file{io/config.py}, with its default and
+  a comment (unit in the name: \code{\_GeV}, \code{\_deg}, \code{\_X0}).
+\item Add an \code{Option} to \code{OPTIONS}: section, key, help text (shown in the
+  template), the legacy name if any, whether the line is active in the template, its kind
+  (\code{"string"}, \code{"bool"}, \code{"double"}, \code{"choice"}, \code{"values"}) and
+  the path of the attribute in \code{RunConfig}:
+\begin{pycode}
+Option("systematics", "radiator_scale",
+       "factor on t_b and t_a (TARGNEG = 0.95, TARGPOS = 1.05)",
+       "TARGNEG/TARGPOS", False, "double", ("systematics", "radiator_scale")),
+\end{pycode}
+  For a choice, add its allowed names (canonical name first, then aliases) to
+  \code{CHOICES} in \file{io/config.py} and pass \code{choice="<kind>"}.
+\item Check its value in \code{validate()} (\file{io/config.py}).
+\item Use it: in \code{Engine.\_\_init\_\_()} (\file{engine.py}), usually by setting an
+  attribute of \code{Context}.
+\item Describe the setting in the chapter on the run file of the \emph{User manual}; the
+  template in its appendix is regenerated with \code{python -m rcslacpol --template}.
+\item To keep the run files interchangeable, add the same key to the C++ (or record in the
+  help text that it is Python only).
+\end{enumerate}
+Unknown keys are rejected with a suggestion (``did you mean \ldots''), so a misspelt new
+key fails loudly.
+
+\section{The result of a point}
+
+\code{PointResult} (\file{io/results.py}) holds everything a writer can print: kinematics,
+radiators, all cross sections, asymmetries and corrections, the status bits, and the
+\code{legacy} row with the values of the Fortran output lines. \code{COLUMNS} lists the
+columns as \code{(name, unit, description)}; the table, CSV, plot and ROOT writers loop over
+this list, so a new column is two lines: an entry in \code{COLUMNS} and the assignment in
+\code{Engine.compute()}. \code{PointResult.as\_dict()} gives all values of a point by name,
+for scripts.
+
+\section{Adding an output format}
+
+Derive from \code{ResultWriter} (\file{io/writers.py}):
+\begin{pycode}
+class ResultWriter:
+    def begin(self, info):   # open files, write headers (info: RunInfo)
+    def write(self, r):      # one point (PointResult), in input order
+    def end(self):           # close, write summaries or plots
+    def files(self):         # list of the files written, for the final console line
+\end{pycode}
+\code{RunInfo} carries the title, output directory, overwrite flag, the configuration as
+TOML text and the program version. Use \code{open\_output()} to create files (it refuses to
+overwrite unless allowed). Then register the format: its name in \code{OUTPUT\_FORMATS}
+(\file{io/config.py}), in the help text of \key{run.output\_formats}
+(\file{io/run\_file.py}), and the construction in \code{make\_writers()}
+(\file{io/writers.py}). A writer with an optional dependency imports it in its
+\code{begin()} and raises a clear error if it is missing, as \code{PlotWriter}
+(matplotlib) and \code{RootTreeWriter} (uproot) do; the rest of the package must not
+depend on it.
+
+\section{Legacy files}
+\file{io/legacy\_control\_file.py} reads the Fortran control file record by record with the
+Fortran edit descriptors (\file{io/fortran\_format.py}) and list-directed input
+(\file{io/list\_directed.py}), and maps the codes to typed settings for \code{--convert}.
+The legacy writer reproduces \fort{FORMAT} statements 4, 5, 11, 12, 15 of the Fortran
+character for character (including the Fortran spelling of NaN and infinities); do not
+change it except to fix a proven difference from the Fortran output.

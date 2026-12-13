@@ -1,0 +1,28 @@
+\documentclass[11pt,a4paper,twoside,openany]{book}
+\usepackage{rcslacpol-doc}
+\usetikzlibrary{decorations.pathmorphing,decorations.markings}
+\renewcommand{\rcbooktitle}{RCSLACPOL \textperiodcentered{} Physics manual}
+\hypersetup{pdftitle={RCSLACPOL Python - Physics manual}}
+
+\begin{document}
+\frontmatter
+\rctitlepage{Physics manual}{Radiative corrections and models as implemented}{%
+This manual describes the physics that the Python program \RCpy computes: the kinematics and observables of
+polarized inclusive scattering, the internal radiative correction of Kukhto and Shumeiko,
+the external correction of Mo and Tsai, the description of the target material, and the
+structure-function and form-factor models of the 2012 configuration. Every formula given
+here was read off the code; where the code follows a paper, the paper is cited, and where
+it departs from it or contains a known defect, this is said.}
+\tableofcontents
+\mainmatter
+\input{ch01_overview}
+\input{ch02_kinematics}
+\input{ch03_internal}
+\input{ch04_external}
+\input{ch05_radiators}
+\input{ch06_models}
+\input{ch07_corrections}
+\backmatter
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

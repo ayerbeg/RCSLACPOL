@@ -1,0 +1,202 @@
+\chapter{Internal radiative correction}
+\label{ch:internal}
+
+The internal correction is the $\mathcal{O}(\alpha)$ correction to one-photon exchange
+computed in the field of the target particle itself: virtual loops (lepton vertex, vacuum
+polarization) and real-photon emission (bremsstrahlung) by the lepton. \RC uses the
+covariant formalism of Kukhto and Shumeiko~\cite{KukhtoShumeiko:1983} (K\&S), the polarized
+extension of the method of Bardin and Shumeiko~\cite{BardinShumeiko:1977}, in which the
+infrared divergence is cancelled analytically between the soft-photon emission and the
+vertex correction, without an artificial cut on the photon energy. The same formalism is
+behind POLRAD~2.0~\cite{POLRAD:1997}; E143 reports that the SLAC code (by L.~Stuart) and
+POLRAD were compared and found equivalent with the same input
+models~\cite{E143:1998}. Light nuclei were treated by Akushevich and
+Shumeiko~\cite{AkushevichShumeiko:1994}.
+
+\section{The infrared divergence and how it is removed}
+\label{sec:ir}
+The emission of a real photon of energy $k$ has, for $k\to0$, the spectrum
+$\dd\sigma\propto\sigma_0\,\dd k/k$: the probability of emitting \emph{some} soft photon
+diverges logarithmically. This is the infrared divergence. The vertex correction
+(figure~\ref{fig:diagrams}\,b) diverges as well, with the opposite sign. An experiment
+cannot distinguish a scattering without a photon from one with a photon softer than its
+energy resolution. For such a measurement the divergences cancel in the sum of virtual and
+real corrections (Bloch--Nordsieck theorem), and the result is finite. The two classic
+ways to organise this cancellation are:
+\begin{itemize}
+\item \textbf{Mo and Tsai}~\cite{MoTsai:1969} split the photon spectrum at a small energy
+  $\Delta$. Photons with $k<\Delta$ are integrated analytically, in an approximation valid
+  for soft photons, and combined with the vertex correction into a finite factor that
+  depends on $\ln\Delta$. Photons with $k>\Delta$ are integrated numerically. The result
+  depends on $\Delta$ only through the approximations made, so $\Delta$ must be chosen with
+  care.
+\item \textbf{Bardin and Shumeiko}~\cite{BardinShumeiko:1977} subtract from the exact
+  bremsstrahlung integrand its infrared limit, a known function $F_\mathrm{IR}$ times the
+  Born cross section, and add it back. The difference is finite and is integrated
+  numerically over the whole photon phase space. The added term is integrated
+  analytically, with the divergence regularised, and cancels the divergence of the vertex
+  correction exactly. No cut on the photon energy is needed.
+\end{itemize}
+\RC follows Bardin and Shumeiko as extended to polarized scattering by Kukhto and
+Shumeiko. The finite remainders appear in two places: the factor $\delta_{VR}$ multiplies
+the Born cross section, and the \emph{inelastic tail} $\sigma_\mathrm{in}$ contains the
+subtracted integrand. How a finite piece is shared between them is a convention of the
+method, and only their sum $\sigma_0\,\delta_{VR}+\sigma_\mathrm{in}$ is physical.
+$\sigma_\mathrm{in}$ is therefore not positive definite. It is negative, for instance, on
+the high-$W$ side of a resonance, where the Born cross section at the measured point is
+larger than at the lower $W$ reached by the emission. The tail columns of the output must
+be read with this in mind.
+
+\paragraph{Collinear peaks} The photon is emitted mostly within an angle of order
+$m/E$ around the direction of the incident or of the scattered electron. The angular
+integration of these peaks gives the large logarithm $\ln(Q^2/m^2)$ of all leading terms,
+for instance in $t_r=\frac{\alpha}{\pi}\bigl(\ln\frac{Q^2}{m^2}-1\bigr)$. The \emph{peaking
+approximation} (section~\ref{sec:peaking}) keeps only photons exactly along the two
+electron directions. It reproduces the leading logarithms, and the kinematics of each
+emission becomes simple: the vertex has a lower beam energy, or a higher scattered energy.
+
+\section{Decomposition}
+For each part ($\unp$, $\pol$) the internally radiated cross section is
+(E143 Eq.~52, \code{InternalRC::sigma\_radiated})
+\begin{equation}
+\sigma_r = \sigma_0\,(1+\delta_{VR}) + \sigma_\mathrm{in} + \sigma_\mathrm{el} + \sigma_\mathrm{qe},
+\label{eq:sigr}
+\end{equation}
+with $\delta_{VR}$ the vertex, vacuum-polarization and infrared-finite soft-photon
+correction, and three radiative tails: the inelastic tail $\sigma_\mathrm{in}$ (hadronic
+final state of mass $M_X$ between the pion threshold and $W$) and the elastic
+($\sigma_\mathrm{el}$, coherent nucleus or free proton) and quasi-elastic
+($\sigma_\mathrm{qe}$, incoherent nucleons) tails. Which tails exist depends on the target:
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Target & elastic tail ($M_X=M_A$) & quasi-elastic tail ($M_X=M$)\\
+\midrule
+NH$_3$ (proton) & proton elastic & ---\\
+ND$_3$ & deuteron elastic & none: contained in the smeared $F_2^d$ (\bugref{B30})\\
+LiD & deuteron elastic & yes, \emph{and} in the smeared $F_2^d$ (double counting, \bugref{B31})\\
+$^3$He & $^3$He elastic & yes, Pauli-suppressed\\
+neutron & --- & neutron elastic\\
+\bottomrule
+\end{tabular}
+\end{center}
+Nitrogen and lithium are not part of the calculation: the code computes the correction for
+the polarizable nucleus; the dilution by other nuclei is the business of the dilution
+factor.
+
+\section{Vertex and vacuum polarization}
+Written with $t_r=\frac{\alpha}{\pi}\left(\ln\frac{Q^2}{m^2}-1\right)$,
+$S'=X+Q^2$, $X'=S-Q^2$ and $\nu_\mathrm{max}=W^2-M^2_\mathrm{th}$,
+the code evaluates (\code{vertex\_correction}, K\&S Eq.~33)
+\begin{align}
+\delta_{VR} = \delta_\mathrm{inf} + \frac{\alpha}{\pi}\Bigl[\,
+&\tfrac{13}{6}\ln\tfrac{Q^2}{m^2} + \tfrac{2}{3}\ln\tfrac{Q^2}{m'^2} - \tfrac{48}{9}
++ \tfrac{2}{3}(Q^2+2m_\tau^2)L_\tau + \tfrac{8m_\tau^2}{3Q^2}\bigl(1-2m_\tau^2L_\tau\bigr)
+\nonumber\\
+&+\delta^\mathrm{had}_\mathrm{vac} - \tfrac12\ln^2\tfrac{S'}{X'}
++ \Phi\!\left(\tfrac{SX-M^2Q^2}{S'X'}\right) - \tfrac{\pi^2}{6}\Bigr],
+\qquad
+\delta_\mathrm{inf} = t_r\ln\frac{\nu_\mathrm{max}^2}{S'X'} ,
+\label{eq:dvr}
+\end{align}
+with $m'$ the other light lepton (muon for an incident electron, electron for a muon),
+$L_\tau$ defined as $L_m$ with $m\to m_\tau$, and $\Phi(x)=-\int_0^x\ln(1-u)\,\dd u/u$ the
+Spence function. The terms regroup as
+\begin{itemize}
+\item lepton vertex: $\frac32\ln\frac{Q^2}{m^2}-2$, plus the infrared-finite soft-photon
+  terms $-\frac12\ln^2\frac{S'}{X'}+\Phi-\frac{\pi^2}{6}$ and $\delta_\mathrm{inf}$;
+\item vacuum polarization by a lepton loop of mass $m_l$,
+  $\frac23(Q^2+2m_l^2)L_l-\frac{10}{9}+\frac{8m_l^2}{3Q^2}(1-2m_l^2L_l)$, which for
+  $m_l^2\ll Q^2$ becomes $\frac23\ln\frac{Q^2}{m_l^2}-\frac{10}{9}$: used in this limit for
+  the incident lepton's own loop and for $m'$, exactly for the $\tau$;
+\end{itemize}
+so that $\frac{13}{6}=\frac32+\frac23$ and $-\frac{48}{9}=-2-3\times\frac{10}{9}$ (vertex and
+three lepton loops). The hadronic vacuum polarization is Burkhardt's parametrization
+(TASSO note 192, cited in the code),
+\begin{equation}
+\frac{\alpha}{\pi}\,\delta^\mathrm{had}_\mathrm{vac} = -2\bigl[A+B\ln(1+CQ^2)\bigr],
+\end{equation}
+with $(A,B,C) = (-1.345\times10^{-9}, -2.302\times10^{-3}, 4.091)$ for $Q^2<1$~GeV$^2$,
+$(-1.512\times10^{-3}, -2.822\times10^{-3}, 1.218)$ for $Q^2<64$~GeV$^2$ and
+$(-1.1344\times10^{-3}, -3.0680\times10^{-3}, 0.99992)$ above. Two-photon exchange is not
+included.
+
+\section{Inelastic tail}
+For a hadronic final state of mass $M_X$ the photon carries away
+$W^2-M_X^2$; the tail is a double integral over $M_X^2$ and over the momentum transfer
+$t$ to the hadronic system (K\&S Eq.~14, \code{inelastic\_tail}):
+\begin{gather}
+\sigma_\mathrm{in} = \frac{\alpha}{\pi}\int_{M^2_\mathrm{th}}^{W^2}\!\!\dd M_X^2
+\int_{t_\mathrm{min}}^{t_\mathrm{max}}\!\!\dd t
+\left[\frac{2\alpha^2}{\sqrt{\lambda_S}}\,\frac{\mathcal{R}(t,M_X^2)}{t^2}
+- F_\mathrm{IR}\,\sigma_0\right],
+\label{eq:sigin}\\
+t_{\mathrm{min},\mathrm{max}} = \frac{(W^2-M_X^2)(S_x\mp\sqrt{\lambda_Q})+2M_X^2Q^2}{2W^2},
+\nonumber
+\end{gather}
+$\lambda_Q=S_x^2+4M^2Q^2$. $\mathcal{R}$ (K\&S Eq.~12, \code{radiative\_kernel}) is a
+combination of the structure functions $W_{1,2}$ or $G_{1,2}$ of Eq.~\eqref{eq:WG},
+evaluated at the radiated hadronic vertex $(t, M_X^2)$, with kinematic coefficients. The
+subtraction of $F_\mathrm{IR}\sigma_0$ removes the infrared divergence at $M_X\to W$; it is
+returned through $\delta_\mathrm{inf}$ in Eq.~\eqref{eq:dvr}. The structure functions are
+needed at every $(t,M_X^2)$: from the measured point down to the pion threshold and to
+small $t$, i.e.\ over the resonance region and at low $Q^2$.
+
+\subsection{Peaking approximation}
+\label{sec:peaking}
+With \key{radiative\_correction.internal = "peaking"} the photon is assumed
+collinear with the incident (``s-peak'') or the scattered (``p-peak'') lepton, and the
+$t$ integral collapses (K\&S Eq.~27, \code{inelastic\_tail\_peaking}):
+\begin{equation}
+\sigma_\mathrm{in}\simeq\int_{M^2_\mathrm{th}}^{W^2}\frac{\dd M_X^2}{W^2-M_X^2}
+\Bigl[w_s(z_1)\,\sigma_0(z_1E,E') + z_2\,w_p(z_2)\,\sigma_0(E,z_2E') - 2t_r\,\sigma_0(E,E')\Bigr],
+\end{equation}
+\begin{gather*}
+z_1 = 1-\frac{W^2-M_X^2}{S-Q^2},\qquad z_2 = 1+\frac{W^2-M_X^2}{X+Q^2},\\
+w_s = \frac{\alpha}{\pi}\Bigl[\tfrac{1+z_1^2}{2}\ln\tfrac{Q^2}{m^2}-z_1\Bigr],\qquad
+w_p = \frac{\alpha}{\pi}\Bigl[\tfrac{1+z_2^{-2}}{2}\ln\tfrac{Q^2}{m^2}-\tfrac1{z_2}\Bigr].
+\end{gather*}
+For a photon that carries away a small fraction $y$ of the energy,
+$z_1=1-y$, and the weight becomes $w_s\to t_r$: the spectrum is $t_r\,\dd y/y$ on each
+side, which is the basis of the equivalent radiator of section~\ref{sec:eqrad}. The
+third term, $-2t_r\sigma_0$, is the infrared subtraction of section~\ref{sec:ir}.
+
+The peaking approximation costs one integral of Born cross sections instead of a double
+integral, and it was the configuration used with the 2012 version of the original program.
+At the quick-start kinematics of the \emph{User manual} (EG1b, resonance region), replacing
+it by the exact integral changes the asymmetry correction by at most $7\times10^{-4}$.
+
+\section{Elastic and quasi-elastic tails}
+For $M_X=M_T$ (the target mass: nucleus for the coherent tail, nucleon for the proton or
+quasi-elastic tail) the $M_X^2$ integral is done by the $\delta$ function of elastic
+scattering and only the $t$ integral remains (K\&S Eq.~19, \code{elastic\_tail}):
+\begin{equation}
+\sigma_\mathrm{el} = \frac{\alpha}{\pi}\int_{t_\mathrm{min}}^{t_\mathrm{max}}\dd t\,
+\frac{2\alpha^2}{\sqrt{\lambda_S}}\frac{\mathcal{R}_\mathrm{el}(t)}{t^2},
+\end{equation}
+with the elastic structure functions of section~\ref{sec:elastic} in $\mathcal{R}_\mathrm{el}$.
+The elastic tail has no infrared problem (the photon energy is fixed by $W^2-M_T^2>0$).
+Because form factors fall steeply with $t$, the elastic tail is dominated by small $t$,
+i.e.\ by photons emitted along the incident or scattered electron; it is the largest
+correction at low $x$ and high $y$ and dominates the systematic error there.
+
+\section{Multiple soft photons}
+With \key{radiative\_correction.multi\_soft\_photons} the soft-photon part is exponentiated
+(K\&S Eqs.~39 and 41):
+\begin{gather}
+\sigma_r = e^{\delta_\mathrm{inf}}\bigl[\sigma_0(1+\delta_{VR}-\delta_\mathrm{inf})+\sigma_\mathrm{in}\bigr]
++ \sigma_\mathrm{el}+\sigma_\mathrm{qe},\\
+\sigma_{\mathrm{el},\mathrm{qe}} \to \sigma_{\mathrm{el},\mathrm{qe}}
+\left[\frac{(W^2-M_T^2)^2}{S\,X'}\right]^{t_r}.
+\end{gather}
+The exponentiation sums the emission of any number of soft photons. It changes the result
+where $\delta_\mathrm{inf}$ is large, i.e.\ close to a threshold where little phase space is
+left for the photon. It was off in the 2012 configuration of the original program and is
+off by default in \RCcpp.
+
+\section{The tails-off cross section}
+For the radiative dilution factor (chapter~\ref{ch:corrections}) the code also computes
+$\sigma_r$ \emph{without} the elastic and quasi-elastic tails and with the inelastic tail
+restricted to vertex $x<x_\mathrm{cut}$ (\key{radiative\_correction.x\_cut}, usually the upper edge of the
+analysis): in Eq.~\eqref{eq:sigin} the region $M_X^2<M^2+(1/x_\mathrm{cut}-1)\,t$ keeps
+only the subtraction term. The external convolution is repeated with this cross section.

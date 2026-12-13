@@ -1,0 +1,232 @@
+\chapter{Structure-function models of the 2012 configuration}
+\label{ch:models}
+
+The radiative tails sample the structure functions from the elastic peak to the measured
+point (figure~\ref{fig:plane}), so the model must cover the whole $(W,Q^2)$ plane. The
+2012 set (\code{StructureFunctions2012}, mainly S.~E.~Kuhn's \fort{newSFs.f}) is a
+patchwork of fits:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+& resonance region & deep-inelastic region\\
+\midrule
+$F_1,F_2$ (p, n, $^3$He) & Christy--Bosted 2009 for $W^2<9$, $Q^2<10$~GeV$^2$ &
+$F_2^p$ ALLM07, $F_2^n=F_2^p\,\sigma_n/\sigma_p$, $R$ from R1998\\
+$F_1,F_2,g_1,g_2$ (d) & \multicolumn{2}{l}{smeared p + n (Kahn--Melnitchouk smearing functions)}\\
+$A_1,A_2$ (p, n) & tables on a $(W,Q^2)$ grid, $W<2.005$~GeV & $A_1$ fit (Teama--Guler--Kuhn); $g_2$ model\\
+elastic, q.e. & \multicolumn{2}{l}{nucleon, deuteron, $^3$He form factors; Pauli suppression}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+with smooth transitions in between. All structure functions are per nucleus.
+
+\section{Unpolarized structure functions}
+\label{sec:unpol}
+\subsection{Resonance region}
+For $Q^2<10$~GeV$^2$ and $W^2<9$~GeV$^2$, $F_1$, $F_2$ and $R$ come from the Christy--Bosted
+fits: for the proton a sum of Breit--Wigner resonances and a non-resonant background,
+separately for $\sigma_T$ and $\sigma_L$~\cite{ChristyBosted:2010}; for the deuteron and the
+neutron Fermi-smeared nucleon fits~\cite{BostedChristy:2008}; nuclei with $A>2$ by
+superscaling with an EMC-effect correction. For $A>1$ the Christy--Bosted quasi-elastic
+contribution is added (\code{ChristyBosted09::quasielastic\_F1F2}).
+\key{models.unpolarized = "CB09\_dr"} uses the ``dr'' variant of the fit (an $R_d$
+correction from E06-009, a finer deuteron smearing up to $W^2=4$~GeV$^2$, a modified
+quasi-elastic peak).
+
+In $1.07<W<2.02$~GeV the $R$ of the fit can be replaced by an ad-hoc table
+(\file{resaR\_fit\_final.dat}; with \key{unpolarized = "CB09"}, not with \code{CB09\_noRtable}) on a grid of $\log_{10}Q^2$ (13 bins per
+decade) and $W$ (10~MeV), with uncertainty
+$\delta R = |R-R_\mathrm{alt}|/2+0.1|R|+0.02$. $R$ is then bounded below by
+$\min(0.02,Q^2)$ to keep the Soffer bound on $A_2$ from vanishing, and
+$F_1=(1+\gamma^2)F_2/[2x(1+R)]$ (Eq.~\eqref{eq:F1R}).
+
+\subsection{Deep-inelastic region}
+$F_2^p$ is the ALLM parametrization~\cite{ALLM91} as refitted in 2007 by Gabbert and De
+Nardo~\cite{ALLM07}: $\sigma_\mathrm{tot}(\gamma^*p)$ as a Pomeron plus a Reggeon term, with
+a parameter covariance matrix that gives its error. Near threshold ($W^2\le1.4$~GeV$^2$)
+it is damped to zero at $W^2=1.155$:
+$F_2\to F_2\,\bigl[(W^2)^{1/4}-1.155^{1/4}\bigr]/\bigl[1.4^{1/4}-1.155^{1/4}\bigr]$.
+For the other targets
+\begin{equation}
+F_2^n = F_2^p\,\frac{\sigma_n}{\sigma_p},\quad F_2^d=F_2^p\Bigl(1+\frac{\sigma_n}{\sigma_p}\Bigr),\quad
+F_2^{^3\mathrm{He}} = F_2^p\Bigl(2+\frac{\sigma_n}{\sigma_p}\Bigr),
+\end{equation}
+\begin{equation}
+\frac{\sigma_n}{\sigma_p} = A(x)\,\Bigl(1+\frac{x^2}{Q^2}\Bigr)\Bigl(\frac{Q^2}{20}\Bigr)^{B(x)},\quad
+\begin{aligned}
+A(x)&=0.979-1.692x+2.797x^2-4.313x^3+3.075x^4,\\
+B(x)&=-0.171x^2+0.244x^3,
+\end{aligned}
+\end{equation}
+clipped to $[0,1]$. Below $Q^2=0.4$~GeV$^2$ it is evaluated at $Q^2=0.4$ and
+$x_\mathrm{eff}=x(1+0.2715/Q^2)/1.67875$; the code mixes $x$ and $x_\mathrm{eff}$ in $A(x)$
+there (\bugref{B26}). The Fortran gives no reference for this parametrization; the comment
+records only that the $x^3$ coefficient of $B$ was corrected on 10/22/97. (E143 took
+$\sigma_n/\sigma_p$, with a 1\,\% uncertainty, from the NMC measurement cited as Ref.~108
+of~\cite{E143:1998}; whether the formula above is that parametrization was not verified.)
+No nuclear (EMC) correction is applied to $^3$He in DIS. $R$ is the E143 world fit
+R1998~\cite{E143R1998}: the average of three forms $R_a,R_b,R_c$ with their spread as
+uncertainty; below $Q^2=0.2$~GeV$^2$ the value at $0.2$ is scaled linearly to zero (local
+modification documented in the Fortran).
+
+\subsection{Transition}
+Both are evaluated for $6<W^2<9$ or $4<Q^2<10$~GeV$^2$ and combined as
+\begin{equation}
+F = F^\mathrm{DIS}\sin^2\phi + F^\mathrm{res}\cos^2\phi,\qquad
+\phi=\frac{\pi}{2}\Bigl[a+(1-a)\frac{W^2-6}{3}\Bigr],\quad a=\frac{Q^2-4}{6},
+\end{equation}
+with each term included only above its threshold ($a=0$ for $Q^2<4$, no $W^2$ term for
+$W^2<6$).
+
+\subsection{Variations}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXc@{}}
+\toprule
+setting & meaning & SFchoice\\
+\midrule
+\key{unpolarized = "CB09"} & nominal, with the ad-hoc $R$ table & 11--13\\
+\key{unpolarized = "CB09\_noRtable"} & Christy--Bosted $R$ & 14--16\\
+\key{unpolarized = "CB09\_dr"} & ``dr'' variant & 17--19\\
+\key{unpolarized\_variation = "F2\_error"} & $F_2+\delta F_2$ (ALLM error in DIS, $\times1.03$ in the resonance region) & 12, 15, 18\\
+\key{unpolarized\_variation = "R\_error"} & $R\to R-\delta R$ (or $R+\delta R$ if $R<\delta R$) & 13, 16, 19\\
+\bottomrule
+\end{tabularx}
+\end{center}
+SFchoice values outside 11--19 give $F_1=F_2=0$ silently in the original (\bugref{B05});
+the run file offers only the valid combinations.
+
+\section{Spin structure functions}
+\label{sec:pol}
+\subsection{Resonance region}
+For $W<2.005$~GeV and $Q^2<10$~GeV$^2$, $A_1$ and $A_2$ of proton and neutron are
+interpolated in tables (\file{resa\{1,2\}\{p,n\}\_fit\_final.dat}) on a grid of 10~MeV in
+$W$ (from 1.075~GeV) and 13 bins per decade in $Q^2$ (from 0.01~GeV$^2$, 40 bins). Each
+table has three columns, three model variants (not value $\pm$ error) chosen with
+\key{models.resonance\_asymmetry}: \code{nominal} takes both from column 3,
+\code{A1\_column2}, \code{A1\_column1} take $A_1$ from column 2 or 1, \code{A2\_column2},
+\code{A2\_column1} take $A_2$ from column 2 or 1 (AsymChoice 11--15). The Fortran does not
+document which column is nominal; column 3 is the one AsymChoice = 11 uses. Below $W=1.075$~GeV $A_1=1$, $A_2=0$; below the $Q^2$ grid $A_2$ is scaled by
+$\sqrt{Q^2/Q^2_0}$ (applied twice to the proton and not to the neutron, \bugref{B02}).
+$g_1$, $g_2$ follow from Eq.~\eqref{eq:g1g2} with $F_1$ of section~\ref{sec:unpol}.
+Between $W=2.005$ and $2.035$~GeV the table and DIS values are mixed linearly in $W$; the
+DIS $g_2$ calculation then starts from the table $A_2$ at $W=2$~GeV
+(section~\ref{sec:g2}).
+
+\subsection{Deep-inelastic $A_1$}
+$A_1^p$ and $A_1^n$ come from the fit by D.~Teama, N.~Guler and S.~Kuhn (2006--07; ELSA
+photoproduction, E143, E155, EMC, SMC, HERMES, EG1a/b data, according to the Fortran
+comments; \fort{sek\_me.f}):
+\begin{gather}
+A_1(\xi,Q^2) = \xi^{\,p_1+p_2\arctan(p_3^2Q^2)}\Bigl[1+\bigl(p_4+p_5\arctan(p_6^2Q^2)\bigr)\sin\bigl(\pi\xi^{p_7}\bigr)\Bigr],\\
+\xi=\frac{Q^2+0.2715}{M\bigl(\nu+\sqrt{\nu^2+Q^2}\bigr)},\nonumber
+\end{gather}
+which extrapolates smoothly to the photon point. Parameters and covariance matrices are
+read from \file{disa1\{p,n\}\_fit\_\{param,error\}.dat}; the error
+$\delta A_1^2=\sum_{jk}C_{jk}\,\partial_jA_1\,\partial_kA_1$ is used by
+\key{models.dis\_A1\_variation = "plus\_1sigma"}, \code{"minus\_1sigma"} ($A_1\pm\delta A_1$). The archived neutron file
+has 6 parameters where 7 are read (\bugref{B21}); see the \emph{User manual}. Deuteron:
+$A_1^d=(1-\frac32w_D)(F_1^pA_1^p+F_1^nA_1^n)/(F_1^p+F_1^n)$ with $w_D=0.05$; $^3$He:
+$A_1=(P_nF_1^nA_1^n+2P_pF_1^pA_1^p)/(F_1^n+2F_1^p)$ with $P_n=0.87$, $P_p=-0.027$ (written
+with $\sigma_n/\sigma_p$ for $F_1^n/F_1^p$; \bugref{B28}).
+
+\subsection{$g_2$ in the DIS region}
+\label{sec:g2}
+\key{models.g2} selects:
+\begin{center}\small
+\begin{tabular}{@{}lcl@{}}
+\toprule
+setting & IPOL & model\\
+\midrule
+\code{wandzura\_wilczek} & 1 & $g_2=g_2^{WW}$ (nominal)\\
+\code{ww\_plus\_twist3} & 2 & $g_2=g_2^{WW}+\bar g_2$ (twist-3 fit to E155x)\\
+\code{ww\_plus\_twist3\_q2} & 3 & same, $\bar g_2$ scaled by $\sqrt{3/Q^2}$\\
+\code{zero} & 4 & $g_2=0$, $g_1=A_1F_1$\\
+\code{A2\_zero} & 5 & $A_2=0$\\
+\code{A\_perp\_zero} & 6 & $A_\perp=0$ (angle defect \bugref{B03})\\
+\code{soffer\_limit} & 7 & $A_2$ at the Soffer bound $\sqrt{R(1+A_1)/2}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The Wandzura--Wilczek term~\cite{WandzuraWilczek:1977},
+$g_1+g_2^{WW}=\int_x^1 g_1(y)\,\dd y/y$, is combined with $g_1=(A_1F_1+\gamma^2(g_1+g_2))/(1+\gamma^2)$
+(Eq.~\eqref{eq:g1g2}). Writing $I(x)=g_1+g_2$ and $\tau=1/\gamma^2$,
+\begin{equation}
+\frac{\dd I}{\dd\ln x} = -g_1 = -\frac{\tau A_1F_1+I}{1+\tau},
+\end{equation}
+which the code integrates with the trapezoidal rule on a grid in $\ln x$ (10 or 20 steps per
+unit of $x$) from $x_\mathrm{max}$ down to $x$, starting from
+$I(x_\mathrm{max})=\sqrt{\tau}F_1A_2$ at $W=2$~GeV ($x_\mathrm{max}=Q^2/(4-M^2+Q^2)$, $A_2$
+from the resonance tables), or from $I=0$ at $x=1$ for $Q^2\ge10$ (E143 technical note 82,
+L.~Stuart). The twist-3 term enters as an extra source $\bar g_2$. Then
+$g_1=(A_1F_1+\gamma^2I)/(1+\gamma^2)$, $g_2=I-g_1$. Finally $|A_2|$ is clipped to
+$\sqrt{R+\delta R}$ (``at low $Q^2<0.5$ $A_2$ can get too big'').
+
+\section{Nuclear targets}
+\subsection{Deuteron}
+$F_2$, $F_L$, $g_1$ and $g_2$ of the deuteron are convolutions of the free nucleon
+structure functions with smearing functions $f(y,\gamma)$ of the light-cone momentum
+fraction $y$ of the bound nucleon, tabulated for 21 values of $\gamma$
+(\fort{DSFs.f}, \fort{Yoni.f}: ``Implementation of Wally Melnitchouk/Yoni Kahn
+smearing''~\cite{KahnMelnitchouk:2009}):
+\begin{gather}
+F_2^d(x)=\sum_N\int\dd y\,f_{00}(y)\,F_2^N(x/y),\qquad
+F_L^d = \sum_N\int\dd y\,\bigl[f_{90}(y)F_2^N+f_{99}(y)F_L^N\bigr],\\
+g_{1,2}^d = \sum_N\int\frac{\dd y}{y}\bigl[f_{11,21}(y)\,g_1^N(x/y) + f_{12,22}(y)\,g_2^N(x/y)\bigr],
+\end{gather}
+evaluated as sums over 19 bins of the cumulative $f_{00}$ distribution above the pion
+threshold. The quasi-elastic peak is included in the same way, from the nucleon form
+factors at the elastic $y(x,Q^2)$. $F_1$, $R$, $A_1$, $A_2$ of the deuteron follow from
+these. Since the quasi-elastic peak is part of $F^d$, ND$_3$ has no separate
+quasi-elastic tail (\bugref{B30}); LiD has both (\bugref{B31}).
+
+\subsection{$^3$He}
+$^3$He is $2p+n$ in $F_2$ ($\sigma_n/\sigma_p$ in DIS, Christy--Bosted for nuclei in the
+resonance region). The spin structure is carried by effective nucleon polarizations,
+$P_n=0.87$, $P_p=-0.027$, in the asymmetries of the inelastic region:
+$A=(P_nF_1^nA^n+2P_pF_1^pA^p)/(F_1^n+2F_1^p)$ (\bugref{B18} in the resonance region).
+
+\section{Elastic and quasi-elastic peaks}
+\label{sec:elastic}
+For elastic scattering on a spin-$\frac12$ target of mass $M_T$, with $\tau=Q^2/(4M_T^2)$,
+the code uses the structure functions (the $\delta(W^2-M_T^2)$ removed)
+\begin{gather}
+W_1 = 2M_T\,\tau\,G_M^2,\qquad W_2 = \frac{2M_T\,(G_E^2+\tau G_M^2)}{1+\tau},\\
+G_1 = \frac{G_M\,(G_E+\tau G_M)}{M_T(1+\tau)},\qquad G_2 = \frac{G_M\,(G_E-G_M)}{2M_T(1+\tau)}.
+\end{gather}
+\begin{description}
+\item[Coherent tail] (deuteron, $^3$He): the same expressions with nuclear ``$G_E$, $G_M$'':
+  for the deuteron from fits to the elastic structure functions $A(Q^2)$, $B(Q^2)$
+  (L.~Stuart 1994), using the Rosenbluth form above as a parametrization; for $^3$He the
+  charge and magnetic form factors of McCarthy et al.~\cite{McCarthy:1977} below
+  0.8~GeV$^2$ and Arnold et al.~\cite{Arnold:1978} above 0.7~GeV$^2$, blended in between.
+\item[Proton and quasi-elastic tail] the incoherent sum over $Z$ protons and $N$ neutrons,
+  with the nucleon form factors (``model 22'', a fit tuned to cross sections, for $W_{1,2}$;
+  ``model 21'', the ``true'' form factors, for $G_{1,2}$; GMn from a continued-fraction
+  fit, GEn of Galster type), multiplied by a Pauli-suppression factor. Only polarized
+  nucleons count in $G_{1,2}$: for $^3$He with $P_p=-0.028$, $P_n=0.86$ (\bugref{B51}), but the
+  sign of $P_p$ is lost (\bugref{B52}).
+\end{description}
+
+\subsection{Pauli suppression}
+Quasi-elastic scattering at low momentum transfer is suppressed because the struck nucleon
+cannot go into an occupied state. \key{models.quasielastic\_suppression}:
+\begin{description}
+\item[\code{stein}] (the Fortran says ``Stein'', taken here to be Ref.~\cite{Stein:1975}): $W_2\to W_2[1-F^2(Q^2)]$, with $F$ an analytic deuteron
+  form factor (for $A=2$, $Q^2\le8$) or $\sqrt{W_2}/2$ of the $^3$He elastic form factors;
+\item[\code{tsai}] (RMP~46 Eq.~B54, as cited): for $|\vec q|<2k_F$,
+  $S=\frac{3|\vec q|}{4k_F}\bigl(1-\frac{|\vec q|^2}{12k_F^2}\bigr)$ on both $W_1,W_2$;
+\item[\code{deforest}]~\cite{DeForestWalecka:1966}: $S=\frac34 q-\frac{q^3}{16}$,
+  $q=\sqrt{Q^2}/k_F<2$;
+\item[\code{van\_orden}] the Fermi-gas quasi-elastic response integrated over the energy
+  transfer and divided by the free cross section;
+\end{description}
+with the Fermi momentum $k_F$ of
+\key{target.fermi\_momentum\_GeV}. The default is \code{tsai}, as in the 2012 control
+file. With $k_F=0$ (the default) \code{tsai} and \code{deforest} suppress nothing; the Fortran
+suggests $k_F=0.050$~GeV for ND$_3$ and 0.170~GeV for $^3$He, calling them ``guesses''.
+
+\begin{rcwarn}[What the models do not contain]
+No EMC effect for $^3$He in DIS; no target-mass correction beyond $\gamma$ in
+Eq.~\eqref{eq:g1g2}; no nitrogen, lithium or helium contributions (dilution is outside the
+code); two-photon exchange and Coulomb distortion are absent from the elastic tails.
+\end{rcwarn}

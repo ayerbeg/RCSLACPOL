@@ -1,0 +1,203 @@
+\chapter{Numerical conventions}\label{ch:numerics}
+
+This chapter explains the numerical choices of the Python translation: which precision it
+reproduces, how Python arithmetic was made to behave like the compiled Fortran, how the
+integrators were ported, and what accuracy the calculation has.
+
+\section{Precision in the Fortran}
+
+In Fortran~77 a real constant written without a \code{D} exponent, such as \code{0.085} or
+\code{1.30}, is a \emph{single-precision} (4-byte) number with about 7 significant digits.
+When it enters a double-precision expression, the rounded single-precision value is
+converted, not the decimal number written in the source:
+\begin{center}\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Written & Where & Value used & Relative change\\\midrule
+\code{0.085} & deuteron $k_F$, Christy--Bosted q.e. & 0.085000000894069672 & $1.05\times10^{-8}$\\
+\code{1.30} & $W^2$ threshold, deuteron smearing & 1.2999999523162842 & $3.7\times10^{-8}$\\
+\code{0.93828} & proton mass, Christy--Bosted & 0.93827998638153076 & $1.45\times10^{-8}$\\
+\code{1.155} & pion-threshold $W^2$, \fort{F1F2new} & 1.1549999713897705 & $2.5\times10^{-8}$\\
+\code{1.4} & tolerance reduction in \fort{QUADMO} & 1.3999999761581421 & $1.7\times10^{-8}$\\
+\code{137.036} & $1/\alpha$, Christy--Bosted & 137.03599548339844 & $3.3\times10^{-8}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Some routines also declare their variables single precision (\code{REAL*4}) and compute
+entirely in single precision: the EMC-ratio fit \fort{FITEMC}, the intermediate results of
+the quasi-elastic Christy--Bosted routine, and parts of the E143 radiator model. Most of
+the radiative-correction core is written with \code{D} exponents and is double precision
+throughout.
+
+\section{Double precision, as the C++ version 0.2}\label{sec:double}
+
+The C++ translation first reproduced this precision exactly (version 0.1, bit-identical to
+the Fortran) and then removed it (version 0.2): the single-precision rounding is an
+artefact of Fortran's default typing, not part of the physics, since the numbers are fit
+parameters, masses and target dimensions written as decimal numbers. The Python starts
+from version 0.2: every constant is the decimal value written in the Fortran, as a Python
+\code{float} (an IEEE double), and every variable is a double. Python has no
+single-precision type, so this is also the natural choice.
+
+The effect of this choice with respect to the Fortran was measured on the C++, routine by
+routine and on complete runs (section~\ref{sec:val-double}): typically $10^{-7}$ relative
+on cross sections, at most a few $10^{-5}$ on quantities that are themselves integrated
+only to $10^{-4}$. The Python shows exactly the same differences (chapter~\ref{ch:validation}).
+
+One consequence is worth knowing. The Christy--Bosted deuteron smearing switches from a
+200-bin to a 20-bin momentum grid at $W^2 > 1.30$\,GeV$^2$, and the two grids do not agree
+(\bugref{B49}). In the Fortran the threshold is the single-precision 1.2999999523, so the
+point $W^2 = 1.3$ exactly lies on the 20-bin side; in the translations it lies on the
+200-bin side. This matters only at that exact value.
+
+\section{Python arithmetic and IEEE~754}\label{sec:ieee}
+
+Python floats are IEEE doubles and the basic operations $+,-,\times,/$ round exactly as in
+Fortran and C++. The differences are in the \emph{exceptional} cases and in a few library
+functions:
+
+\paragraph{Division by zero} Python raises \code{ZeroDivisionError} for \code{1.0/0.0};
+the compiled code returns $\pm\infty$ (or NaN for $0/0$) and continues. The original program
+relies on this in several places, mostly harmlessly (the value is discarded or never
+printed), sometimes visibly (\fort{ARC} printed as \code{-Infinity}, \bugref{B12}). Each
+such division was found during the validation because it stopped the Python, was checked
+against the Fortran, and is written \code{div(a, b)}:
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.56\linewidth}@{}}
+\toprule
+Place & When the divisor is zero\\\midrule
+\code{InternalRC.sigma\_radiated}: $A_\text{rad} = \sigma_p/\sigma_u$ & polarization-only calls of the external correction (scratch row 500): \bugref{B53}\\
+\code{InternalRC.set\_kinematics}: $x$ and the flux factor & neutron target, first call, $M=0$: \bugref{B34}\\
+\code{Engine.compute}: $A_\text{rad}$, $f_\text{rc}$, $A_\text{rc}$, ratios & below the pion threshold ($f_\text{rc}=0$): \bugref{B12}\\
+\code{gamma\_function\_polynomial} (\file{rc/eloss.py}) & at negative integers (the poles of $\Gamma$); the routine is not used by the calculation (\bugref{B37})\\
+radiator models (\file{target/radiators.py}) & tracks exactly along an axis or tangent to a wall; the value is discarded by the following branch\\
+\code{ChristyBosted09.inelastic\_F1F2}: $x = Q^2/2M\nu$ & $\nu = 0$, i.e.\ $W^2 = M^2 - Q^2$, an edge of the kinematic range that the callers can reach\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Domain errors} \code{math.sqrt(-1)}, \code{math.log(0)} and \code{math.exp(1000)}
+raise \code{ValueError} or \code{OverflowError}; Fortran returns NaN, $-\infty$ and $+\infty$.
+Worse, \code{x ** y} with a negative \code{x} and a non-integer \code{y} returns a
+\emph{complex} number in Python. Several integrands of the original code are evaluated at
+points where one branch produces NaN that a later test discards (for example the radiator
+geometry outside the cell, or $W^2<0$ in a model that is then not used). The modules where
+this can happen call the functions of \file{fmath.py} instead of \code{math}
+(section~\ref{sec:fc}).
+
+\paragraph{Conversion to integer} The table look-ups of the structure-function layer
+compute an index as \code{INT(W*100-0.5)} and similar. For a NaN or a huge argument the
+x86 conversion instruction used by gfortran returns $-2^{31}$, which the Fortran then clamps
+or uses; Python's \code{int(nan)} raises. \code{fmath.fint} reproduces the machine result
+and is used for every such index (15 places in \file{models/sf2012.py} and
+\file{models/christy\_bosted09.py}).
+
+\paragraph{Rounding to the nearest integer} Python's \code{round} rounds halves to even;
+Fortran's \fort{NINT} rounds them away from zero: \code{fmath.nint}.
+
+\paragraph{Integer powers} gfortran computes \fort{X**N} with a constant integer
+\fort{N} by multiplication, in the order of GCC's table \code{powi\_table}: $x^2 = x\cdot x$,
+$x^3 = (x\cdot x)\cdot x$, $x^4 = h\cdot h$ with $h = x\cdot x$, $x^5 = (h\cdot x)\cdot h$.
+The C++ reproduces this with the template \code{fc::ipow<n>}. Python evaluates
+\code{x**n} with the C library \code{pow}, which rounds differently from the
+multiplications for about one argument in a thousand when $n = 2$ (measured on $3\times10^5$
+random arguments: 267 differ by one unit in the last place), and for a quarter of them when
+$n = 3$. Every Fortran integer power is therefore written as a product in the Python:
+\code{x * x}, or the helpers \code{fmath.sq}, \code{ipow3}, \code{ipow4}, \code{ipow5},
+which follow the same chains. For an exponent known only at run time (two loops of the
+Christy--Bosted fit and the energy-loss spectrum) gfortran calls \code{\_\_powidf2} of
+libgcc; \code{\_powi} reproduces its order, as \code{fc::powi\_rt} does in the C++.
+Version 0.2.0 still had about fifty \code{x**n} with integer $n$; the difference was
+found through the regression case \code{p\_variations}
+(section~\ref{sec:val-cpp}) and removed in version 0.2.1.
+
+\paragraph{Vectorised powers} In the deuteron resonance fit (\fort{RESMODD}) gfortran
+vectorises the loop over the resonance heights and calls the two-lane \code{pow} of glibc's
+vector library libmvec, whose results can differ from the scalar \code{pow} in the last
+place. The C++ does the same (\code{fc::pow\_simd2}, CMake option
+\code{RCSLACPOL\_LIBMVEC}). The Python calls the scalar \code{pow}: the vector routine
+cannot be called from Python without compiled code. In a run with one ND$_3$ point this
+changed one printed value by $2.5\times10^{-11}$ relative; the C++ built with
+\code{RCSLACPOL\_LIBMVEC=OFF} gives the Python's numbers exactly. None of the regression
+comparisons reaches this difference.
+
+\paragraph{Compiler transformations} gfortran replaces \code{COS(ATAN(x))} in the E155
+radiator model by $1/\sqrt{x^2+1}$ (with a cut-off at $|x|\ge2^{512}$, found in the object
+code); \code{fmath.cos\_atan\_gfortran} does the same. The E155 radiator model is then
+bit-identical to the Fortran.
+
+\paragraph{The Gamma function} The old external code calls \code{GAMMA(1.D0+BT)}, which
+resolves to the Fortran~2008 intrinsic (\bugref{B37}): gfortran calls \code{tgamma} of the
+C library, and so does the C++ (\code{std::tgamma}). Python's \code{math.gamma} is not that
+function but CPython's own implementation: for $1 \le x \le 1.05$ it differs from
+\code{tgamma} for 73\,\% of the arguments, by up to 6 units in the last place. The factor
+cancels in the normalised spectrum only up to rounding, and the old external code's
+fixed-step integration amplifies such differences to $10^{-5}$ of the cross section.
+\code{fmath.tgamma} therefore calls the C library's \code{tgamma} through \code{ctypes}
+(standard library; nothing is compiled), with \code{math.gamma} as a fallback if no C
+library can be loaded. Version 0.2.0 used \code{math.gamma}.
+
+\section{The integrators}
+
+\paragraph{Adaptive Simpson (\fort{QUADMO})} All integrals of the internal correction and
+the integrals of the new external code use an adaptive Simpson rule: an interval is
+accepted when the difference between the Simpson estimates on the interval and on its two
+halves is smaller than the tolerance times the running integral of $|f|$; otherwise it is
+bisected, down to at most 24 levels (an interval at the deepest level is accepted as it
+is, and counted). The Fortran has four identical copies (\fort{QUADMO1}--4) so that one
+integral can be nested inside another (Fortran~77 has no recursion). The Python, like the
+C++, has one recursive function, \code{numerics.adaptive\_simpson}, that visits the
+intervals in the same order. The test against \fort{QUADMO1} compares the answer, the
+number of function evaluations and the complete sequence of abscissae: all identical
+(section~\ref{sec:val-l1}). Two properties of the Fortran are kept:
+\begin{itemize}
+\item the tolerance is relative to $\int|f|$, not to $|\int f|$: for an integrand that
+  changes sign (the polarized tails) the relative accuracy of the result can be much worse
+  than the tolerance;
+\item when an interval is bisected, only the left half gets the tighter tolerance
+  (tolerance/1.4); the right half keeps the parent's (\bugref{B50}).
+\end{itemize}
+The recursion depth is at most 24 plus the nesting of the integrals, far below Python's
+recursion limit.
+
+\paragraph{Why not NumPy} The integrator is scalar and depth-first on purpose. Several
+integrands remember their last argument and value (a cache of the Fortran that changes
+which branch is taken), and the accepted subdivision depends on the running integral of
+$|f|$, which depends on the order of evaluation. A vectorised integrator that evaluates all
+points of a level at once would be faster but would accept other intervals and give other
+numbers, at the level of the integration tolerance. It would be a different program, to be
+validated as such.
+
+\paragraph{Runge--Kutta (\fort{ODEINT\_EX1})} The old external code integrates by solving
+$\dd y/\dd x = f(x)$ with an adaptive fourth-order Runge--Kutta method (Numerical Recipes
+style). It keeps a cache of the last ten integrand values keyed on $x$ only, never cleared
+and shared by all integrands (\bugref{B36}); the Python keeps it, as the C++.
+
+\paragraph{Tolerance} Both integrators use the same relative tolerance, $10^{-4}$ by
+default (Fortran \fort{EPS}; run-file setting \key{numerics.integration\_tolerance}).
+Lowering it is the way to check the integration accuracy for a given kinematics.
+
+\section{Accuracy of the calculation}\label{sec:accuracy}
+
+The comparison of the faithful (single-precision constants) and the double-precision
+versions of the C++ gave a measure of how accurately the original code computes its own
+integrals, because a change of the integrand at the $10^{-8}$ level can move the adaptive
+subdivision. The same numbers apply to the Python:
+\begin{itemize}
+\item In the typical case, cross sections, $\delta$, $A_\text{rc}$ and $f_\text{rc}$ are
+  reproducible to $10^{-7}$.
+\item The old external code (\fort{IEXTERNAL} = 1) is reproducible only to about
+  $6\times10^{-4}$ in $f_\text{rc}$: moving $E'$ by $10^{-9}$ relative changes the
+  faithful $f_\text{rc}$ by $5.0\times10^{-4}$ at one E155 point.
+\item The polarized inelastic tail of $^3$He (an integrand that changes sign) is accurate
+  only to about $1.7\times10^{-3}$ relative ($3.5\times10^{-5}$ in $\delta_\text{pol}$) at
+  the default tolerance: a reference computed with tolerance $10^{-6}$ gives
+  $\delta_\text{pol} = 0.0317031$ at one E154 point, the faithful value is 0.0316679.
+\item Just above the pion threshold, where the Born cross section is nearly zero, the
+  relative correction $\delta$ is very large (238 at one EG1b point) and correspondingly
+  sensitive to the last digits of the Born cross section.
+\end{itemize}
+These numbers belong in a systematic-error budget of the radiative correction: they are
+the floor below which a comparison of two calculations is not meaningful. They are also
+the reason why a few lines of the legacy output files differ from the Fortran by more than
+one unit of the last printed digit (section~\ref{sec:val-regression}).

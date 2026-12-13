@@ -1,0 +1,111 @@
+ RCSLACPOL on Linux  (SuSe at ODU)    FRW 04/11/2000
+ ===================================================
+ 
+These files represent the Radiative Correction code RCSLACPOL
+developed by Linda Stuart at SLAC.
+
+The version here is the result of work by Linda, David Reyna,
+Sebastian Kuhn, Frank Wesselmann and probably others.  
+As of this writing, it corresponds to the actual implementation 
+used for the E155 RC calculation -- except for one tiny change,
+described below.
+
+Unfortunately, at this time, no documentation exists.  Some
+information can be extracted from the code, but more useful
+will be the dissertations by David Reyna and Frank Wesselmann.
+To obtain copies of those, contact the provider of this code.
+
+Below is a semblance of a revision history, interesting mostly
+for the ommissions and shortcomings...
+
+
+
+  Changes Made to Code for E155 RC Calculation
+  ============================================
+
+Summary of Changes Linda Made in this Update (1998, for E155)
+-------------------------------------------------------------
+
+target material LID added (still treated same as ND3)
+
+the code now uses variable LEPTON to identify the projectile (default is
+electron, hardcoded);  only used in SIGMAR.F
+
+F2NMC_new now actually does return an error value, which does get used
+if the flag ERROR is set
+
+integration parameter EPS, H1 and HMIN are now hardcoded
+
+flag Q2DEP is now hardcoded .TRUE.
+
+these flags (and the code  that used them) have been removed:
+CHTNEG, CHTPOS, A1ERRNEG, A1ERRPOS
+
+the EXTERNAL code has been updated;  a new switch, IEXTERNAL, selects
+between the old version (1) and the new one (2, default)
+
+the option to correct for multi-soft photon emission has been added;
+default is off;  used in SIGMAR.F only
+
+
+
+changes to specific parts of the code by others
+-----------------------------------------------
+ 
+MODELS.F
+
+ 6/98 FRW changed G1G2RES for a smoother transition between DIS and RES, 
+          based on SEK's suggestion
+
+ 6/98 FRW added IF structure to A1MOD to allow selection of other A1 models;
+          IA1=1 (Linda's default) still selects the hard-coded model
+          IA1=0 now calls subroutine FRW_FIT
+          all other values will result in an error message to standard output
+
+ 9/98 FRW replaced calls to R1990 with new model R1998
+          changed Makefile to add new model to library
+
+ 4/99 FRW changed definition of Resonance Region used in G1G2RES
+          used to be W2<4.3 now W2<4
+          was introducing error if using SEK res model (IPOLRES=1)
+          Note that the 4.3 definition MAY still be in use elsewhere...
+
+ 4/2000 FRW created base setup for ODU Linux farm (SUSE)
+          base system reflects final results of FRW work on E155
+          only change: A1 model is no longer dynamic but hardcoded to use
+	  the final E155 Grand Unified Fit results.  The code making up
+	  the dynamic model was preserved in DYNAMIC_MODEL.F, together
+	  with usage of the error matrix to obtain the fit error.
+	  This code could easily changed to accomodate any other fit-based
+	  model used in the RC calculation...
+	  To ease this approach, the logical variable DYNAMIC_MODEL has
+	  been added to the RCSLACPOL input file.
+	  
+
+RCSLACPOL.F
+
+ 6/98 FRW added code fragment which allows command line specification of the
+          input file, RCSLACPOL.FILE is used if none other specified
+
+ 4/2000 FRW created base setup for ODU Linux farm (SUSE)
+          model selector DYNAMIC_MODEL has been added for generic use
+          (see above) 
+
+
+Other
+-----
+
+ 9/98 FRW updated Al Tobias' target model (rle155.f) with latest version
+          required changing the name of the subroutine from 'RADLENGTH' to
+          'RLE155' to match existing code
+
+ 4/2000 FRW created base setup for ODU Linux farm (SUSE)
+ 
+ 
+ 5/2000 KAG:  This code comes from frank_linux, the version of Frank Wesselmann's
+               Linux code downloaded from ODU.
+ 
+
+ 5/2000 kag:  Modified the code to accept arbitrary spectrometer angles in theta AND
+		phi, and arbitrary target polarization directions.  This is necessary for
+		E155x, in which the target was misaligned by a small amount.

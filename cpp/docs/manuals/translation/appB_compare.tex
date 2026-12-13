@@ -1,0 +1,112 @@
+\chapter{Comparing with the Fortran}\label{app:compare}
+
+This appendix explains how to repeat the comparisons of chapter~\ref{ch:validation}, for
+example after a change of compiler or a new model. The Fortran sources are not part of
+the C++ repository. They come as a separate package of the suite, the folder
+\file{fortran} next to \file{cpp}: the 2012 program with a Makefile, its data tables,
+examples and a test script that compares its outputs with those of the original build.
+Its README and its PDF documentation list the few changes (data-table location,
+\bugref{B14}, \bugref{B24}, a stray \file{fort.66}, \bugref{B20}); none of them changes
+the outputs of its 24 test cases.
+
+\section{What the repository contains for the comparison}
+
+\begin{description}
+\item[Test programs] \file{tests/test\_*.cpp}: the routine-level tests of
+  section~\ref{sec:val-l1}. Each calls a C++ function and its Fortran twin and compares
+  the results. \file{tests/oracle.hpp} declares the Fortran routines and COMMON blocks as
+  they look from C++ (names in lower case with a trailing underscore, all arguments by
+  reference, COMMON blocks as \code{extern "C"} structures).
+\item[Comparison tool] \file{tests/tools/compare\_results.cpp}: compares two result tables
+  column by column with a relative tolerance; used by the regression suite.
+\item[Legacy route] the C++ reads the Fortran control file and writes \file{test.out} and
+  \file{test.top} in the Fortran's format (example 5 of the User manual). This allows a
+  direct \code{cmp} or \code{diff} of the output files. The example runs only the C++.
+\end{description}
+
+\section{Building the Fortran reference}
+
+With the Fortran package:
+\begin{shellcode}
+cd fortran
+make             # the program build/rcslacpol
+make lib         # build/librcslacpol_fortran.a, for the routine-level tests
+make test        # its outputs compared with the original's (about 3 minutes)
+\end{shellcode}
+The package uses the options of the original build file. The rest of this section
+describes how the reference was built from the original distribution, for readers who
+start from it.
+
+The reference is the 2012 code (the files listed in the build file of the distribution),
+compiled with the options of that build file:
+\begin{shellcode}
+gfortran -ffixed-line-length-none -fno-automatic -std=legacy -O2 -funroll-loops -c *.f
+\end{shellcode}
+\begin{itemize}
+\item \code{-fno-automatic} is essential: the code relies on local variables keeping
+  their values between calls (appendix~\ref{app:fortran}).
+\item The object list is that of the original build file, without \file{sf.o} and
+  \file{sf\_cc.o} (their sources do not exist and nothing calls them). The functions
+  \fort{DATE} and \fort{CLOCK\_}, declared in the main program but never called, need empty
+  stubs.
+\item For the routine-level tests, all objects go into a static library. The main
+  program is included too (it contains the target integrations), with its entry point
+  renamed so that the C++ test provides its own \code{main}:
+\begin{shellcode}
+objcopy --redefine-sym main=rcslacpol_fortran_main rcslacpol.o rcslacpol_nomain.o
+ar rcs liboracle_2012_opt.a rcslacpol_nomain.o <all other objects>
+\end{shellcode}
+\item Every run of the Fortran program needs a fresh directory: it opens \file{test.top}
+  with status \code{NEW}, and deuteron runs also \file{Yoni.out}. The data tables must be in
+  the working directory.
+\item The 2021 \file{newSFs.f} cannot be linked (section~\ref{sec:variants}).
+\end{itemize}
+With gfortran~16.2 this build reproduces the original 2012 executable (GCC~4.6.1, run with
+the matching run-time library \file{libgfortran.so.3}) byte for byte on the two control
+files tried. The archived \file{test.out} of 2011 is reproduced by neither: it was made
+with an older state of the code.
+
+\section{Running the routine-level tests}
+
+\begin{shellcode}
+cmake -S . -B build-oracle -DRCSLACPOL_ORACLE_TESTS=ON \
+      -DORACLE_LIB=/path/to/fortran/build/librcslacpol_fortran.a
+cmake --build build-oracle -j4
+ctest --test-dir build-oracle -R '^test_' --output-on-failure
+\end{shellcode}
+The tests run in a scratch directory of the build tree that links the data tables (some
+Fortran routines write files into the working directory). \file{test\_rc\_core} takes about
+12 minutes; the others take seconds to a few minutes. Each test prints, for every quantity,
+the largest difference relative to the scale of the quantity and the number of points
+above $10^{-6}$ and $10^{-4}$; it fails above $10^{-4}$, except for the documented
+threshold points of \bugref{B49}.
+
+\section{Comparing complete runs}
+
+\begin{enumerate}
+\item Write a control file for the Fortran (or convert one: the C++ reads both formats,
+  and \code{-{}-convert} shows the equivalent run file).
+\item Run the Fortran in a fresh directory with the data tables.
+\item Run the C++ on the same control file, in another fresh directory; with a control
+  file it writes \file{test.out} and \file{test.top} in the working directory, as the
+  Fortran does (add \code{high} for the high-precision variant):
+\begin{shellcode}
+mkdir cpp_run && cd cpp_run && rcslacpol_cpp ../control.file
+\end{shellcode}
+\item Compare \file{test.out} and \file{test.top} (\code{cmp} for identity; a column
+  comparison for version 0.2, which differs on a few lines, mostly by one unit of the last
+  printed digit and by up to about a hundred units in the polarized inelastic tail,
+  section~\ref{sec:val-double}).
+\end{enumerate}
+With the original distribution, for deuteron targets the Fortran writes its result lines
+to \file{fort.10} (\bugref{B24}): append that file to its \file{test.out} before
+comparing. The Fortran package corrects this. Remember the
+differences of chapter~\ref{ch:deviations}; in particular E155 results of the original
+2012 executable cannot be reproduced (\bugref{B20}).
+
+\section{The faithful version}
+
+Version 0.1, the bit-identical port with Fortran-style names and single-precision
+constants, is the reference for any question of the type ``is this difference from the
+translation or from the precision change?''. It is kept as a frozen copy by the
+maintainers; the comparison of 0.1 and 0.2 is documented in section~\ref{sec:val-double}.

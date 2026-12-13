@@ -1,0 +1,290 @@
+\chapter{Validation}\label{ch:validation}
+
+This chapter gives the evidence that the Python reproduces the Fortran: what was compared,
+how, and the numbers. Table~\ref{tab:evidence} summarises it. The reference is always the
+Fortran; the C++ translation, itself validated against the Fortran, serves as a second
+reference that shares the double-precision constants of the Python and therefore allows
+comparisons at the level of the last printed digit.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}>{\raggedright}p{0.30\linewidth}>{\raggedright}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.26\linewidth}@{}}
+\toprule
+Comparison & Scope & Result\\\midrule
+Routine tables, Python vs Fortran (section~\ref{sec:val-l1}) & every ported routine on kinematic grids, about \num{758000} values & within $10^{-4}$ of scale; largest differences equal to those of the C++\\
+Complete runs vs Fortran (section~\ref{sec:val-l2}) & 24 control files of the Fortran package & 18 identical, 2 last digit, 4 ill-conditioned cases within their bounds (up to 117 units of the last digit)\\
+Complete runs vs C++ (section~\ref{sec:val-cpp}) & every control file not identical to the Fortran; 11 run files & output files byte-identical; every printed number identical (version 0.2.1)\\
+Input routes (section~\ref{sec:val-io}) & template, conversion of 4 control files, configuration of 11 run files & identical to the C++\\
+Double precision (section~\ref{sec:val-double}) & inherited from the C++ 0.2 & typically $10^{-7}$ relative\\
+\bottomrule
+\end{tabular}
+\caption{The validation evidence.}
+\label{tab:evidence}
+\end{table}
+
+\section{Routine level}\label{sec:val-l1}
+
+Each Python routine was compared with its Fortran twin by a test that calls both: the
+Python function and the Fortran routine of the oracle library (section~\ref{sec:oracle}).
+The test evaluates the two on the same grid of arguments and compares every output. A
+test only counts if the reference values are non-zero over a significant part of the grid
+(a test that compares zeros with zeros proves nothing), and the grids include the
+boundaries of the models (thresholds, the edges of the tables, the resonance/DIS
+transition). The grids are those of the C++ tests.
+
+\begin{longtable}{@{}>{\raggedright}p{0.25\linewidth}>{\raggedright}p{0.47\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}@{}}
+\caption{Routine-level tests (Python against the Fortran).}\label{tab:l1}\\
+\toprule
+Test & Routines and grids & Comparisons\\\midrule\endfirsthead
+\toprule Test & Routines and grids & Comparisons\\\midrule\endhead
+\bottomrule\endfoot
+\file{test\_oracle\_models\_basic} & R1998, DR1998, rdcorr, ALLM & \num{101200} values of 13 quantities, 4\,s\\
+\file{test\_oracle\_christy\_bosted09} & Christy--Bosted 2009 inelastic and quasi-elastic, both
+  variants, for p, n, d, $^3$He, $^6$Li, $^{14}$N; FITEMC & \num{229280} values of 64 quantities, 2--6\,min\\
+\file{test\_oracle\_sf2012} & the 2012 model layer: every \fort{SFchoice} 11--19, \fort{AsymChoice}
+  11--15, \fort{IPOL} 1--7, \fort{IA1} 4--6; targets p, n, d, $^3$He; \fort{ELASnew} for
+  every target, \fort{IPAULI} 1--4, both tails; \fort{INELnew} polarized and unpolarized;
+  the deuteron smearing for each of its modes & \num{363025} values of 89 quantities, 3\,min\\
+\file{test\_oracle\_rc\_core} & the integrators \fort{QUADMO} (answer, number of evaluations,
+  sequence of abscissae) and \fort{ODEINT}; \fort{ELOSS}, \fort{BREMS}, depolarization,
+  \fort{GAMMA}, \fort{SPENCE}; \fort{SIGMAR} for NEU, NH$_3$, $^3$He, ND$_3$, LiD (peaking and
+  exact, transverse, without tails, multi-soft photons, \fort{IPAULI} 3 and 4), every result
+  array; the external codes \fort{EXTERN1NEW}, \fort{EXTERN2NEW}, \fort{EXTERN1},
+  \fort{EXTERN2} (peaking and full) & \num{17252} values of 132 quantities, 4--6\,min\\
+\file{test\_oracle\_targets} & the four radiator models over vertices, angles and materials & \num{47287} values of 14 quantities, 2\,s\\
+\end{longtable}
+
+All tests pass the criterion of the C++ (largest difference at most $10^{-4}$ of the
+scale of the quantity, with the documented exceptions at $W^2=1.30$\,GeV$^2$,
+\bugref{B49}). What they show is stronger than the criterion:
+\begin{itemize}
+\item \textbf{Identical where the Fortran is in double precision.} The integrators (the
+  complete sequence of abscissae of \fort{QUADMO}), the energy-loss spectrum,
+  bremsstrahlung and depolarization, \fort{SPENCE}, the E155 radiator model and the form
+  factors are bit-identical to the Fortran.
+\item \textbf{Equal to the C++ elsewhere.} For every quantity the largest relative
+  difference from the Fortran is the same number as for the C++ version 0.2 (in the RC
+  test: for each of the 91 quantities that differ at all), for example \fort{G1G2new}
+  deuteron $G_1$ $4.80\times10^{-4}$, \fort{G1G2DIS} $G_2$ $6.16\times10^{-4}$,
+  \fort{F1F2new} deuteron $F_1$ $5.59\times10^{-4}$ relative, all at points where the
+  quantity is small, and the Christy--Bosted deuteron step at $W^2=1.30$ (\bugref{B49})
+  $5.3\times10^{-2}$. These differences therefore come from the double-precision constants
+  (section~\ref{sec:double}), not from the Python.
+\end{itemize}
+
+\section{Complete runs against the Fortran}\label{sec:val-l2}
+
+The program as a whole was compared on the 24 control files of the Fortran package, each
+run by the Python in a fresh directory with the model tables of the package (and the
+padded neutron fit, \bugref{B21}). The output files \file{test.out}, \file{test.top} and,
+where requested, \file{test.out.high} were compared with those of the Fortran
+(section~\ref{sec:val-regression}). Times are wall-clock times of the Python (version 0.2.1),
+with two cases of each set running in parallel on an eight-core machine that was running
+up to eleven processes in all.
+
+\begin{longtable}{@{}>{\raggedright}p{0.20\linewidth}>{\raggedright}p{0.36\linewidth}>{\raggedright}p{0.25\linewidth}r@{}}
+\caption{Control files of the complete-run comparison.}\label{tab:l2}\\
+\toprule
+Case & What it exercises & Result & Time [s]\\\midrule\endfirsthead
+\toprule Case & What it exercises & Result & Time [s]\\\midrule\endhead
+\bottomrule\endfoot
+shipped & the control file of the distribution (obsolete model codes, \bugref{B05}--\bugref{B07}) & identical & 385\\
+eg1b\_nh3 & 2012 model options, EG1b target, 82 points & \file{test.out}: 2 lines, up to 39 units (see below); \file{test.top}: 7 lines, 1--5 units & 504\\
+e155\_nh3, e155\_nh3\_high & E155 target, three spectrometers; high-precision output & identical & 98, 94\\
+nd3\_short & the deuteron model (smearing) & last digit (1 line in each file) & 201\\
+e143\_1 & E143 target, central vertex & identical & 86\\
+e155\_1\_arbi, e155\_1\_tran & arbitrary and transverse target polarization & identical; last digit (1 line) & 90, 104\\
+e155\_1\_tp\_zt\_\-ms & radiators $\times1.05$, $Z=1$, multi-soft photons & identical & 93\\
+e155\_3 & E155 raster & identical & 148\\
+e155\_1\_oldext & old external code & 2 lines in each file, up to 12 units (see below) & 308\\
+e80\_xcut & fixed radiators; $x_\text{cut}=1$ (\bugref{B15}) & identical & 58\\
+eg1a\_1 & EG1a target & identical & 34\\
+eg1b\_2, eg1b\_3 & EG1b vertex sampling & identical & 310, 68\\
+e143\_2, e143\_4 & E143 target: scan in $z$; scan in $z$ and raster & identical & 483, 2405\\
+e155\_2, e155\_4 & E155 target: scan in $z$; scan in $z$ and raster & identical & 499, 746\\
+eg1b\_4 & EG1b target: scan in $z$ and raster & identical & 365\\
+e142\_he3 & E142 $^3$He target & identical & 2342\\
+e154\_he3 & E154 $^3$He target & \file{test.out}: last digit (1 line); \file{test.top}: 4 lines, up to 54 units (see below) & 797\\
+eg1b\_1\_full & exact internal correction and full external integration & identical, with the NaN of point~1 as in the Fortran (\bugref{B48}) & 12303\\
+nd3\_eg1b & deuteron, EG1b target, 82 points & \file{test.out}: 4 lines, up to 2 units; \file{test.top}: 20 lines, up to 117 units (see below) & 8984\\
+\end{longtable}
+
+\paragraph{The differences} All differences come from the double-precision constants and
+are identical to those of the C++ version 0.2: in every case that is not identical to the
+Fortran, the output files of the Python are byte-identical to those of the C++
+(section~\ref{sec:val-cpp}). The four cases beyond a few units of the last digit are the
+ill-conditioned cases of section~\ref{sec:accuracy}:
+\begin{description}
+\item[eg1b\_nh3, point 14] ($x=0.605$, $Q^2=0.42$\,GeV$^2$, just above the pion threshold):
+  the corrections, printed in percent, are $100\,\delta_u = 18814.10$ (internal) and 23804.62
+  (total) in the Fortran, 18813.81 and 23804.26 in the Python and the C++. The Born cross
+  section, 0.495\,nb/(sr\,GeV) against 118 radiated, moves by $1.5\times10^{-5}$ relative,
+  which changes $\delta\approx238$ by $4\times10^{-3}$. One value of point 15 differs by two
+  units. In \file{test.top} seven lines differ, by 1--5 units of the last digit, all in the
+  inelastic tails (the largest at point 14).
+\item[e155\_1\_oldext] the noise floor of the old external code ($f_\text{rc}$ reproducible
+  only to $6\times10^{-4}$).
+\item[e154\_he3] the $^3$He polarized inelastic tail (\fort{INTAILP}, a sign-changing
+  integrand) moves by up to 54 units of the last digit: 0.2\,\% of the tail and
+  $4\times10^{-5}$ of the radiated polarized cross section, below the integration error of
+  the Fortran itself.
+\item[nd3\_eg1b] the same tail of the deuteron moves by up to 117 units, at $x=0.378$
+  ($-0.62673$ in the Fortran, $-0.62790$ in the C++ and the Python): 0.19\,\% of the tail,
+  $1.6\times10^{-5}$ of the radiated polarized cross section.
+\end{description}
+The regression runner lists these four cases as known deviations, each with its bound.
+
+\section{Complete runs against the C++}\label{sec:val-cpp}
+
+The C++ version 0.2 and the Python use the same decimal constants in double precision, so
+they should agree to the last printed digit unless the order of a floating-point operation
+differs. Two comparisons were made:
+\begin{itemize}
+\item \textbf{Control files.} Every control file whose Python output is not byte-identical
+  to the Fortran was run by the C++ in the same way (the quick cases eg1b\_nh3, nd3\_short,
+  e155\_1\_tran and e155\_1\_oldext, and the nine long cases). The Python and C++
+  output files are byte-identical in every case.
+\item \textbf{Run files.} The eleven regression run files of the C++ (proton, deuteron and
+  $^3$He; resonance region and DIS; arbitrary spin direction; exact internal and full
+  external correction; every model variation; all selectable fixes for NH$_3$ and $^3$He)
+  were run by the Python and the result tables compared number by number with the C++
+  references (39 columns, 11 significant digits): every number of every case is
+  identical.
+\end{itemize}
+The selectable fixes are thereby validated in the Python too: the cases \code{p\_fixes\_all}
+and \code{he3\_res\_fixes} run with every fix switched on.
+
+The run files found two places where version 0.2.0 of the Python did not compute what
+the C++ computes. In \code{p\_variations} (old external code, transverse polarization,
+radiators scaled by 1.05) the fully radiated quantities differed from the C++ by
+$1.6\times10^{-7}$ to $1.3\times10^{-5}$ relative, while the other ten files were
+identical. Printing the intermediate values of both programs at the same kinematics led to
+two causes: the Gamma function of the soft-photon probability (\code{math.gamma} instead of
+the C library's \code{tgamma}, up to 6 units in the last place) and one unpolarized $F_1$
+that differed by 3 units in the last place, because the Christy--Bosted code computed
+$(w-p_1)^2$ with \code{**} (the C \code{pow}) where gfortran and the C++ multiply. A
+difference of $10^{-15}$ in one integrand value is invisible in the other configurations;
+the fixed-step Runge--Kutta integration of the old external code amplifies it to
+$10^{-5}$. Both causes were removed everywhere in the package
+(section~\ref{sec:ieee}); the libmvec vector \code{pow} of the C++ was ruled out by
+rebuilding the C++ without it (same output). After the change all comparisons of this
+chapter were repeated.
+
+One difference remains that the comparisons above do not reach: the C++ evaluates three
+pairs of powers of the deuteron resonance fit with the vector \code{pow} of glibc's libmvec
+(as gfortran does, section~\ref{sec:ieee}), the Python with the scalar \code{pow}. In a
+run with one ND$_3$ point this changed one printed value by $2.5\times10^{-11}$ relative;
+the C++ built without libmvec gives the Python's numbers exactly.
+
+\section{Input routes}\label{sec:val-io}
+
+\begin{itemize}
+\item \code{-{}-template} writes the same template as the C++, apart from the program name
+  in the comments and the default output formats (\code{["table","pdf"]} with matplotlib,
+  as the C++ with ROOT).
+\item \code{-{}-convert} on four control files (the distribution's, E155 arbitrary
+  polarization, E80 with $x_\text{cut}=1$, E155 systematics) gives the same run files and
+  the same warnings as the C++, apart from the program name.
+\item \code{-{}-print-config} on the eleven regression run files gives the same complete
+  configuration as the C++.
+\item Error messages for invalid run files have the same text, without line numbers
+  (chapter~\ref{ch:deviations}); conflicting overrides (an $x$ and a $W$ grid) are rejected.
+\end{itemize}
+
+\section{Double precision}\label{sec:val-double}
+
+The change from the single-precision constants of the Fortran to double precision was
+measured on the C++ (its version 0.1 reproduced the single precision bit for bit, version
+0.2 does not); the Python, which is identical to version 0.2, has the same differences.
+Table~\ref{tab:prec} gives the largest change over all points of each case.
+
+\begin{table}[htbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Case & $\sigma_\text{Born,u}$ & $\sigma_\text{rad,u}$ & $\sigma_\text{rad,p}$ & $\delta_\text{u}$ & $\delta_\text{p}$ & $A_\text{rc}$ & $f_\text{rc}$\\
+ & rel. & rel. & rel. & abs. & abs. & abs. & abs.\\\midrule
+EG1b NH$_3$ & 1.5e-5 & 1.9e-7 & 8.3e-7 & 3.7e-3 & 3.9e-3 & 3.6e-8 & 9.9e-8\\
+E155 NH$_3$ & 0 & 1.3e-8 & 2.6e-9 & 2.5e-8 & 3.8e-9 & 7.4e-10 & 2.7e-9\\
+E143 modes 1, 2, 4 & 0 & $\le$1.2e-8 & $\le$1.6e-8 & $\le$1.4e-8 & $\le$1.5e-8 & $\le$5.0e-10 & $\le$5.5e-10\\
+E155 modes 2, 3, 4 & 0 & $\le$1.2e-8 & $\le$2.6e-9 & $\le$2.2e-8 & $\le$3.8e-9 & $\le$8.5e-10 & $\le$1.5e-9\\
+EG1a, EG1b modes 2--4 & 1.7e-7 & 1.4e-7 & 1.3e-7 & 2.8e-8 & 4.2e-8 & 1.5e-9 & 4.4e-9\\
+E142 $^3$He & 1.3e-8 & 1.3e-7 & 2.0e-7 & 1.4e-7 & 1.1e-7 & 1.4e-9 & 8.3e-8\\
+E154 $^3$He & 1.6e-7 & 8.2e-6 & 3.1e-5 & 1.1e-5 & 3.2e-5 & 9.7e-7 & 8.6e-7\\
+E80, $x_\text{cut}=1$ & 8.0e-8 & 7.4e-8 & 9.7e-8 & 3.0e-8 & 3.4e-8 & 6.8e-10 & 1.5e-9\\
+E155 old external & 0 & 8.3e-5 & 1.7e-5 & 9.8e-5 & 2.7e-5 & 1.5e-5 & 5.6e-4\\
+E155 transverse & 0 & 1.3e-8 & 6.8e-8 & 2.5e-8 & 3.3e-5 & 2.3e-10 & 2.7e-9\\
+E155 arbitrary & 0 & 1.3e-8 & 4.4e-9 & 2.5e-8 & 5.9e-9 & 6.6e-10 & 2.7e-9\\
+E155 systematics & 0 & 1.3e-8 & 2.5e-9 & 2.5e-8 & 3.5e-9 & 8.2e-10 & 2.4e-9\\
+\bottomrule
+\end{tabular}
+\caption{Largest change from single-precision constants (Fortran, C++ 0.1) to double
+precision (C++ 0.2, Python) over all points of each case. Relative for cross sections;
+absolute for the corrections $\delta$ (fractions), $A_\text{rc}$
+($=A_\text{Born}-A_\text{rad}/f_\text{rc}$) and $f_\text{rc}$.}
+\label{tab:prec}
+\end{table}
+The three cases of the table that stand out are discussed in section~\ref{sec:val-l2}; the
+Translation guide of the C++ examines them in detail (a reference with a 100 times tighter
+tolerance is in every case at least as close to the double-precision value as to the
+single-precision one).
+
+\section{The regression suites}\label{sec:val-regression}
+
+Both comparisons with stored references are part of the package
+(appendix~\ref{app:compare}):
+\begin{itemize}
+\item \file{tests/regression/run\_legacy\_cases.py}: the 24 control files with the outputs of
+  the Fortran; verdicts \emph{identical}, \emph{last digit}, \emph{known deviation} (the
+  four cases of section~\ref{sec:val-l2}, each with its bound in units of the last digit) or \emph{DIFFERS}.
+\item \file{tests/regression/run\_toml\_cases.py}: the eleven run files with the result
+  tables of the C++, relative tolerance $10^{-5}$; the summary states whether every number
+  is identical.
+\end{itemize}
+They need neither the Fortran nor the C++.
+
+\section{Speed}\label{sec:val-speed}
+
+The Python needs 13 to 25 times the computing time of the C++ in most configurations, 40
+times with the full external integration and 4 times for the deuteron (User manual,
+table of running times; one point per run, measured with other jobs on the machine).
+
+Version 0.2.1 contains three changes made only for speed (section~\ref{sec:phase2}). They
+were checked as refactorings: the 15 quick control files give byte-identical output files
+with versions 0.2.0 and 0.2.1 of these changes, and on two run files every field of every
+result, written with \code{repr} (exact for floats), is identical. The gain in computing
+time is a factor 1.3 for a proton point in the resonance region (10.9\,s $\to$ 8.3\,s), 1.3
+in the DIS region (38.6\,s $\to$ 28.9\,s) and about 6 for the deuteron (one ND$_3$ point:
+1540\,s with version 0.2.0, 210\,s with 0.2.1; the run file \code{d\_res\_eg1b}: 834\,s and
+150\,s), where the Fermi smearing repeats the nucleon structure functions at the same
+arguments.
+
+The two fidelity corrections of version 0.2.1 (integer powers as products, the C library's
+Gamma function; section~\ref{sec:ieee}) change the last bits of some results by intent; all
+the comparisons of this chapter were repeated with the final version.
+
+\section{What the validation does not cover}\label{sec:val-limits}
+
+\begin{itemize}
+\item \textbf{Configurations not run end to end:} LiD and the neutron target (covered
+  only at the routine level), muon beams (not offered), and every combination of options
+  beyond those of table~\ref{tab:l2} and the eleven run files.
+\item \textbf{Division by zero in unvalidated paths} (section~\ref{sec:ieee}): a
+  configuration outside those validated could reach a division that gives $\pm\infty$ in
+  the Fortran and stops the Python.
+\item \textbf{The ROOT output} (format \code{root}, written with the optional package
+  uproot) was tested on one run only (uproot 5.7.9, three points): ROOT~6 reads the tree
+  and its values agree with \file{results.txt} and with the ROOT file of the C++. The first
+  version of the writer let uproot choose the format, and uproot~5.7 then writes an RNTuple
+  instead of a TTree, which \code{TFile::Get<TTree>} does not return; the writer now
+  creates the TTree explicitly.
+\item \textbf{The selectable fixes} change the Fortran behaviour, so the Fortran cannot
+  validate them; in the Python they are validated against the C++ (two run files with all
+  fixes on), and the C++ was checked by their effect (chapter~\ref{ch:fixes}).
+\item \textbf{Deuteron and $^3$He in DIS} cannot be run with the shipped tables
+  (\bugref{B21}); the tests use a padded neutron fit that is not physics data.
+\item \textbf{Physics correctness} is a different question from translation fidelity: a
+  faithful translation reproduces the defects of chapter~\ref{ch:defects}. The physics is
+  described in the Physics manual.
+\end{itemize}

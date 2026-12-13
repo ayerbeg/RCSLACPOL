@@ -1,0 +1,282 @@
+\chapter{The run file}
+\label{ch:runfile}
+
+A run is described by one text file in TOML format (\url{https://toml.io}). The rules
+needed here are few:
+\begin{itemize}
+\item settings are written as \code{key = value}, one per line, and grouped under section
+  headers such as \code{[target]}; a header like \code{[kinematics.grid]} opens a
+  sub-section;
+\item text values are written in double quotes (\code{"NH3"}), numbers as \code{0.99} or
+  \code{1e-4}, switches as \code{true} or \code{false}, lists in square brackets
+  (\code{[2.3, 4.2]}), and a range as \code{\{from = 1.1, to = 1.9, step = 0.1\}};
+\item everything after \code{\#} on a line is a comment;
+\item the order of the sections and of the keys inside a section does not matter.
+\end{itemize}
+Only the settings that differ from their default need to be written. The program checks
+the whole file before computing anything: an unknown or misspelt key, a value outside the
+allowed list or a value of the wrong type stops the run with the line number and, for
+misspellings, a suggestion:
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+  = = = = =   E R R O R   = = = =
+  run.toml: invalid run file:
+  - unknown key 'target.materal' (line 2) (did you mean 'target.material'?)
+\end{plaincode}
+
+The complete list, as printed by \code{rcslacpol\_cpp --template}, is in
+appendix~\ref{app:template}. The tables below summarise it section by section; the last
+column gives the name of the corresponding entry of the control file of the original
+program (chapter~\ref{ch:legacy}). A setting can also be given on the command line,
+\code{--set section.key=value}, which overrides the value in the file.
+
+\section{\texttt{[run]}: files and outputs}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lp{0.2\linewidth}Xl@{}}
+\toprule
+\textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
+\midrule
+\key{title} & \code{""} & free text written into every output file & \\
+\key{output\_dir} & \code{"."} & directory for all output files (created if needed) & \\
+\key{output\_formats} & \code{["table","root"]} & any of \code{table}, \code{csv},
+  \code{root}, \code{pdf}, \code{legacy}, \code{legacy\_high} (chapter~\ref{ch:output});
+  the default is \code{["table"]} if the program was built without ROOT & \\
+\key{data\_dir} & \code{""} & directory of the model tables; \code{""} = automatic
+  search (section~\ref{sec:data}) & \\
+\key{overwrite} & \code{false} & replace existing output files & \\
+\key{legacy\_out\_file} & \code{"test.out"} & name of the legacy main table & FILENAME2\\
+\key{legacy\_top\_file} & \code{"test.top"} & name of the legacy cross-section table & FILENAME3\\
+\key{plot\_x\_axis} & \code{"auto"} & \code{x}, \code{W}, or \code{auto} ($W$ if most points
+  have $W<2$~GeV) & \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{\texttt{[target]}: the polarized target}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lp{0.2\linewidth}Xl@{}}
+\toprule
+\textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
+\midrule
+\key{material} & \code{"NH3"} & \code{NH3} (proton), \code{ND3} or \code{LiD} (deuteron),
+  \code{3He}, \code{neutron} & TARG\\
+\key{polarization} & \code{"longitudinal"} & \code{longitudinal}, \code{transverse} or
+  \code{arbitrary} & POLTYPE\\
+\key{spin\_polar\_deg} & 0 & arbitrary: angle between target spin and beam [deg] & TS\_ALPHA\\
+\key{spin\_azimuth\_deg} & 0 & arbitrary: azimuth of the target spin [deg] & TS\_BETA\\
+\key{fermi\_momentum\_GeV} & 0 & Fermi momentum $k_F$ of the Pauli suppression
+  (\code{tsai}, \code{deforest}, \code{van\_orden}); with 0, \code{tsai} and \code{deforest}
+  suppress nothing (warning). The Fortran suggests 0.050 (ND$_3$), 0.170 ($^3$He) & PFERMI\\
+\bottomrule
+\end{tabularx}
+\end{center}
+\paragraph{Material} For NH$_3$ the program computes the cross sections of the polarized
+protons, for ND$_3$ and LiD those of the deuteron, for \code{3He} those of the $^3$He
+nucleus; \code{neutron} is a free neutron, useful for model studies. The unpolarized
+nuclei in the target (nitrogen, $^4$He, $^6$Li) are not part of the calculation; their
+effect on the measured asymmetry, the dilution factor, belongs to the analysis.
+
+\paragraph{Polarization} \code{longitudinal}: target spin along the beam, the result is
+$A_\parallel$. \code{transverse}: spin perpendicular to the beam, in the scattering plane,
+pointing to the side of the scattered electron; the result is $A_\perp$. \code{arbitrary}:
+the spin direction is given by its polar angle to the beam, \key{spin\_polar\_deg}, and
+its azimuth, \key{spin\_azimuth\_deg}; the azimuth of the scattered electron is then taken
+from the kinematics (column \code{phi\_deg} of a kinematics table, default 0).
+
+\paragraph{Fermi momentum} For the deuteron and $^3$He the quasi-elastic peak is reduced
+at small momentum transfer because the struck nucleon cannot end in a state already
+occupied (Pauli blocking). Three of the suppression models of \key{models.quasielastic\_suppression}
+depend on the Fermi momentum $k_F$ of the nucleus; with $k_F=0$ the models \code{tsai} and
+\code{deforest} suppress nothing, and the program warns about it. The original authors
+suggested 0.050~GeV for the deuteron and 0.170~GeV for $^3$He (``guesses'').
+
+\section{\texttt{[geometry]}: material in the electron path}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lp{0.2\linewidth}Xl@{}}
+\toprule
+\textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
+\midrule
+\key{model} & \code{"EG1b"} & \code{E80}, \code{E130}, \code{E142}, \code{E143},
+  \code{E154}, \code{E155}, \code{EG1a}, \code{EG1b}, \code{fixed}, \code{none} & EXPERIMENT\\
+\key{vertex\_sampling} & \code{"center"} & E143, E155, EG1a, EG1b only:
+  \code{center}, \code{z\_scan}, \code{raster}, \code{z\_scan\_raster} & EXPERIMENT(6:6)\\
+\key{t\_before\_X0} & 0 & \code{fixed}: radiator before the vertex [$X_0$] & \\
+\key{t\_after\_X0} & 0 & \code{fixed}: radiator after the vertex [$X_0$] & \\
+\key{radiator\_Z} & 7 & \code{fixed}: $Z$ used in the external correction & \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Each experiment model describes the target cell, the target material and every window and
+gas volume up to the detectors, and returns $t_b$ and $t_a$ for a given vertex and a given
+direction of the scattered electron. Typical values and the known limitations of each
+model are in section~\ref{sec:radiators}.
+
+\paragraph{Vertex sampling} A target cell is several centimetres long, and the beam is
+moved across its face (rastered); $t_b$ and $t_a$ depend on where the electron scattered.
+\code{center} uses one vertex at the centre of the cell. \code{z\_scan} uses 10 vertices
+along the beam axis, \code{raster} a set of vertices across the rastered area at the
+centre in $z$, and \code{z\_scan\_raster} both. The radiated cross sections are averaged
+over the vertices with equal weights. More vertices cost proportionally more time
+(table~\ref{tab:timing}).
+
+\paragraph{User radiator} With \code{fixed}, the program uses the given $t_b$, $t_a$ and
+$Z$ for every point. $Z$ is the effective atomic number of the radiator; it enters through a
+small correction to the bremsstrahlung spectrum, and 7 (nitrogen-like) is adequate for
+most cryogenic targets.
+
+\paragraph{No radiator} \code{none} computes nothing at all and writes only the kinematics,
+as the original program did (status bit 1, section~\ref{sec:columns}). For a calculation
+without external radiation use \code{fixed} with zero thicknesses.
+
+\section{\texttt{[radiative\_correction]}: method}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lp{0.18\linewidth}Xl@{}}
+\toprule
+\textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
+\midrule
+\key{internal} & \code{"peaking"} & internal RC in the peaking approximation
+  (Kukhto--Shumeiko Eq.~27) or \code{exact} (Eq.~14) & INTPEAKING\\
+\key{external} & \code{"peaking"} & external RC in the peaking approximation or \code{full}
+  integration ($\sim$100 times slower) & EXTPEAKING\\
+\key{external\_code} & \code{"externnew"} & external-RC code: \code{externnew} (nominal) or the
+  older \code{extern} & IEXTERNAL\\
+\key{multi\_soft\_photons} & \code{false} & exponentiate multiple soft-photon emission & MULTISOFT\\
+\key{beam\_depolarization} & \code{true} & include the electron depolarization by
+  bremsstrahlung in the external RC & (fixed)\\
+\key{x\_cut} & 0.99 & definition of $f_{\mathrm{rc}}$: radiation from $x'>x_{\mathrm{cut}}$
+  counts as tail; $x_{\mathrm{cut}}\geq1$ skips $f_{\mathrm{rc}}$ & XCUT\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Internal and external method} \code{peaking} uses the peaking approximation
+(section~\ref{sec:peaking}); \code{exact} and \code{full} integrate over the photon
+directions. Use the approximations for production and the exact calculations to check
+them on a few points.
+
+\paragraph{External code} Two versions of the external correction exist in the original
+program. \code{externnew} is the nominal one. \code{extern} is an older implementation of
+the same formulas with a different integration; it is kept for comparisons with old
+results and is about three times slower.
+
+\paragraph{Multiple soft photons} With \key{multi\_soft\_photons = true} the correction for
+the emission of soft photons is exponentiated (it accounts for the emission of any number
+of soft photons instead of one); the effect is largest where the correction is largest.
+The original configuration has it off.
+
+\paragraph{Beam depolarization} A longitudinally polarized electron that radiates a hard
+photon loses part of its polarization. With the default \code{true} the external
+correction of the polarized cross section includes this effect.
+
+\paragraph{$x_{\mathrm{cut}}$} $f_{\mathrm{rc}}$ is the fraction of the radiated cross
+section that is not due to the elastic and quasi-elastic tails. Radiation from hadronic
+states with $x'>x_{\mathrm{cut}}$ is counted with the tails. The default 0.99 removes only
+the elastic and quasi-elastic tails; a smaller value can be given per point in a
+kinematics table.
+
+\section{\texttt{[models]}: structure functions}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lp{0.2\linewidth}Xl@{}}
+\toprule
+\textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
+\midrule
+\key{unpolarized} & \code{"CB09"} & $F_1,F_2$: \code{CB09} (Christy--Bosted 2009 + resonance
+  $R$ table), \code{CB09\_noRtable}, \code{CB09\_dr} & SFchoice\\
+\key{unpolarized\_variation} & \code{"nominal"} & \code{F2\_error}: $F_2$ + its error;
+  \code{R\_error}: $R$ $-$ its error & SFchoice\\
+\key{suppress\_resonances} & \code{false} & remove the resonances from $F_1,F_2$ & NORES\\
+\key{resonance\_asymmetry} & \code{"nominal"} & which model column of the resonance
+  $A_1,A_2$ tables: \code{nominal} (column 3), \code{A1\_column2}, \code{A1\_column1},
+  \code{A2\_column2}, \code{A2\_column1} & AsymChoice\\
+\key{dis\_A1} & \code{"sek\_me"} & DIS $A_1$ fit (only the Teama--Guler--Kuhn fit exists) & IA1\\
+\key{dis\_A1\_variation} & \code{"nominal"} & \code{plus\_1sigma}, \code{minus\_1sigma} & IA1\\
+\key{g2} & \code{"wandzura\_wilczek"} & $g_2$ in DIS: \code{wandzura\_wilczek},
+  \code{ww\_plus\_twist3}, \code{ww\_plus\_twist3\_q2}, \code{zero}, \code{A2\_zero},
+  \code{A\_perp\_zero}, \code{soffer\_limit} & IPOL\\
+\key{quasielastic\_suppression} & \code{"tsai"} & Pauli suppression of the quasi-elastic
+  peak: \code{stein}, \code{tsai}, \code{deforest}, \code{van\_orden}, \code{none} & IPAULI\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The models are described in the \emph{Physics manual}; in short:
+\begin{itemize}
+\item \key{unpolarized}: $F_1$ and $F_2$ of proton and neutron (and of nuclei) come from the
+  Christy--Bosted 2009 fit in the resonance region and from the ALLM07 fit of $F_2$ with the
+  R1998 fit of $R$ in DIS. \code{CB09} uses in addition a table of $R$ in the resonance
+  region; \code{CB09\_noRtable} does not; \code{CB09\_dr} uses a variant of the
+  Christy--Bosted code with changes for the deuteron ($R$, Fermi smearing) and for the
+  quasi-elastic peak.
+\item \key{resonance\_asymmetry}: $A_1$ and $A_2$ of proton and neutron in the resonance
+  region are read from tables with three model columns; the third is the nominal one, the
+  others are alternatives for systematic studies.
+\item \key{dis\_A1}: $A_1$ in DIS from a seven-parameter fit to world data; its
+  $\pm1\sigma$ error band is selected with \key{dis\_A1\_variation}.
+\item \key{g2}: $g_2$ in DIS, by default the Wandzura--Wilczek relation (twist-2 part
+  derived from $g_1$); the other choices set $g_2$ or $A_2$ or $A_\perp$ to zero, add a
+  twist-3 term, or use the Soffer bound for $A_2$.
+\item \key{quasielastic\_suppression}: the Pauli-suppression model of the quasi-elastic peak
+  of nuclei (Stein, Tsai, de~Forest, Van~Orden, or none).
+\end{itemize}
+The variations exist to estimate the model dependence of the correction
+(chapter~\ref{ch:syst}).
+
+\section{\texttt{[systematics]}, \texttt{[numerics]}, \texttt{[fixes]}}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lp{0.15\linewidth}Xl@{}}
+\toprule
+\textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
+\midrule
+\key{systematics.radiator\_scale} & 1.0 & factor on $t_b$ and $t_a$ (legacy flags: 0.95, 1.05) & TARGNEG/POS\\
+\key{systematics.external\_soft\_cut\_GeV} & 0.01 & soft cut $\Delta$ of the external RC (legacy flag: 0.05) & DELTEST\\
+\key{systematics.external\_Z} & 0 & $>0$: $Z$ used in the external RC instead of the
+  geometry's (legacy flag: 1) & ZTEST\\
+\key{numerics.integration\_tolerance} & $10^{-4}$ & relative accuracy of the
+  internal-RC integrals (the external ones have fixed tolerances) & EPS\\
+\key{numerics.ode\_first\_step} & 0.01 & not used (kept for old control files) & H1\\
+\key{numerics.ode\_min\_step} & $10^{-30}$ & not used (kept for old control files) & HMIN\\
+\key{fixes.enable} & \code{[]} & corrections of defects of the original to switch on
+  (section~\ref{sec:fixes}) & \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rcnote}[Integration tolerance]
+The original program sets the tolerance to $10^{-4}$ with the comment ``DO NOT
+CHANGE''. Smaller values make the integrals more accurate and the run slower; they do not
+change the physics. At the default the integration error is far below the model
+uncertainty (table~\ref{tab:syst}); rerunning a few points with $10^{-5}$ is a simple
+check.
+\end{rcnote}
+
+\section{\texttt{[kinematics]}: the points}
+The points are given by a file, by an inline list, or by a grid (chapter~\ref{ch:kin}):
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lp{0.2\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning}\\
+\midrule
+\key{file} & \code{"kinematics.dat"} & kinematics table or legacy \file{kine.dat} (Fortran FILENAME1)\\
+\key{format} & \code{"auto"} & \code{table}, \code{legacy}, or \code{auto} (table if the
+  file starts with \code{\#})\\
+\key{points} & & list of \code{[E\_GeV, Eprime\_GeV, theta\_deg]} or with $x_{\mathrm{cut}}$\\
+\key{[kinematics.grid]} & & \code{beam\_energy\_GeV}, \code{theta\_deg} and one of
+  \code{Eprime\_GeV}, \code{x}, \code{W\_GeV}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Command-line options}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\code{rcslacpol\_cpp RUN.toml} & run a TOML run file\\
+\code{rcslacpol\_cpp CONTROL.file [high]} & run an old Fortran control file (chapter~\ref{ch:legacy})\\
+\code{--set section.key=value} & override one setting (repeatable; TOML files only)\\
+\code{--fix=ID} & enable the correction of defect \code{ID} (\code{all} = every one)\\
+\code{--force} & replace existing output files\\
+\code{--template [FILE]} & write the commented template\\
+\code{--convert CONTROL.file [FILE]} & translate an old control file into a run file\\
+\code{--print-config RUN.toml} & print the complete configuration, defaults included\\
+\code{--version}, \code{--help} & \\
+\bottomrule
+\end{tabularx}
+\end{center}

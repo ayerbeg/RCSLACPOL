@@ -1,0 +1,28 @@
+# Example 4 -- user-defined radiator, transversely polarized 3He.
+# Instead of the material model of an experiment, the radiator is given directly as two
+# thicknesses in radiation lengths: t_before_X0 before the scattering vertex (beam window,
+# target material upstream of the vertex) and t_after_X0 after it (target material
+# downstream, windows, air on the way to the spectrometer).  The target spin is
+# perpendicular to the beam, in the scattering plane (A_perp).
+# Run:   rcslacpol_cpp he3_transverse.toml      (about 1 minute)
+
+[run]
+title          = "3He, transverse, fixed radiator"
+output_dir     = "he3_out"
+output_formats = ["table", "csv"]
+
+[target]
+material           = "3He"
+polarization       = "transverse"
+fermi_momentum_GeV = 0.170        # k_F of 3He (value suggested by the original authors)
+
+[geometry]
+model       = "fixed"
+t_before_X0 = 0.010               # radiation lengths before the vertex
+t_after_X0  = 0.030               # radiation lengths after the vertex
+radiator_Z  = 2.0                 # Z of the radiator material in the external correction
+
+[kinematics.grid]
+beam_energy_GeV = [5.7]
+theta_deg       = [15.0]
+W_GeV           = [1.20, 1.50, 1.80]

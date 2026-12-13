@@ -1,0 +1,30 @@
+# Example 3 -- polarized deuteron (ND3) in the resonance region.
+# The deuteron structure functions are obtained by smearing the proton and neutron ones
+# with the nucleon momentum distribution in the deuteron, and the quasi-elastic peak and
+# its radiative tail are included.  This makes a deuteron point 20-60 times slower than a
+# proton point.
+# Run:   python -m rcslacpol nd3_resonance.toml       (about 2 minutes)
+#
+# With the archived model tables, deuteron points above W ~ 1.85 GeV stop with an error:
+# the smearing needs the neutron DIS A1 fit, which is incomplete (see rcslacpol/data/README.md).
+
+[run]
+title          = "EG1b-like ND3, resonance region"
+output_dir     = "nd3_out"
+output_formats = ["table", "csv"]
+
+[target]
+material           = "ND3"
+polarization       = "longitudinal"
+fermi_momentum_GeV = 0.050        # k_F for the Pauli suppression of the quasi-elastic peak
+
+[geometry]
+model = "EG1b"
+
+[models]
+quasielastic_suppression = "tsai"
+
+[kinematics.grid]
+beam_energy_GeV = [2.3]
+theta_deg       = [20.0]
+W_GeV           = [1.23, 1.52, 1.70]   # Delta(1232), second and third resonance regions

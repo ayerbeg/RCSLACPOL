@@ -1,0 +1,111 @@
+\chapter{Adding a structure-function model}
+\label{ch:models}
+
+\section{What the radiative correction needs from a model}
+
+The internal RC evaluates the hadronic tensor at the measured point and, inside the
+radiative-tail integrals, at every $(\nu',Q'^2)$ the radiated electron can reach; the external
+RC repeats this at shifted beam and scattered energies. The model must therefore be defined
+everywhere from the threshold to the largest $W$ and $Q^2$ of the integration, not only in
+the measured range. All of this goes through two functions of the interface
+\code{models::StructureFunctionModel} (\file{models/structure\_function\_model.hpp}):
+
+\begin{cppcode}
+class StructureFunctionModel {
+ public:
+  virtual ~StructureFunctionModel() = default;
+  // continuum: W1, W2, G1, G2 per nucleus at (E, E', theta); target 'P','N','D','3'
+  virtual void inelastic_structure_functions(double E_beam, double E_prime, double theta_deg,
+      char target, double& W1, double& W2, double& G1, double& G2) = 0;
+  // elastic (tail_type 1, coherent nucleus) or quasi-elastic/proton peak (tail_type 2)
+  virtual void elastic_structure_functions(int& form_factor_model, int pauli_model, double Q2,
+      double E_beam, const std::string& target, int tail_type, double M,
+      double& W1, double& W2, double& G1, double& G2) = 0;
+  // Van Orden Pauli suppression set-up (pauli_model 4 only)
+  virtual void van_orden_init(double Z, double A, double k_fermi_GeV, int option) {}
+};
+\end{cppcode}
+
+The normalisation is that of Kukhto and Shumeiko~\cite{KukhtoShumeiko:1983}, per nucleus,
+with the nucleon mass $M=0.938272$~GeV also for nuclear targets:
+\begin{equation}
+W_1=\frac{F_1}{M},\qquad W_2=\frac{F_2}{\nu},\qquad
+G_1=\frac{g_1}{M^2\nu},\qquad G_2=\frac{g_2}{M\nu^2}\quad[\mathrm{GeV}^{-1},\mathrm{GeV}^{-3}].
+\end{equation}
+\code{Context::flags.do\_polarized} and \code{do\_unpolarized} tell which outputs are needed in
+a call (the polarized-only calls may skip $W_1,W_2$).
+
+\section{Route 1: modify one building block of the 2012 set}
+
+\code{StructureFunctions2012} implements the interface from building blocks; four of them
+are virtual and can be overridden in a derived class:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Method} & \textsf{\bfseries Role; called from}\\
+\midrule
+\code{unpolarized\_F1F2(x, Q2, target, F1, F2, sigma\_n\_over\_p, suppress)} & $F_1,F_2$ per nucleus everywhere
+  (Christy--Bosted in the resonance region, ALLM07 + $\sigma_n/\sigma_p$ + R1998 in DIS, blended for
+  $6<W^2<9$, $4<Q^2<10$); called for p, n, $^3$He and by the deuteron smearing for p and n\\
+\code{polarized\_g1g2(x, Q2, theta, target, g1, g2, A1, A2)} & $g_1,g_2,A_1,A_2$ everywhere: resonance
+  tables for $W<2.005$~GeV, \code{dis\_g1g2} above 2.035~GeV, blended in between\\
+\code{dis\_g1g2(\ldots)} & DIS $g_1,g_2$ from $A_1$ and the $g_2$ model (\key{models.g2});
+  integrates the Wandzura--Wilczek relation\\
+\code{dis\_A1(x, Q2, target, sigma\_n\_over\_p, A1)} & DIS $A_1$ (the Teama--Guler--Kuhn fit)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Overriding one of them changes it everywhere it is used, including inside the deuteron
+smearing and the $g_2^{WW}$ integral, while the rest of the 2012 machinery stays. Call the
+base-class method first if you only want to replace part of its output (it also sets
+\code{sigma\_n\_over\_p} and handles the other targets).
+
+\section{Route 2: a new model from scratch}
+
+Derive directly from \code{StructureFunctionModel} and implement both functions. You then
+also provide the elastic and quasi-elastic peaks (form factors, Pauli suppression), which
+the 2012 set does in \code{elastic\_structure\_functions}. A hybrid is often simplest: hold
+a \code{StructureFunctions2012} member and delegate the elastic part to it.
+
+\section{Using the model: the model factory}
+
+The \code{Engine} receives the model through a factory, a function that creates it from the
+shared \code{Context} and the data directory (\file{driver/engine.hpp}):
+\begin{cppcode}
+using ModelFactory = std::function<std::unique_ptr<models::StructureFunctionModel>(
+    Context& ctx, const std::string& data_dir)>;
+\end{cppcode}
+An empty factory selects the 2012 set. The command line accepts the factory in its
+\code{Options}, so a custom executable needs only a few lines. Example~7 of the distribution
+(\file{examples/07\_custom\_model/custom\_A1\_model.cpp}, built with the
+\file{CMakeLists.txt} of chapter~\ref{ch:layout}) replaces the DIS $A_1$ of the proton:
+\lstinputlisting[style=cpp,basicstyle=\ttfamily\footnotesize,firstline=1]{../../../examples/07_custom_model/custom_A1_model.cpp}
+The result, \code{rcslacpol\_myA1}, accepts the same run files and options as \RCcpp. In a test with an
+EG1b proton target at $E=5.7$~GeV, $\theta=25^\circ$, the Born asymmetry at $x=0.30$
+($W=2.40$~GeV) changed from 0.3014 to 0.3241, while the point at $x=0.50$ ($W=1.93$~GeV,
+resonance tables) was unchanged, as expected.
+
+\begin{rcnote}[Selecting the model from the run file]
+To choose among several models by name, add a setting (e.g.\ \key{models.structure\_functions})
+as described in section~\ref{sec:newkey} and create the factory from it in
+\code{driver::run()}. Keep the default equal to the 2012 set so that existing run files keep
+their meaning.
+\end{rcnote}
+
+\section{Checklist for a new model}
+\begin{enumerate}
+\item State in the class comment what the model is, its reference (paper, equation), its
+  validity range and what it does outside that range.
+\item Units and normalisation: per nucleus, the conventions above; for $^3$He and the
+  deuteron, say whether nuclear effects are included.
+\item Thresholds: return zero below the pion threshold (or the quasi-elastic region for
+  nuclei) as appropriate; the integrals sample there.
+\item Smoothness: the tail integrals are adaptive; steps in $W$ or $Q^2$ (e.g.\ at model
+  boundaries) cost time and precision (see B49 for an example).
+\item Tabulate the new building block against the one it replaces over the full range,
+  and compare complete runs for the kinematics of interest; report the change of
+  $A_{\mathrm{rc}}$ and $f_{\mathrm{rc}}$.
+\item Model tables: read them on first use, with a clear error naming the missing file.
+  \code{driver::run()} checks the tables of the 2012 set before the first point
+  (\code{required\_tables}); extend that list if your model needs other files.
+\end{enumerate}

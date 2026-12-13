@@ -1,0 +1,818 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{rcslacpol-fortran}
+\hypersetup{pdftitle={RCSLACPOL Fortran (2012) - reference package: instructions and changes},
+            pdfauthor={RCSLACPOL suite}}
+
+\begin{document}
+\rctitlepage{Instructions and changes}{Building, running and testing the 2012 program}{%
+This package contains the Fortran program RCSLACPOL as it was in 2012: the radiative
+corrections for inclusive polarized electron scattering used by the SLAC experiments
+E143--E155x and the JLab EG1 analyses. The package makes it build and run with a current
+gfortran on any machine. The physics code is the original. Five changes were made: the
+program now finds its data tables wherever it runs, three output bugs that wrote results to
+stray files are corrected, and an argument of the wrong precision that made the E155 results
+depend on the compiler is corrected. This document explains how to build, run and test the
+program, describes every change with its file and line, and lists the known problems of the
+code that were deliberately left as they are. On all 24 test cases the package produces
+output files identical, byte for byte, to those of the original code.}
+
+\tableofcontents
+\vspace{8mm}
+\begin{rcnote}[The package at a glance]
+\begin{itemize}[leftmargin=12pt,itemsep=1pt]
+\item \textbf{Build:} \code{make}; \textbf{test:} \code{make test} (15 cases, about 3 minutes).
+\item \textbf{Run:} \code{build/rcslacpol control-file} in a new directory
+  (section~\ref{sec:run}).
+\item \textbf{Physics:} unchanged; outputs identical to the original on 24 test cases
+  (section~\ref{sec:validation}).
+\item \textbf{Changes:} data-table location, three output bugs (\bugref{B14}, \bugref{B24},
+  stray \file{fort.66}), one argument precision (\bugref{B20}); every changed line ends with
+  \code{!~pkg:} (section~\ref{sec:changes}).
+\item \textbf{Main limitation:} the neutron DIS $A_1$ fit of the original distribution is
+  incomplete, so with the shipped tables the program stops in the DIS region
+  (\bugref{B21}, section~\ref{sec:b21}).
+\end{itemize}
+\end{rcnote}
+\clearpage
+
+% =========================================================================================
+\section{Introduction}\label{sec:intro}
+
+\paragraph{What the program computes} RCSLACPOL computes the radiative corrections of
+inclusive electron scattering on polarized targets (NH$_3$, ND$_3$, LiD, $^3$He and the free
+neutron) in the resonance and deep-inelastic regions. For each kinematic point (beam energy
+$E$, scattered energy $E'$, angle $\theta$) it computes three sets of unpolarized and
+polarized cross sections and the asymmetry of each set:
+\begin{itemize}
+\item the Born cross sections, from models of $F_1$, $F_2$, $g_1$, $g_2$ and the form
+  factors;
+\item the internally radiated cross sections, with the vertex and vacuum-polarization
+  corrections and the elastic, quasi-elastic and inelastic radiative tails;
+\item the fully radiated cross sections, which add the external radiation and the energy
+  loss in the materials of the target before and after the scattering vertex.
+\end{itemize}
+From these it derives the two numbers that an asymmetry analysis needs: the dilution factor
+$f_{\mathrm{rc}}$, the fraction of the radiated cross section that does not come from the
+elastic and quasi-elastic tails nor from scattering at $x' > x_{\mathrm{cut}}$, and the
+additive correction $A_{\mathrm{rc}}$:
+\begin{equation}
+A_{\mathrm{Born}} = \frac{A_{\mathrm{rad}}}{f_{\mathrm{rc}}} + A_{\mathrm{rc}} .
+\end{equation}
+
+\paragraph{History} The program was written at SLAC by L.~M.~Stuart for E143, following
+Mo and Tsai, Tsai, and Kukhto and Shumeiko. D.~Reyna, S.~E.~Kuhn, F.~R.~Wesselmann and
+K.~A.~Griffioen extended it for E155, E155x and the CLAS EG1 experiments at JLab. The 2012
+version contains the structure-function layer of that time: Christy--Bosted 2009 for $F_1$
+and $F_2$, fitted resonance asymmetries, a fit of the DIS $A_1$, and a model of the Fermi
+smearing in the deuteron. The README of the original distribution is kept as
+\file{README.original}.
+
+\paragraph{What this package is} The original distribution holds the program together with
+older versions of several files, models that are no longer called, scripts for the machines
+of the time and partial data. This package keeps only what the 2012 program uses, with a
+Makefile, examples, tests and this document. It is a \emph{reference}: it is not developed
+further. The changes are limited to the location of the data tables, three output bugs and
+one argument of the wrong precision (section~\ref{sec:changes}); none of them changes a
+number in the outputs of the test cases.
+
+\paragraph{The C++ translation} The program has been translated to C++
+(\texttt{rcslacpol\_cpp}, folder \file{cpp} of the suite). Its \emph{Translation guide}
+contains the complete catalogue of the defects of this Fortran code. The identifiers
+\bugref{B01}, \bugref{B02}, \ldots\ used in this document refer to that catalogue. The C++
+test programs can call the routines of this package to compare the two codes routine by
+routine (section~\ref{sec:lib}).
+
+% =========================================================================================
+\clearpage
+\section{Contents of the package}\label{sec:contents}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  every node/.style={font=\small},
+  dir/.style={font=\ttfamily\small\bfseries,text=rcaccent,anchor=west},
+  dirb/.style={dir,text=rcgrey},
+  fil/.style={font=\ttfamily\small,anchor=west},
+  desc/.style={font=\small\color{rcgrey},anchor=west},
+  line/.style={draw=rcaccent!60,thick}]
+  \def\dy{0.56}
+  \node[dir] at (0,0) {fortran/};
+  \foreach \i/\n/\d/\s in {
+    1/README.md/{short version of this document}/fil,
+    2/README.original/{README of the original distribution (2000)}/fil,
+    3/Makefile/{build, library, tests}/fil,
+    4/{src/}/{22 Fortran and 5 include files of 2012; datafile.f, stubs.f (new)}/dir,
+    5/{data/}/{the 20 data tables}/dir,
+    6/{examples/}/{control files and a kinematics file to start from}/dir,
+    7/{tests/}/{24 test cases, reference outputs, run\_tests.sh}/dir,
+    8/{doc/}/{this document and its LaTeX source}/dir,
+    9/{build/}/{created by make: objects, program, library}/dirb}{
+    \draw[line] (0.15,-\i*\dy+\dy-0.2) |- (0.45,-\i*\dy);
+    \node[\s] at (0.45,-\i*\dy) {\n};
+    \node[desc] at (3.6,-\i*\dy) {\d};
+  }
+\end{tikzpicture}
+\caption{Layout of the package.}\label{fig:tree}
+\end{figure}
+
+The source files are those of the 2012 build that the program actually executes. They are
+listed in table~\ref{tab:src}.
+
+{\small
+\begin{longtable}{@{}>{\raggedright}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.68\linewidth}@{}}
+\caption{Source files in \file{src/}. All come unchanged from the 2012 distribution, except
+where section~\ref{sec:changes} says otherwise.}\label{tab:src}\\
+\toprule
+File & Content\\\midrule\endfirsthead
+\toprule File & Content\\\midrule\endhead
+\bottomrule\endfoot
+\rowcolor{rcrowbg}\multicolumn{2}{@{}l}{\textsf{\footnotesize\bfseries\color{rcaccent}Main program and target models}}\\
+\file{rcslacpol.f} & main program: reads the control file and the kinematics, loops over the
+  points, writes the outputs; target integrations for fixed radiators (E80, E130), E142 and
+  E154; the external-correction dispatcher \fort{RADCROSS}\\
+\file{inte143.f} & E143 target: vertex averaging \fort{INTE143}, radiator model \fort{RLE143}\\
+\file{inte155.f}, \file{rle155.f} & E155/E155x target: \fort{INTE155} and the radiator model \fort{RLE155}\\
+\file{integ1.f}, \file{rleg1.f} & CLAS EG1a target: \fort{INTEG1}, \fort{RLEG1}\\
+\file{integ1b.f}, \file{rleg1b.f} & CLAS EG1b target: \fort{INTEG1B}, \fort{RLEG1B}\\
+\rowcolor{rcrowbg}\multicolumn{2}{@{}l}{\textsf{\footnotesize\bfseries\color{rcaccent}Radiative corrections}}\\
+\file{sigmarNEW.f} & internal correction \fort{SIGMAR}: Born cross section, vertex and
+  vacuum-polarization correction, elastic, quasi-elastic and inelastic tails\\
+\file{externnew.f}, \file{extern.f} & external correction, new code (IEXTERNAL = 2) and old
+  code (IEXTERNAL = 1)\\
+\file{eloss\_prob.f} & bremsstrahlung energy-loss probability and spectrum\\
+\file{util\_opt3.f} & numerical integration (adaptive Simpson, Runge--Kutta)\\
+\rowcolor{rcrowbg}\multicolumn{2}{@{}l}{\textsf{\footnotesize\bfseries\color{rcaccent}Structure functions and asymmetries (2012 model layer)}}\\
+\file{newSFs.f} & model interface used by the corrections (\fort{INELnew}, \fort{ELASnew})
+  and the models behind it (\fort{F1F2new}, \fort{G1G2new}, \fort{A1new}, form factors,
+  Pauli suppression)\\
+\file{DSFs.f}, \file{Yoni.f} & deuteron: Fermi-smeared proton and neutron\\
+\file{sek\_me.f} & fits of the DIS $A_1$ of proton and neutron, with error matrices\\
+\file{F1F209.f}, \file{f1f209\_dr.f} & Christy--Bosted 2009 fits of $F_1$ and $F_2$ (two variants)\\
+\file{f2allm.f} & ALLM fit of the proton cross section\\
+\file{r1998.f}, \file{rdcorr.f} & $R=\sigma_L/\sigma_T$ (R1998) and its deuteron correction\\
+\rowcolor{rcrowbg}\multicolumn{2}{@{}l}{\textsf{\footnotesize\bfseries\color{rcaccent}Include files and new files}}\\
+\file{*.inc} (5) & shared declarations: constants, control-file switches, kinematics,
+  integration variables, result arrays\\
+\file{datafile.f} & \emph{new}: subroutine \fort{OPENDATA}, which finds and opens the data
+  tables (section~\ref{sec:data})\\
+\file{stubs.f} & \emph{new}: empty functions \fort{DATE} and \fort{CLOCK\_}, declared but
+  never called by \file{rcslacpol.f}; they used to come from a system library\\
+\end{longtable}}
+
+% =========================================================================================
+\section{Quick start}\label{sec:quick}
+
+\paragraph{Requirements} \code{gfortran} and \code{make}. The package was tested with GNU
+Fortran 16.2.1 on Fedora~44. No other library is needed.
+
+\paragraph{Build and test}
+\begin{shellcode}
+$ cd fortran
+$ make              # builds build/rcslacpol
+$ make test         # 15 test cases, about 3 minutes
+\end{shellcode}
+The test ends with a line per case and a summary:
+\begin{plaincode}[basicstyle=\ttfamily\footnotesize]
+eg1b_nh3            10 s  test.out identical, test.top identical
+e155_nh3_high        3 s  test.out.high identical
+nd3_short           33 s  test.out identical, test.top identical
+...
+ALL TESTS PASSED
+\end{plaincode}
+
+\paragraph{First run} The example computes 82 points of the EG1b NH$_3$ resonance region in
+about 10 seconds:
+\begin{shellcode}
+$ mkdir myrun && cd myrun
+$ cp ../examples/eg1b_nh3.file ../examples/kine.dat .
+$ ../build/rcslacpol eg1b_nh3.file
+\end{shellcode}
+The results are in \file{test.out} (asymmetries and corrections) and \file{test.top}
+(cross sections and tails).
+
+\begin{rcnote}[Compiler options]
+The Makefile uses the options of the original build:
+\code{-ffixed-line-length-none -fno-automatic -std=legacy -O2 -funroll-loops}. Keep
+\code{-fno-automatic}: the code relies on local variables keeping their values between
+calls. The compiler prints some warnings about the original code (argument rank mismatch,
+unused labels); they are expected.
+\end{rcnote}
+
+% =========================================================================================
+\section{Running the program}\label{sec:run}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[node distance=6mm and 9mm,
+  io/.style={draw=rcaccent,fill=rcnotebg,rounded corners=2pt,minimum width=30mm,
+             minimum height=8mm,align=center,font=\small},
+  ofile/.style={io,draw=rcsecond,fill=rcwarnbg},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=rcgrey}]
+  \node[draw=rcaccent,fill=white,thick,rounded corners=3pt,text width=56mm,align=left,
+        font=\small,inner sep=6pt] (prog) {%
+    \textsf{\bfseries\color{rcaccent}build/rcslacpol}\\[2pt]
+    for each point $(E,E',\theta)$:\\
+    \quad target model: radiators $t_b$, $t_a$\\
+    \quad internal correction (\fort{SIGMAR})\\
+    \quad external correction (\fort{RADCROSS})\\
+    \quad models of $F_1$, $F_2$, $g_1$, $g_2$};
+  \node[io,left=of prog,yshift=9mm] (ctl) {control file\\\footnotesize\file{eg1b\_nh3.file}};
+  \node[io,left=of prog,yshift=-9mm] (kin) {kinematics file\\\footnotesize\file{kine.dat}};
+  \node[ofile,right=of prog,yshift=14mm] (o1) {\file{test.out}\\\footnotesize asymmetries, $f_{\mathrm{rc}}$, $A_{\mathrm{rc}}$};
+  \node[ofile,right=of prog] (o2) {\file{test.top}\\\footnotesize cross sections, tails};
+  \node[ofile,right=of prog,yshift=-14mm,draw=rcgrey,fill=rcrowbg] (o3) {\file{Yoni.out}, \file{nhd.tbl1/2}\\\footnotesize diagnostics};
+  \node[io,below=9mm of prog,minimum width=56mm,draw=rcgrey,fill=rcrowbg] (data)
+       {data tables (\file{data/}, \code{RCSLACPOL\_DATA})\\\footnotesize found by \fort{OPENDATA}};
+  \draw[arr] (ctl) -- (ctl-|prog.west);
+  \draw[arr] (kin) -- (kin-|prog.west);
+  \draw[arr] (prog.east|-o1) -- (o1);
+  \draw[arr] (prog) -- (o2);
+  \draw[arr] (prog.east|-o3) -- (o3);
+  \draw[arr] (data) -- (prog);
+\end{tikzpicture}
+\caption{Inputs and outputs of the program. All files except the data tables are in the
+working directory.}\label{fig:io}
+\end{figure}
+
+\subsection{Command line}
+\begin{shellcode}
+$ rcslacpol [control-file] [high]
+\end{shellcode}
+The control file defaults to \file{rcslacpol.file}. With the second argument \code{high}
+the program writes only the brief output \file{test.out.high} (section~\ref{sec:outputs}).
+Run each job in its own directory: the output files of the previous run are in the way
+(section~\ref{sec:outputs}).
+
+\subsection{The control file}\label{sec:control}
+
+The control file holds the settings of the run, one per line. The program reads them
+\emph{by position}, not by name:
+\begin{itemize}
+\item the value starts in column~2 (column~1 is a blank); the text after \code{!} is a
+  comment;
+\item the comment lines after AsymChoice (9 lines), after SFchoice (6 lines) and before the
+  logical flags (1 line) are skipped by counting;
+\item edit values in place and never add or remove a line: every later value would be read
+  from the wrong line, without an error.
+\end{itemize}
+Start from \file{examples/eg1b\_nh3.file}, which uses working values (listed in
+appendix~\ref{app:example}). The comments in the control files of the original distribution
+describe older versions of the code for several settings; table~\ref{tab:control} gives what
+the values do in the 2012 code.
+
+\begin{rcwarn}[Codes of earlier versions]
+The meaning of SFchoice, AsymChoice and IA1 changed in 2012. Control files written for
+earlier versions (SFchoice = 1, AsymChoice = 1, IA1 = 3, as in
+\file{examples/rcslacpol.file}) run without an error but compute with $F_1 = F_2 = 0$ and
+$A_1 = A_2 = 0$: only the elastic tail is left (\bugref{B05}, \bugref{B06},
+\bugref{B07}).
+\end{rcwarn}
+
+{\small
+\begin{longtable}{@{}>{\raggedright}p{0.07\linewidth}>{\raggedright}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.64\linewidth}@{}}
+\caption{Settings of the control file and what they do in the 2012 code. ``Line'' is the
+line number in the file.}\label{tab:control}\\
+\toprule
+Line & Setting & Values in the 2012 code\\\midrule\endfirsthead
+\toprule Line & Setting & Values in the 2012 code\\\midrule\endhead
+\bottomrule\endfoot
+1, 2 & INTPEAKING, EXTPEAKING & \code{T}: peaking approximation; \code{F}: exact internal
+  correction / full external integration (much slower: minutes per point)\\
+3 & TARG & \code{NH3}, \code{ND3}, \code{LID}, \code{HE3}, \code{NEU}\\
+4 & PFERMI & Fermi momentum in GeV, used only with IPAULI = 4\\
+5 & POLTYPE & \code{LONG}, \code{TRAN}, \code{ARBI}; with \code{ARBI} the target-spin
+  direction is given on lines 43 and 44\\
+6 & EXPERIMENT & target geometry: \code{E80}, \code{E130}, \code{E142}, \code{E143\_n},
+  \code{E154}, \code{E155\_n}, \code{EG1A\_n}, \code{EG1B\_n}, with the vertex sampling
+  $n$ = 1 centre, 2 scan along the target, 3 raster, 4 both. Any other name computes
+  nothing (\bugref{B43})\\
+7 & IFFMOD & no effect (\bugref{B04})\\
+8 & IPOL & $g_2$ in the DIS region: 1 Wandzura--Wilczek, 4 $g_2=0$, 5 $A_2=0$,
+  6 $A_\perp=0$ (option 6 is wrong, \bugref{B03})\\
+9 & IPOLRES & no effect\\
+10 & IPAULI & quasi-elastic Pauli suppression: 1 Stein, 2 Tsai, 3 de~Forest, 4 Van Orden, 5 none\\
+11 & IA1 & DIS $A_1$ fit: 4 nominal, 5 $+1\sigma$, 6 $-1\sigma$ (other values: $A_1 = 0$, \bugref{B07})\\
+12 & IEXTERNAL & 2 nominal, 1 old external code\\
+13 & AsymChoice & resonance $A_1$, $A_2$ tables: 11 nominal, 12--15 variations (below 11:
+  $A = 0$ without warning, \bugref{B06})\\
+23 & SFchoice & $F_1$, $F_2$ (Christy--Bosted 2009): 11--19 (other values: $F_1 = F_2 = 0$
+  without warning, \bugref{B05})\\
+30 & kinematics file & name of the kinematics file\\
+31, 32 & output files & names of the main output (\file{test.out}) and of the
+  cross-section output (\file{test.top})\\
+34, 36, 37 & NMC, BODEK1, ERROR & no effect\\
+35 & NORES & \code{.TRUE.}: no resonances (DIS extrapolated)\\
+38, 39 & TARGNEG, TARGPOS & radiator thicknesses $\times 0.95$ / $\times 1.05$\\
+40 & DELTEST & soft-photon cut of the external correction 0.05 instead of 0.01\\
+41 & ZTEST & $Z = 1$ in the external correction\\
+42 & MULTISOFT & multi-soft-photon correction\\
+43, 44 & TS\_ALPHA, TS\_BETA & only with \code{ARBI}: polar angle of the target spin to the
+  beam and its azimuth, in degrees\\
+\end{longtable}}
+
+\subsection{The kinematics file}
+
+Named on line 30 of the control file. Two header lines, then one line per point with $E$
+and $E'$ in GeV, $\theta$ in degrees and $x_{\mathrm{cut}}$, in fixed columns of 10
+characters; with \code{ARBI} a fifth column gives the azimuth of the scattered electron in
+degrees:
+\begin{plaincode}[basicstyle=\ttfamily\footnotesize]
+       E0        EP        TH       XCUT      PHI
+
+     1.700     1.469    23.705    0.9900     0.000
+     1.700     1.459    23.789    0.9900     0.000
+\end{plaincode}
+$x_{\mathrm{cut}}$ defines $f_{\mathrm{rc}}$: radiation from scattering at a vertex
+$x' > x_{\mathrm{cut}}$ counts as tail. It is usually the upper edge of the analysis (0.99 in
+the examples). With $x_{\mathrm{cut}} \ge 1$ the point gets no valid $f_{\mathrm{rc}}$
+(\bugref{B15}). A run takes at most 499 points (\bugref{B45}).
+
+\subsection{Output files}\label{sec:outputs}
+
+All output files are written to the working directory.
+
+\begin{table}[htb]
+\centering\small
+\caption{Output files.}\label{tab:outputs}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright}p{0.21\linewidth}>{\raggedright}p{0.17\linewidth}X@{}}
+\toprule
+File & Written & Content\\\midrule
+\file{test.out} & always, except \code{high} & one line per point: \code{X Q2 THETA A0
+  A1\_I A0/A1\_I ADIFF\_I DELU\_I DELP\_I A1\_E A0/A1\_E ADIFF\_E FRC ARC DELU\_E DELP\_E}\\
+\file{test.top} & always, except \code{high} & one line per point: \code{X Q2 THETA A
+  ELTAILA QTAILA INTAILA RADA RADANOTAIL P ELTAILP QTAILP INTAILP RADP}\\
+\file{test.out.high} & with \code{high} & \code{xBj Q2 A0 A1}: Born and fully radiated
+  asymmetry, with more digits\\
+\file{Yoni.out} & ND$_3$, LiD & diagnostics of the deuteron smearing\\
+\file{nhd.tbl1}, \file{nhd.tbl2} & always & diagnostics of the Christy--Bosted model\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Columns of test.out} \code{A0} is the Born asymmetry and \code{A1} the radiated
+one, with the suffix \code{\_I} for internal radiation only and \code{\_E} for internal plus
+external. \code{ADIFF} $=100\,(A_0 - A_1)$; \code{DELU} and \code{DELP} are the radiative
+corrections of the unpolarized and polarized cross sections, $100\,(\sigma_{\mathrm{rad}}/
+\sigma_{\mathrm{Born}} - 1)$, in per cent. \code{FRC} $= f_{\mathrm{rc}}$ and
+\code{ARC} $= 100\,(A_0 - A_{1,E}/f_{\mathrm{rc}}) = 100\,A_{\mathrm{rc}}$, also in per
+cent. Below the pion threshold \code{FRC} is 0 and \code{ARC} is printed as
+\code{-Infinity} (\bugref{B12}).
+
+\paragraph{Columns of test.top} Cross sections $\mathrm{d}^2\sigma/\mathrm{d}\Omega\,
+\mathrm{d}E'$ in nb/(sr\,GeV) per nucleus of the polarizable species. \code{A}: Born
+unpolarized; \code{ELTAILA}, \code{QTAILA}, \code{INTAILA}: elastic, quasi-elastic and
+inelastic tails of the internal radiation; \code{RADA}: fully radiated; \code{RADANOTAIL}:
+fully radiated without the elastic and quasi-elastic tails and with the inelastic tail
+restricted to $x' < x_{\mathrm{cut}}$, so that $f_{\mathrm{rc}} =$ \code{RADANOTAIL/RADA}. The columns starting with
+\code{P} are the same for the polarized cross section.
+
+\begin{rcwarn}[Files opened as new]
+\file{test.top} and \file{Yoni.out} are opened with \code{STATUS='NEW'}: if they exist, the
+program stops. Use a new directory for each run, or delete them first.
+\end{rcwarn}
+
+% =========================================================================================
+\section{Data tables}\label{sec:data}
+
+The program reads the tables of table~\ref{tab:data} at the first point that needs them.
+The original code opened each table in the working directory, so every run directory needed
+a copy of all of them. The package opens them through the new subroutine \fort{OPENDATA}
+(\file{src/datafile.f}), which searches each table as shown in figure~\ref{fig:search}.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[node distance=5mm and 6mm,
+  q/.style={draw=rcaccent,fill=rcnotebg,rounded corners=2pt,align=center,font=\small,
+            minimum height=9mm,text width=30mm},
+  r/.style={draw=rcgood,fill=white,rounded corners=2pt,align=center,font=\small,
+            minimum height=9mm,text width=34mm},
+  e/.style={draw=rcsecond,fill=rcwarnbg,rounded corners=2pt,align=center,font=\small,
+            minimum height=9mm,text width=37mm},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=rcgrey},
+  lab/.style={font=\scriptsize\sffamily\bfseries,text=rcgrey}]
+  \node[q] (q1) {\code{RCSLACPOL\_DATA} set?};
+  \node[q,below=of q1] (q2) {table in the working directory?};
+  \node[r,below=of q2] (r3) {\file{<data folder>/name}\\\footnotesize compiled in by \code{make}};
+  \node[r,right=of q1] (r1) {\file{\$RCSLACPOL\_DATA/name}};
+  \node[r,right=of q2] (r2) {\file{./name}\\\footnotesize the original behaviour};
+  \node[draw=rcaccent,thick,fill=white,rounded corners=2pt,font=\small,align=center,
+        right=9mm of r2] (open) {\code{OPEN(...,}\\\code{STATUS='OLD')}};
+  \node[e,right=7mm of open,text width=25mm] (stop) {cannot be opened:\\ message, \code{STOP 1}};
+  \draw[arr] (q1) -- node[lab,above]{yes} (r1);
+  \draw[arr] (q1) -- node[lab,left]{no} (q2);
+  \draw[arr] (q2) -- node[lab,above]{yes} (r2);
+  \draw[arr] (q2) -- node[lab,left]{no} (r3);
+  \draw[arr] (r1.east) -| (open.north);
+  \draw[arr] (r2.east) -- (open.west);
+  \draw[arr] (r3.east) -| (open.south);
+  \draw[arr,draw=rcsecond] (open) -- node[lab,above]{fails} (stop);
+\end{tikzpicture}
+\caption{How \fort{OPENDATA} finds a data table. If \code{RCSLACPOL\_DATA} is set, only
+that folder is used.}\label{fig:search}
+\end{figure}
+
+The data folder compiled into the program is \file{data/} of the package, as an absolute
+path. If the package is moved, rebuild it (\code{make clean; make}) or set
+\code{RCSLACPOL\_DATA}. Another folder can be compiled in with
+\code{make DATADIR=/path/to/tables}. A missing table stops the program with a message that
+names it:
+\begin{plaincode}[basicstyle=\ttfamily\footnotesize]
+ ***** ERROR: cannot open the data table /nonexistent/F2ALLM07.inp1
+       Set RCSLACPOL_DATA to the folder with the tables.
+\end{plaincode}
+
+{\small
+\begin{longtable}{@{}>{\raggedright}p{0.30\linewidth}>{\raggedright}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.43\linewidth}@{}}
+\caption{The data tables in \file{data/}, the routine that reads each of them and the
+Fortran unit.}\label{tab:data}\\
+\toprule
+Table & Read by (unit) & Content\\\midrule\endfirsthead
+\toprule Table & Read by (unit) & Content\\\midrule\endhead
+\bottomrule\endfoot
+\file{F2ALLM07.inp1}, \file{F2ALLM07.inp2} & \fort{SIGMATOT\_PARAM}, \file{f2allm.f} (91, 92)
+  & ALLM07 fit of the proton: 23 parameters with errors; $23\times23$ covariance matrix\\
+\file{F1F207D2emat.dat} & \fort{RESDER}, \fort{RESDERDR} (9) & error matrix of the
+  Christy--Bosted fit\\
+\file{resaR\_fit\_final.dat} & \fort{F1F2new}, \file{newSFs.f} (77) & $R=\sigma_L/\sigma_T$
+  in the resonance region, on a grid in $Q^2$ and $W$\\
+\file{resa1p\_fit\_final.dat}, \file{resa1n\_fit\_final.dat} & \fort{G1G2new} (77, 78) &
+  $A_1$ of proton and neutron in the resonance region, three parametrizations\\
+\file{resa2p\_fit\_final.dat}, \file{resa2n\_fit\_final.dat} & \fort{G1G2new} (79, 80) &
+  $A_2$ of proton and neutron in the resonance region\\
+\file{disa1p\_fit\_param.dat}, \file{disa1p\_fit\_error.dat} & \fort{sek\_me} (55) & DIS
+  $A_1$ fit of the proton: 7 parameters, $7\times7$ error matrix\\
+\file{disa1n\_fit\_param.dat}, \file{disa1n\_fit\_error.dat} & \fort{sek\_me} (55) &
+  DIS $A_1$ fit of the neutron: \textbf{incomplete}, 6 parameters (\bugref{B21})\\
+\file{f99.ful}, \file{f90.ful}, \file{f00.ful} & \fort{Yoni} (62--64) & deuteron smearing
+  functions for $F_2$ and $F_L$\\
+\file{f11.ful}, \file{f12.ful}, \file{f21.ful}, \file{f22.ful} & \fort{Yoni} (65, 67--69)
+  & deuteron smearing functions for $g_1$ and $g_2$\\
+\file{yelas.dat} & \fort{Yoni} (70) & position of the deuteron quasi-elastic peak\\
+\end{longtable}}
+
+\subsection{The incomplete neutron DIS fit (B21)}\label{sec:b21}
+
+\begin{rcwarn}[With the tables of the original distribution the program cannot run in the DIS region]
+\fort{sek\_me} reads a 7-parameter fit and a $7\times7$ error matrix for the proton and
+for the neutron, all four files at its first call, for every target. The neutron files of
+the original distribution hold only 6 parameters. Any run that reaches the DIS $A_1$
+model, at the first point with $W \gtrsim 2$~GeV (for the deuteron somewhat lower,
+because of the Fermi motion), stops with
+\code{Fortran runtime error: End of file}. Runs in the resonance region are not affected.
+\end{rcwarn}
+
+No complete neutron fit exists in the original distribution. If you have one, put its two
+files in the working directory, where they take precedence over \file{data/}, or copy all
+the tables into a folder of your own and set \code{RCSLACPOL\_DATA} to it. The tests use a
+padded copy (\file{tests/data/}) with $p_7 = 0$ and a zero seventh row and column of the
+error matrix. It lets the tests reach the DIS region; it is \emph{not} physics data. Proton
+results do not depend on the neutron fit.
+
+% =========================================================================================
+\section{Changes from the original distribution}\label{sec:changes}
+
+Every changed line ends with a comment \code{!~pkg:~\ldots}, so
+\begin{shellcode}
+$ grep -n "pkg:" src/*.f
+\end{shellcode}
+lists them all. Line numbers are those of the original files, except in \file{Yoni.f} lines
+38--53, where one line moved (change~3). All other lines are identical to the 2012
+distribution.
+
+\begin{table}[htb]
+\centering\small
+\caption{Summary of the changes.}\label{tab:changes}
+\begin{tabularx}{\linewidth}{@{}c>{\raggedright}p{0.29\linewidth}>{\raggedright}p{0.25\linewidth}X@{}}
+\toprule
+& Change & Where & Effect on the results\\\midrule
+1 & data tables found by \fort{OPENDATA} & 21 \code{OPEN} statements in 6 files & none\\
+2 & \bugref{B24}: deuteron smearing closes its own units & \file{Yoni.f} 130--136, 191 &
+  ND$_3$ and LiD results are in \file{test.out}, not in a stray \file{fort.10}\\
+3 & first line of \file{Yoni.out} written after its \code{OPEN} & \file{Yoni.f} 38 $\to$ 53
+  & no stray \file{fort.66}\\
+4 & \bugref{B14}: no header to an unopened unit in \code{high} mode & \file{rcslacpol.f}
+  208--209 & no stray \file{fort.10}\\
+5 & \bugref{B20}: double-precision constant for an angle & \file{inte155.f} 107, 119, 153
+  & none with this compiler; the E155 results no longer depend on the compiler\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Change 1: location of the data tables}
+
+The 21 \code{OPEN} statements that read data tables became calls of \fort{OPENDATA}, on the
+same line, for example in \file{sek\_me.f}:
+\needspace{4\baselineskip}
+\begin{origcode}
+        OPEN(UNIT=55,FILE='disa1p_fit_param.dat',STATUS='OLD')
+\end{origcode}
+\needspace{4\baselineskip}
+\begin{pkgcode}
+        CALL OPENDATA(55,'disa1p_fit_param.dat')  ! pkg: data path (OPENDATA, datafile.f)
+\end{pkgcode}
+Lines changed: \file{newSFs.f} 386, 823--826; \file{sek\_me.f} 50, 55, 62, 67;
+\file{F1F209.f} 897; \file{f1f209\_dr.f} 993; \file{f2allm.f} 93--94; \file{Yoni.f} 44--51.
+\fort{OPENDATA} opens every table with \code{STATUS='OLD'}. In the original,
+\file{F2ALLM07.inp1}, \file{F2ALLM07.inp2} and \file{F1F207D2emat.dat} were opened without
+a status: a missing file was created empty and the program failed later, at the read.
+
+\subsection{Change 2: deuteron runs lost their results (B24)}
+
+At its first call the deuteron smearing \fort{Yoni} opens its tables on units 62--65 and
+67--70, reads them and closes them. It closed units 2, 3, 4, 5, 7, 8, 9 and 10 instead.
+Unit~10 is the main output \file{test.out}, unit~5 the standard input. As a result, the
+result lines of every ND$_3$ or LiD run went to a file \file{fort.10}, and \file{test.out}
+kept only its header.
+\needspace{4\baselineskip}
+\begin{origcode}
+        close(2)
+        close(3)
+        ...
+        close(9)
+        ...
+        close(10)
+\end{origcode}
+\needspace{4\baselineskip}
+\begin{pkgcode}
+        close(62)  ! pkg: B24, was close(2)
+        close(63)  ! pkg: B24, was close(3)
+        ...
+        close(69)  ! pkg: B24, was close(9)
+        ...
+        close(70)  ! pkg: B24, was close(10)
+\end{pkgcode}
+Now \file{test.out} contains what the original wrote into \file{test.out} and
+\file{fort.10} together.
+
+\subsection{Change 3: stray file fort.66}
+
+\fort{Yoni} wrote its first diagnostic line to unit~66 before it opened \file{Yoni.out} on
+that unit, so the line went to a file \file{fort.66}. The \code{write} now follows the
+\code{OPEN} (lines 52--53), as in the 2021 version of \file{Yoni.f} by the same authors:
+\needspace{4\baselineskip}
+\begin{pkgcode}
+        open(unit=66, file='Yoni.out', status='NEW')
+        write(66,*) ' Yoni first called!'  ! pkg: moved after the OPEN of unit 66, ...
+\end{pkgcode}
+
+\subsection{Change 4: stray fort.10 in high mode (B14)}
+
+With the argument \code{high}, \file{test.out} is not opened, but the date header was still
+written to its unit~10, which created \file{fort.10}. The two lines are now comments; the
+brief output \file{test.out.high} is unchanged:
+\needspace{4\baselineskip}
+\begin{pkgcode}
+c        WRITE(10,'('' This file was created on Linux on '',  ! pkg: B14, ...
+c    >        A8, '' by RCSLACPOL'',//)') DATENOW
+\end{pkgcode}
+
+\subsection{Change 5: argument of the wrong precision in the E155 target (B20)}
+
+\fort{INTE155} calls the E155 radiator model \fort{RLE155} three times with the constant
+\code{0.} for the argument \fort{PHIA}, the vertical angle of the scattered electron.
+\code{0.} is a single-precision (4-byte) constant; \fort{PHIA} is declared
+\code{REAL*8}. \fort{RLE155} therefore reads 8 bytes: the 4 bytes of the constant and 4
+bytes of whatever follows it in memory.
+\needspace{4\baselineskip}
+\begin{origcode}
+         CALL RLE155(TA,TB,0.D0,1.5D0,0.D0,THET,0.,
+\end{origcode}
+\needspace{4\baselineskip}
+\begin{pkgcode}
+         CALL RLE155(TA,TB,0.D0,1.5D0,0.D0,THET,0.D0,     ! pkg: B20, was 0. (...)
+\end{pkgcode}
+The value read depends on the compiler and its options. The executable of the original
+distribution read $\phi_A = 5\times10^{58}$~rad; the radiation length after the vertex was
+then wrong, and the fully radiated E155 cross sections were off by up to 10\,\%. The gfortran~16 build of the original
+sources happens to read 0, the intended value. With \code{0.D0} all builds read 0. The
+outputs of all E155 test cases (and of every other case) are unchanged by this correction.
+It was the only argument-type mismatch in the program: compiling all sources as one file,
+gfortran reports no other.
+
+\subsection{New and removed files}
+
+\paragraph{New} \file{src/datafile.f} (\fort{OPENDATA}), \file{src/stubs.f}, the
+\file{Makefile}, \file{examples/}, \file{tests/}, \file{doc/} and \file{README.md}.
+
+\paragraph{Left out} Files that the 2012 program never calls; they remain in the original
+distribution (\file{rcslacpol.tar}):
+\begin{itemize}
+\item model files with older models and fits, and their data tables: \file{models.f},
+  \file{Asym\_gen.f}, \file{christy.f}, \file{F1F2IN06.f}, \file{H2HallC.f},
+  \file{h2model\_thia.f}, \file{i\_d2\_model.f}, \file{resmod.f}, \file{RRicco.f},
+  \file{frw\_fit.f}, \file{sek\_fit.f}, \file{sek\_nce.f}, \file{dynamic\_model.f};
+\item older versions: \file{sigmar.f}, \file{externnewSEK.f}, \file{DSFs\_old.f},
+  \file{Yoni\_old.f};
+\item other programs: \file{plotrad.f}, \file{rcslacint.f}, \file{radlentest.f};
+\item scripts and files of the original machines, and the 2011 \file{test.out} and
+  \file{test.top}, which an older state of the code produced.
+\end{itemize}
+The program links and runs without them.
+
+% =========================================================================================
+\section{Validation}\label{sec:validation}
+
+\subsection{Test cases}
+
+The 24 test cases of table~\ref{tab:tests} cover every target geometry and vertex sampling,
+the three polarization directions, the old and new external codes, the exact internal and
+full external integrations, the NH$_3$, ND$_3$ and $^3$He targets, the systematic switches
+and the \code{high} format. Their references are the outputs of the original 2012 sources
+built with the original options. For the deuteron cases the original's \file{fort.10} is
+appended to its \file{test.out} (change~2).
+
+{\small
+\begin{longtable}{@{}>{\raggedright}p{0.20\linewidth}>{\raggedright}p{0.065\linewidth}>{\raggedright}p{0.105\linewidth}>{\raggedright}p{0.32\linewidth}r r c@{}}
+\caption{Test cases. After the name: q = quick set (\code{make test}), a = full set only
+(\code{make test-all}). Run times on the test machine. The last column is the result
+of the package build: identical outputs.}\label{tab:tests}\\
+\toprule
+Case & Target & Geometry & What it tests & Points & Time & \\\midrule\endfirsthead
+\toprule Case & Target & Geometry & What it tests & Points & Time & \\\midrule\endhead
+\bottomrule\endfoot
+\code{shipped} q & NH$_3$ & EG1B\_1 & control file of the original distribution (old codes) & 82 & 2~s & \ok\\
+\code{eg1b\_nh3} q & NH$_3$ & EG1B\_1 & nominal settings, resonance region (the example) & 82 & 10~s & \ok\\
+\code{e155\_nh3} q & NH$_3$ & E155\_1 & nominal settings & 3 & 3~s & \ok\\
+\code{e155\_nh3\_high} q & NH$_3$ & E155\_1 & \code{high} output & 3 & 3~s & \ok\\
+\code{nd3\_short} q & ND$_3$ & EG1B\_1 & deuteron smearing, \bugref{B24} & 2 & 33~s & \ok\\
+\code{e143\_1} q & NH$_3$ & E143\_1 & E143 target & 3 & 3~s & \ok\\
+\code{e155\_1\_arbi} q & NH$_3$ & E155\_1 & \code{ARBI} polarization ($30^\circ$, $45^\circ$) & 3 & 3~s & \ok\\
+\code{e155\_1\_tran} q & NH$_3$ & E155\_1 & \code{TRAN} polarization & 3 & 3~s & \ok\\
+\code{e155\_1\_tp\_zt\_ms} q & NH$_3$ & E155\_1 & TARGPOS, ZTEST, MULTISOFT & 3 & 3~s & \ok\\
+\code{e155\_1\_oldext} q & NH$_3$ & E155\_1 & old external code (IEXTERNAL = 1) & 3 & 10~s & \ok\\
+\code{e155\_3} q & NH$_3$ & E155\_3 & raster sampling & 2 & 4~s & \ok\\
+\code{e80\_xcut} q & NH$_3$ & E80 & fixed radiators, a point with $x_{\mathrm{cut}} = 1$ & 3 & 2~s & \ok\\
+\code{eg1a\_1} q & NH$_3$ & EG1A\_1 & EG1a target & 3 & 1~s & \ok\\
+\code{eg1b\_2} q & NH$_3$ & EG1B\_2 & scan along the target & 3 & 10~s & \ok\\
+\code{eg1b\_3} q & NH$_3$ & EG1B\_3 & raster sampling & 3 & 2~s & \ok\\
+\code{e143\_2} a & NH$_3$ & E143\_2 & scan along the target & 3 & 29~s & \ok\\
+\code{e143\_4} a & NH$_3$ & E143\_4 & scan and raster & 1 & 92~s & \ok\\
+\code{e155\_2} a & NH$_3$ & E155\_2 & scan along the target & 3 & 29~s & \ok\\
+\code{e155\_4} a & NH$_3$ & E155\_4 & scan and raster & 1 & 46~s & \ok\\
+\code{eg1b\_4} a & NH$_3$ & EG1B\_4 & scan and raster & 3 & 19~s & \ok\\
+\code{e142\_he3} a & $^3$He & E142 & $^3$He target & 3 & 112~s & \ok\\
+\code{e154\_he3} a & $^3$He & E154 & $^3$He target & 4 & 59~s & \ok\\
+\code{eg1b\_1\_full} a & NH$_3$ & EG1B\_1 & exact internal and full external integration & 3 & 16~min & \ok\\
+\code{nd3\_eg1b} a & ND$_3$ & EG1B\_1 & the 82 points of the example on ND$_3$ & 82 & 42~min & \ok\\
+\end{longtable}}
+
+\subsection{Running the tests}
+\begin{shellcode}
+$ make test                                 # quick set, about 3 minutes
+$ make test-all                             # all 24 cases, about 1.5 hours
+$ tests/run_tests.sh e143_1 nd3_short       # chosen cases
+\end{shellcode}
+Each case runs in a new folder \file{tests/runs/<date-time>/<case>}, which is kept. Its
+output files are compared byte by byte with \file{tests/reference/}, and the folder is
+checked for stray \file{fort.*} files and the exit code of the program. The variable
+\code{RCSLACPOL\_EXE} selects another executable.
+
+\begin{rcnote}[Another compiler]
+The comparison is byte by byte. With another compiler version or other options the last
+printed digit of some values can change; the script then reports a difference, and the
+files should be compared numerically.
+\end{rcnote}
+
+\subsection{Results}
+
+\begin{itemize}
+\item \textbf{Program outputs.} All 24 cases give \file{test.out}, \file{test.top} and
+  \file{test.out.high} identical, byte for byte, to the references, and no stray files
+  (GNU Fortran 16.2.1, 12 December 2026). After change~5 the 15 quick cases and the long
+  E155, E154 and E142 cases were run again (19 cases, every E155 case among them): all
+  identical. The other five cases do not call the changed routine.
+\item \textbf{Routines.} The library of the package (section~\ref{sec:lib}) was linked into
+  the comparison tests of the C++ translation, which call each Fortran routine on grids of
+  kinematics (about 1.3 million values). Every printed result is the same as with the
+  library built from the original sources.
+\end{itemize}
+
+% =========================================================================================
+\section{Known problems that were not changed}\label{sec:known}
+
+These defects affect the physics or the meaning of the outputs, so they were left as they
+are. The \emph{Translation guide} of the C++ version describes each of them, with its
+measured effect where it is known; the C++ program can correct several of them on request.
+
+{\small
+\begin{longtable}{@{}>{\raggedright}p{0.11\linewidth}>{\raggedright}p{0.23\linewidth}>{\raggedright\arraybackslash}p{0.59\linewidth}@{}}
+\caption{Known defects of the 2012 code that the package keeps.}\label{tab:known}\\
+\toprule
+Id & Where & Effect\\\midrule\endfirsthead
+\toprule Id & Where & Effect\\\midrule\endhead
+\bottomrule\endfoot
+\bugref{B21} & data, \file{sek\_me.f} & incomplete neutron DIS $A_1$ fit: runs stop in the
+  DIS region (section~\ref{sec:b21})\\
+\bugref{B18} & \file{newSFs.f} 1038--1039 & $^3$He asymmetries in the resonance region
+  drop the neutron\\
+\bugref{B52} & \file{newSFs.f} 133--145 & $^3$He quasi-elastic tail: the proton
+  contribution to the spin structure functions has the wrong sign\\
+\bugref{B38} & \file{integ1.f}, \file{integ1b.f}, \file{inte143.f}, \file{inte155.f} & the
+  EG1 radiator after the vertex is evaluated for an electron along the beam axis; E143 and
+  E155 outside the spectrometer windows keep the values of the previous point\\
+\bugref{B32}, \bugref{B33} & \file{externnew.f} & errors in the full external integration
+  (EXTPEAKING = F)\\
+\bugref{B44} & \file{rcslacpol.f} 539--596 & the E154 angle windows are not the E154
+  spectrometer angles: no external correction for real E154 kinematics\\
+\bugref{B03}--\bugref{B07} & \file{newSFs.f} & control-file settings without effect or
+  with silent zeros (table~\ref{tab:control})\\
+\bugref{B43} & \file{rcslacpol.f} 259--281 & an unknown EXPERIMENT computes nothing\\
+\bugref{B12} & \file{rcslacpol.f} 293--295 & \code{ARC} printed as \code{-Infinity} below
+  the pion threshold\\
+\bugref{B15} & \file{rcslacpol.f} & \code{FRC} of a point with $x_{\mathrm{cut}} \ge 1$ is
+  that of the previous point\\
+\bugref{B45} & \file{prinplot.inc} & 500 or more points overwrite memory\\
+\end{longtable}}
+
+% =========================================================================================
+\section{Calling the routines from other programs}\label{sec:lib}
+
+\begin{shellcode}
+$ make lib          # builds build/librcslacpol_fortran.a
+\end{shellcode}
+The library contains every routine of the program. In it the entry point of the main
+program is renamed \code{rcslacpol\_fortran\_main}, so that another program can provide its
+own \code{main}. Link with \code{-lgfortran}. Routines are called with the usual gfortran
+conventions: lower-case name with a trailing underscore, all arguments by reference.
+
+The comparison tests of the C++ translation use it:
+\begin{shellcode}
+$ cmake -S cpp -B build -DRCSLACPOL_ORACLE_TESTS=ON \
+        -DORACLE_LIB=/path/to/fortran/build/librcslacpol_fortran.a
+\end{shellcode}
+
+% =========================================================================================
+\appendix
+\section{The example control file}\label{app:example}
+
+\file{examples/eg1b\_nh3.file}, the control file of the EG1b NH$_3$ example and of the test
+\code{eg1b\_nh3}. Lines 14--22, 24--29 and 33 are comments that the program skips by
+counting. Several comments describe older versions of the code; table~\ref{tab:control}
+gives the actual meaning of each value.
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny\color{rcgrey},numbersep=6pt,xleftmargin=18pt,breaklines=false]
+ T          ! INTPEAKING: If TRUE, peaking approximation for INTERNAL is used
+ T          ! EXTPEAKING: If TRUE, peaking approximation for EXTERNAL is used
+ NH3        ! TARG: NH3, HE3, ND3, LID for proton, HE3, or deuteron (ND3 or LID).
+ 0.000      ! PFERMI: Nominal: 0.050 for ND3, 0.170 for HE3 (guesses)
+ LONG       ! POLTYPE: LONG or TRAN for longitudinal or transverse.
+ EG1B_1     ! EXPERIMENT: E80, E130, E142, E143_x, E154, E155_x: ...
+ 20         ! IFFMOD: Elastic form factor model index. Nominal=14
+ 1          ! IPOL:1=g2ww,4=g2=0,5=A2=0,6=A_perp=0.0
+ 1          ! IPOLRES: 1=Kuhn/Stuart(nominal), 2=Stuart, 3=DIS extrapolation
+ 2          ! IPAULI: 1=Stein, 2=Tsai, 3= deForest, 4=Van Orden, 5=None
+ 4          ! IA1: For A1 fit testing, =0 for frw_fit; =1 for nominal; ...
+ 2          ! IEXTERNAL: For external code testing. 1=oldcode, 2=newcode (Nominal)
+ 11          ! AsymChoice:
+!             1: standard: Use aparms.dat for A1, A2 in RR, IPOL = 1 -> g2WW in DIS
+!             2: standard except aparms0.dat for A1 (a1rr_ref.dat) in g2g1res
+!             3: standard except aparms0.dat for A2 (a2rr_ref.dat) in g2g1res
+!             4: standard except aparms0.dat for both A1 and A2 (can skip)
+!             5: standard except A2 = 0 for both RR and DIS (IPOL = 5)
+!             6: standard except A2 = a2rr_res.dat & A1 = a1rr_res.dat in the res. region
+!             7: standard except A2 contains extra term g2tw3 in DIS (IPOL = 2)
+!             8: standard except use new model for A2 in RR based on DMT
+!             9: standard except use Soffer limit for A2 throughout
+ 11          ! SFchoice
+!             1: standard: Use R1998 throughout, F2NMC_NEW for DIS, H2MODEL for RR
+!             2: standard except use R1998 + DR in DIS and H2MODEL
+!             3: standard except use F2GLOB instead of F2NMC in DIS
+!             4: standard except use RRicco instead of R1998 in H2MODEL (RR)
+!             5: standard except use Bodek instead of H2MODEL in the RR
+!             6: standard except use H2HallC instead of H2MODEL for F1 and R in the RR
+ kine.dat
+ test.out
+ test.top
+!Model flags  FLAG       NOMINAL If True:
+.TRUE.     ! NMC        .TRUE.  F2NMC is called, otherwise F2GLOB is called.
+.FALSE.    ! NORES      .FALSE. DIS F2 is extrapolated to the resonance region.
+.FALSE.     ! BODEK1     .TRUE.  BODEK is called, otherwise H2MODEL(proton) is called.
+.FALSE.    ! ERROR      .FALSE. W1,W2 increased by NMC, R1990 errors
+.FALSE.    ! TARGNEG    .FALSE. TA and TB are decreased by 5%
+.FALSE.    ! TARGPOS    .FALSE. TA and TB are increased by 5%
+.FALSE.    ! DELTEST    .FALSE. Changes integration DELTA from 0.01 to 0.05
+.FALSE.    ! ZTEST      .FALSE. Z changed to 1
+.FALSE.    ! MULTISOFT  .FALSE. Corrects for multi-soft photon emission
+\end{plaincode}
+
+\section{Makefile reference}\label{app:make}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright}p{0.30\linewidth}X@{}}
+\toprule
+Command & Action\\\midrule
+\code{make} & builds \file{build/rcslacpol}\\
+\code{make lib} & builds \file{build/librcslacpol\_fortran.a} (section~\ref{sec:lib})\\
+\code{make test} & runs the 15 quick test cases (about 3 minutes)\\
+\code{make test-all} & runs all 24 test cases (about 1.5 hours)\\
+\code{make DATADIR=/path} & compiles another default folder for the data tables\\
+\code{make FC=... FFLAGS=...} & another compiler or other options (then compare the test
+  outputs numerically)\\
+\code{make clean} & removes \file{build/}\\
+\midrule
+\code{cd doc; make} & rebuilds this document (\code{pdflatex}, TeX Live)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

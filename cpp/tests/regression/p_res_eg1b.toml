@@ -1,0 +1,12 @@
+# Regression case: proton (NH3), resonance region, EG1b radiators, nominal models.
+[run]
+title = "regression: NH3 resonance EG1b"
+output_formats = ["table"]
+[target]
+material = "NH3"
+[geometry]
+model = "EG1b"
+[kinematics.grid]
+beam_energy_GeV = [2.3]
+theta_deg = [20.0]
+W_GeV = {from = 1.10, to = 1.90, step = 0.20}

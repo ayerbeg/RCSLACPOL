@@ -1,0 +1,52 @@
+# RCSLACPOL radiative corrections: regression: NH3 resonance EG1b
+# rcslacpol_cpp 0.2 (C++ translation of RCSLACPOL, 2012 configuration), compiler 16.2.1 20260819 (Red Hat 16.2.1-2), built Dec 12 2026, run started 2026-12-12 07:11:06
+# configuration: run_info.toml in the same directory
+# cross sections in nb/(sr GeV); corrections are fractions (not %)
+# status bits: 1 = no target integration (nothing computed), 2 = f_rc not computed (x_cut >= 1), 4 = non-finite result, 8 = polarized Born cross section is 0
+# columns:
+#   1  point                                   kinematic point (input order)
+#   2  status                                  status bits (see above)
+#   3  E_GeV                      GeV          beam energy
+#   4  Eprime_GeV                 GeV          scattered-electron energy
+#   5  theta_deg                  deg          scattering angle
+#   6  phi_deg                    deg          azimuth of the scattered electron (arbitrary polarization)
+#   7  x                                       Bjorken x
+#   8  Q2_GeV2                    GeV^2        four-momentum transfer squared
+#   9  W_GeV                      GeV          invariant mass of the hadronic final state
+#  10  nu_GeV                     GeV          energy transfer E - E'
+#  11  y                                       nu / E
+#  12  epsilon                                 virtual-photon polarization parameter
+#  13  x_cut                                   x_cut used for f_rc
+#  14  t_before_X0                X0           radiator before the vertex (mean over vertices, scaled)
+#  15  t_after_X0                 X0           radiator after the vertex (mean over vertices, scaled)
+#  16  sigma_born_unpol           nb/(sr GeV)  Born cross section, unpolarized
+#  17  sigma_born_pol             nb/(sr GeV)  Born cross section, polarized component
+#  18  A_born                                  Born asymmetry sigma_born_pol / sigma_born_unpol
+#  19  delta_vertex_vacuum                     vertex + vacuum-polarization correction delta_VR (KS83 Eq. 33)
+#  20  tail_elastic_unpol         nb/(sr GeV)  elastic radiative tail (internal), unpolarized
+#  21  tail_elastic_pol           nb/(sr GeV)  elastic radiative tail (internal), polarized
+#  22  tail_quasielastic_unpol    nb/(sr GeV)  quasi-elastic radiative tail (internal), unpolarized
+#  23  tail_quasielastic_pol      nb/(sr GeV)  quasi-elastic radiative tail (internal), polarized
+#  24  tail_inelastic_unpol       nb/(sr GeV)  inelastic radiative tail (internal), unpolarized
+#  25  tail_inelastic_pol         nb/(sr GeV)  inelastic radiative tail (internal), polarized
+#  26  sigma_int_unpol            nb/(sr GeV)  internally radiated cross section, unpolarized
+#  27  sigma_int_pol              nb/(sr GeV)  internally radiated cross section, polarized
+#  28  A_int                                   internally radiated asymmetry
+#  29  sigma_rad_unpol            nb/(sr GeV)  fully radiated cross section, unpolarized
+#  30  sigma_rad_unpol_no_tails   nb/(sr GeV)  fully radiated, unpolarized, without tails (for f_rc)
+#  31  sigma_rad_pol              nb/(sr GeV)  fully radiated cross section, polarized
+#  32  A_rad                                   fully radiated asymmetry
+#  33  delta_unpol_int                         sigma_int_unpol / sigma_born_unpol - 1
+#  34  delta_pol_int                           sigma_int_pol / sigma_born_pol - 1
+#  35  delta_unpol                             sigma_rad_unpol / sigma_born_unpol - 1
+#  36  delta_pol                               sigma_rad_pol / sigma_born_pol - 1
+#  37  f_rc                                    radiative dilution sigma_rad_unpol_no_tails / sigma_rad_unpol
+#  38  A_rc_additive                           A_born - A_rad (E143 Eq. 54)
+#  39  A_rc_with_frc                           A_born - A_rad / f_rc
+#
+#point status             E_GeV        Eprime_GeV         theta_deg           phi_deg                 x           Q2_GeV2             W_GeV            nu_GeV                 y           epsilon             x_cut       t_before_X0        t_after_X0  sigma_born_unpol    sigma_born_pol            A_born delta_vertex_vacuum tail_elastic_unpol  tail_elastic_pol tail_quasielastic_unpol tail_quasielastic_pol tail_inelastic_unpol tail_inelastic_pol   sigma_int_unpol     sigma_int_pol             A_int   sigma_rad_unpol sigma_rad_unpol_no_tails     sigma_rad_pol             A_rad   delta_unpol_int     delta_pol_int       delta_unpol         delta_pol              f_rc     A_rc_additive     A_rc_with_frc
+     1      0  2.3000000000e+00  1.8507350881e+00  2.0000000000e+01  0.0000000000e+00  6.0899158730e-01  5.1341972081e-01  1.1000000000e+00  4.4926491189e-01  1.9533257039e-01  9.2027817161e-01  9.9000000000e-01  8.9227863411e-03  2.3246416282e-02  3.2267140242e+01  2.0307815712e+00  6.2936521675e-02 -1.8959995846e-01  8.2355205998e+01  2.1232184065e+01  0.0000000000e+00  0.0000000000e+00 -2.6897805166e+00 -1.0945941587e-01  1.0581471727e+02  2.2768470119e+01  2.1517299961e-01  1.2361947726e+02  1.9350249031e+01  2.8228820914e+01  2.2835253424e-01  2.2793336032e+00  1.0211678519e+01  2.8311259173e+00  1.2900471283e+01  1.5653074629e-01 -1.6541601257e-01 -1.3958984974e+00
+     2      0  2.3000000000e+00  1.6278895116e+00  2.0000000000e+01  0.0000000000e+00  3.5805833493e-01  4.5159925042e-01  1.3000000000e+00  6.7211048845e-01  2.9222195150e-01  8.8937653180e-01  9.9000000000e-01  8.9227863411e-03  2.3246416282e-02  3.6259074149e+02  2.4920469937e+00  6.8728919648e-03 -4.6832120721e-02  4.3209239611e+01  1.0491417342e+01  0.0000000000e+00  0.0000000000e+00  2.2998830995e+01 -7.0332113204e+00  4.1181791871e+02  5.8335451693e+00  1.4165350521e-02  4.1106232992e+02  3.5506360697e+02  6.2125760008e+00  1.5113464671e-02  1.3576512469e-01  1.3408648329e+00  1.3368126344e-01  1.4929610142e+00  8.6377072556e-01 -8.2405727062e-03 -1.0624187091e-02
+     3      0  2.3000000000e+00  1.3679030056e+00  2.0000000000e+01  0.0000000000e+00  2.1695203675e-01  3.7947536831e-01  1.5000000000e+00  9.3209699444e-01  4.0525956280e-01  8.3018667091e-01  9.9000000000e-01  8.9227863411e-03  2.3246416282e-02  4.4293161418e+02  7.0162670737e+01  1.5840519956e-01  1.3298195477e-03  3.8232725502e+01  8.3482744053e+00  0.0000000000e+00  0.0000000000e+00 -1.3403847007e+01 -9.5769006002e+00  4.6834951179e+02  6.9027348233e+01  1.4738426430e-01  4.5924324042e+02  4.1020833241e+02  6.4770365888e+01  1.4103716764e-01  5.7385602654e-02 -1.6181289737e-02  3.6826511632e-02 -7.6854327131e-02  8.9322671801e-01  1.7368031921e-02  5.0892888682e-04
+     4      0  2.3000000000e+00  1.0707755702e+00  2.0000000000e+01  0.0000000000e+00  1.2877655616e-01  2.9704807447e-01  1.7000000000e+00  1.2292244298e+00  5.3444540428e-01  7.2543392387e-01  9.9000000000e-01  8.9227863411e-03  2.3246416282e-02  3.3152681239e+02  1.8111900596e+01  5.4631782164e-02  3.4319199632e-02  4.7407374461e+01  8.6132458991e+00  0.0000000000e+00  0.0000000000e+00  7.9139768502e+00  2.0562031992e-01  3.9822589856e+02  2.7552352747e+01  6.9187747073e-02  4.1214179319e+02  3.5221529439e+02  3.0059270570e+01  7.2934293651e-02  2.0118760739e-01  5.2122923827e-01  2.4316277837e-01  6.5964198022e-01  8.5459737451e-01 -1.8302511487e-02 -3.0711674096e-02
+     5      0  2.3000000000e+00  7.3650720531e-01  2.0000000000e+01  0.0000000000e+00  6.9638699363e-02  2.0431736890e-01  1.9000000000e+00  1.5634927947e+00  6.7977947595e-01  5.5366387001e-01  9.9000000000e-01  8.9227863411e-03  2.3246416282e-02  2.1311278557e+02 -2.4361663770e-01 -1.1431347821e-03  6.1641482280e-02  8.4501188291e+01  1.0958603065e+01  0.0000000000e+00  0.0000000000e+00  1.6642471410e+01 -3.4591792180e-02  3.2739303326e+02  1.0665377744e+01  3.2576678978e-02  3.6250066145e+02  2.5681330368e+02  1.3703435464e+01  3.7802511613e-02  5.3624303860e-01 -4.4779348755e+01  7.0098035406e-01 -5.7249998331e+01  7.0844920022e-01 -3.8945646395e-02 -5.4502658092e-02

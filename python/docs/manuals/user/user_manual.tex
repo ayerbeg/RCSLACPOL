@@ -1,0 +1,39 @@
+\documentclass[11pt,a4paper,twoside,openany]{book}
+\usepackage{rcslacpol-doc}
+\renewcommand{\rcbooktitle}{RCSLACPOL \textperiodcentered{} User manual}
+\hypersetup{pdftitle={RCSLACPOL Python - User manual},pdfauthor={RCSLACPOL Python translation}}
+
+\begin{document}
+\frontmatter
+\rctitlepage{User manual}{Installing, running and reading the results}{%
+\RC computes the QED radiative corrections of inclusive polarized (and unpolarized)
+electron scattering on nucleon and nuclear targets, from the elastic peak through the
+resonance region to deep-inelastic scattering: the internal corrections of Kukhto and
+Shumeiko, the external corrections of Mo and Tsai for the material of the target and
+spectrometer, and the elastic, quasi-elastic and inelastic radiative tails.  It returns, for
+every kinematic point, the Born and radiated cross sections and asymmetries and the
+corrections $f_{\mathrm{rc}}$ and $A_{\mathrm{rc}}$ used to correct measured asymmetries.
+This manual explains how to install and use the Python package \texttt{rcslacpol}, how to
+describe a run, how to run it and what the output means.}
+
+\tableofcontents
+\mainmatter
+\input{ch01_introduction}
+\input{ch02_concepts}
+\input{ch03_installation}
+\input{ch04_quickstart}
+\input{ch05_runfile}
+\input{ch06_kinematics}
+\input{ch07_output}
+\input{ch08_using_results}
+\input{ch09_examples}
+\input{ch10_systematics}
+\input{ch11_legacy}
+\input{ch12_expect}
+\appendix
+\input{appA_template}
+\input{appB_data}
+\backmatter
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

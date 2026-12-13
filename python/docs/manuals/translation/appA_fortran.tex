@@ -1,0 +1,46 @@
+\chapter{Fortran~77 for Python readers}\label{app:fortran}
+
+The defect records and the comments in the Python code quote the Fortran. This appendix
+explains the Fortran~77 constructs that appear in RCSLACPOL and how the translation handles
+each.
+
+\begin{longtable}{@{}>{\raggedright}p{0.24\linewidth}>{\raggedright}p{0.38\linewidth}>{\raggedright\arraybackslash}p{0.30\linewidth}@{}}
+\caption{Fortran~77 constructs in RCSLACPOL.}\label{tab:fortran}\\
+\toprule
+Construct & Meaning & In the Python\\\midrule\endfirsthead
+\toprule Construct & Meaning & In the Python\\\midrule\endhead
+\bottomrule\endfoot
+Fixed form & Columns 1--5 label, 6 continuation (any character), 7--72 statement; \code{C} or \code{*} in column 1 is a comment. The build uses \code{-ffixed-line-length-none}, so longer lines are not cut. & ---\\
+Implicit typing & Undeclared names beginning with I--N are \code{INTEGER}, others \code{REAL} (single precision). RCSLACPOL mostly uses \code{IMPLICIT NONE}, not everywhere. & \code{int} or \code{float} as in the Fortran\\
+\code{REAL*8}, \code{REAL*4} & 8-byte and 4-byte reals. & \code{float} (always 8 bytes)\\
+\code{1.5D0} vs \code{1.5} & A constant with a \code{D} exponent is double precision; without it, single precision, converted to double where it meets a double (section~\ref{sec:double}). & decimal value as \code{float}\\
+\code{FLOAT(i)}, \code{DBLE(i)} & integer to single, to double precision. & \code{float(i)}\\
+Integer division & \code{3/2} is 1; \code{1/2*X} is 0; rounds toward zero. & \code{//} (operands never negative here)\\
+\code{X**N} & Integer power: gfortran uses repeated multiplication; \code{X**Y} with real \code{Y} uses \code{pow}. & \code{x*x}, \code{\_powi}, \code{fmath.pow}\\
+Arrays & Column-major, 1-based by default, \code{A(I,J)}. Declared bounds may start elsewhere (\code{A(0:10)}). & lists; Fortran index kept where it appears in formulas (element 0 unused)\\
+Arguments & Always by reference: a routine can change its caller's variable (\bugref{B04}); passing a constant where the routine expects another type is not checked (\bugref{B20}). & changed arguments are returned in a tuple\\
+\code{COMMON /NAME/ a, b} & Named global storage shared by all routines that declare it, matched by position, not by name. & attributes of the object that owns the data (table~\ref{tab:commonmap})\\
+\code{INCLUDE 'file.inc'} & Text inclusion, used for COMMON declarations and constants. & modules and classes\\
+\code{SAVE}, \code{DATA}, \code{-fno-automatic} & Local variables keep their value between calls. With \code{-fno-automatic} this holds for \emph{all} locals, and the code relies on it (first-call initialisation, values from the previous point, \bugref{B15}, \bugref{B16}, \bugref{B32}). & object attributes; reproduced where results depend on it\\
+\code{DATA X/1.0/} & Initial value, set once at program load. & attribute set in \code{\_\_init\_\_}\\
+\code{PARAMETER} & Named compile-time constant. & module constant\\
+\code{GOTO}, labels, arithmetic \code{IF(X) 10,20,30} & Jumps; the arithmetic IF jumps to the first, second or third label for $X<0$, $=0$, $>0$. & structured \code{if}/loops\\
+\code{DO 10 I=1,N} \ldots \code{10 CONTINUE} & Counted loop, executed $\max(0, N)$ times; the trip count is fixed at the start. & \code{for i in range(1, N + 1)}\\
+\code{ENTRY} & A second entry point into a subroutine, sharing its locals. & separate methods sharing attributes\\
+\code{CHARACTER*4 T} & Fixed-length string, blank-padded; comparisons ignore trailing blanks. & \code{str}\\
+\code{OPEN(UNIT=10, FILE=\ldots)}, \code{WRITE(10,\ldots)} & Files are addressed by unit number; a \code{WRITE} to a unit that was never opened creates \file{fort.10} (\bugref{B14}, \bugref{B24}). Units 5 and 6 are standard input and output. & file objects owned by the writer\\
+\code{FORMAT} & Edit descriptors for formatted I/O: \code{F10.4}, \code{E12.5}, \code{I5}, \code{A}, \code{X}. List-directed \code{WRITE(*,*)} chooses the format itself. & \file{io/fortran\_format.py}: reproduces the edit descriptors for the legacy output\\
+Intrinsics & \code{DSQRT}, \code{DLOG}, \code{DEXP}: double-precision versions; \code{SIGN(A,B)} = $|A|$ with the sign of $B$; \code{MOD}, \code{NINT}, \code{INT} (truncation toward zero). & \code{math} functions, or \file{fmath.py} where IEEE behaviour or Fortran rounding is needed (section~\ref{sec:fc})\\
+Floating-point exceptions & Division by zero and invalid operations give $\pm\infty$ and NaN silently (IEEE~754). & \code{fmath.div}, \code{fmath.sqrt}, \ldots\ (section~\ref{sec:ieee})\\
+\end{longtable}
+
+\section*{Words used in the text}
+\begin{description}
+\item[Oracle] the Fortran reference compiled as a shared library and called from Python
+  through \code{ctypes} (section~\ref{sec:oracle}).
+\item[Faithful port] version 0.1 of the C++, which reproduces the Fortran to the last bit.
+\item[Control file] the line-oriented input file of the Fortran program.
+\item[Run file] the TOML input file of the C++ and Python programs.
+\item[Legacy output] \file{test.out} and \file{test.top}, the output files of the Fortran,
+  which the translations can still write.
+\end{description}

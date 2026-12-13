@@ -1,0 +1,70 @@
+\chapter{Conventions}
+\label{ch:conventions}
+
+\section{Code style}
+\begin{itemize}
+\item C++17; everything in namespace \code{rcslacpol}, with sub-namespaces \code{models},
+  \code{rc}, \code{target}, \code{config}, \code{output}, \code{kinematics}, \code{driver},
+  \code{numerics};
+  types in \code{CamelCase}, functions and variables in \code{snake\_case}, members with a
+  trailing underscore.
+\item Physics symbols keep their usual form, also in capitals: \code{Q2}, \code{W2},
+  \code{F1}, \code{g1}, \code{A1}, \code{E\_beam}, \code{E\_prime}, \code{x\_cut}. Units in the
+  name where ambiguous: \code{theta\_deg} vs \code{theta\_rad}, \code{t\_after\_X0}.
+\item Short auxiliary variables (\code{s}, \code{k}, loop indices) are fine inside a few
+  lines; anything that lives longer gets a descriptive name.
+\item Every file starts with a comment block: what it is, the physics reference, the
+  Fortran it comes from. Every function has a comment with its role, arguments and units;
+  the Fortran name is given in brackets, e.g.\ \code{/// [SIGMAR] ...}. Formulas cite paper
+  and equation (\code{KS83 Eq.~27}).
+\item Behaviour kept from the Fortran on purpose (a SAVEd value, an odd threshold) is
+  commented with its defect identifier (\code{B38}), so that the explanation can be found
+  in the \emph{Translation guide}.
+\item Double precision everywhere. A few helpers in \file{core/fortran\_compat.hpp} still
+  reproduce gfortran's order of operations (\code{ipow}, \code{powi\_rt}, \code{pow\_simd2},
+  \code{cos\_atan\_gfortran}); they are scheduled for removal in a measured step.
+\item No Python and no shell scripts in the build or the tests: everything runs with
+  CMake, CTest and C++ (the example scripts in \file{examples/} are for users).
+\end{itemize}
+
+\section{The Fortran names}
+The C++ was first written with the Fortran names and then renamed in steps, each checked for
+bit identity. The renaming changed code identifiers only, never comments or strings. The
+Fortran names survive in brackets in the comments: \code{[SIGMAR]} at the function that
+replaces the routine \fort{SIGMAR}, \code{[TARG]} at the member that replaces the variable
+\fort{TARG}. A search for the bracketed name finds the C++ counterpart of any routine or
+variable mentioned in old notes, theses or the Fortran listings. The \emph{Translation
+guide} has the complete correspondence of the routines.
+
+\section{Recording changes}
+\begin{itemize}
+\item Every change is committed with a message that says what changed and how it was
+  checked (bit identity, or the measured change of the numbers).
+\item A new defect of the original code gets the next free identifier and an entry in the
+  defect chapter of the \emph{Translation guide}: location in the original, effect, evidence,
+  and status (reproduced, fixable, corrected).
+\item A change of the default numbers is documented with its measured effect on the
+  regression cases and on representative kinematics, in the \emph{Translation guide} if it
+  concerns the agreement with the original, otherwise in the relevant manual.
+\item The manuals are in \file{docs/manuals/} (LaTeX; \code{make} in each directory). A new
+  setting goes into the \emph{User manual}, a new formula into the \emph{Physics manual}.
+\end{itemize}
+
+\section{Adding a selectable fix}
+\label{sec:fixes}
+\begin{enumerate}
+\item Give the defect an identifier (the next free number) and describe it in the
+  \emph{Translation guide}, with the location in the original and the effect.
+\item Add a \code{bool} to \code{struct Fixes} (\file{core/context.hpp}), default
+  \code{false}, named after the identifier and the effect
+  (\code{b38\_eg1\_exit\_angle}).
+\item Map the identifier in \code{enable\_fix()} (\file{driver/engine.cpp}).
+\item Implement the corrected branch next to the original one,
+  \code{if (ctx\_.fixes.b38\_eg1\_exit\_angle) \ldots}, so that the default reproduces the
+  Fortran.
+\item Add the identifier to the help text of \key{fixes.enable} (\file{io/run\_file.cpp}) and
+  to the table of fixes in the \emph{User manual}.
+\item Check that the default results do not change (regression tests at tolerance zero),
+  then measure the effect of the fix; \code{p\_fixes\_all} enables all fixes, so its
+  reference must be updated (section~\ref{sec:regression}).
+\end{enumerate}

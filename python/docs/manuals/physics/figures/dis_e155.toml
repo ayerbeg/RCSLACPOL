@@ -1,0 +1,24 @@
+# Physics manual, figure fig:anatomy-dis: anatomy of the correction in the DIS region.
+# Proton (NH3) target, SLAC E155 radiators, E = 29 GeV, theta = 5.5 deg, nominal methods.
+# Run from this directory:  python -m rcslacpol dis_e155.toml   (about 1 min)
+[run]
+title          = "Physics manual: DIS region, E155 NH3, E = 29 GeV, theta = 5.5 deg"
+output_dir     = "dis_e155_out"
+output_formats = ["table"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model           = "E155"
+vertex_sampling = "center"
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+
+[kinematics.grid]
+beam_energy_GeV = [29.0]
+theta_deg       = [5.5]
+Eprime_GeV      = {from = 4.0, to = 24.0, step = 0.5}

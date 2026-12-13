@@ -1,0 +1,251 @@
+\chapter{Validation}\label{ch:validation}
+
+This chapter gives the evidence that the C++ reproduces the Fortran: what was compared, how,
+and the numbers. Table~\ref{tab:evidence} summarises it.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}>{\raggedright}p{0.30\linewidth}>{\raggedright}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.26\linewidth}@{}}
+\toprule
+Comparison & Scope & Result\\\midrule
+Routine tables, C++ 0.1 vs Fortran (section~\ref{sec:val-l1}) & every ported routine on kinematic grids, about 1.3 million values & identical to the last bit\\
+Complete runs, C++ 0.1 vs Fortran (section~\ref{sec:val-l2}) & 22 control files & output files byte-identical\\
+Input routes (section~\ref{sec:val-io}) & 20 control files and their converted run files & byte-identical\\
+C++ 0.2 vs Fortran, routines (section~\ref{sec:val-double}) & 292 quantities & $\le10^{-4}$ of scale (B49 points excepted)\\
+C++ 0.2 vs 0.1, complete runs & 19 cases & typically $10^{-7}$ relative\\
+Renaming and layout (section~\ref{sec:val-rename}) & unit tests and 19 runs after every step & identical to the last bit\\
+Repository regression (section~\ref{sec:val-regression}) & 11 cases, run by \code{ctest} & pass at tolerance 0\\
+\bottomrule
+\end{tabular}
+\caption{The validation evidence.}
+\label{tab:evidence}
+\end{table}
+
+\section{Routine level}\label{sec:val-l1}
+
+Each C++ routine was compared with its Fortran twin by a test program that links both: the
+C++ library and the Fortran reference library (section~\ref{sec:oracle}). The test
+evaluates the two on the same grid of arguments and compares every output. A test only
+counts if the reference values are non-zero over a significant part of the grid (a test
+that compares zeros with zeros proves nothing), and the grids include the boundaries of
+the models (thresholds, the edges of the tables, the resonance/DIS transition).
+
+\begin{longtable}{@{}>{\raggedright}p{0.22\linewidth}>{\raggedright}p{0.50\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}@{}}
+\caption{Routine-level tests (version 0.1 against the Fortran).}\label{tab:l1}\\
+\toprule
+Test program & Routines and grids & Comparisons\\\midrule\endfirsthead
+\toprule Test program & Routines and grids & Comparisons\\\midrule\endhead
+\bottomrule\endfoot
+\file{test\_models\_basic} & R1998, DR1998, rdcorr, ALLM & \multirow{2}{=}{\num{650000}, 0 differences}\\
+\file{test\_christy\_bosted09} & Christy--Bosted 2009 inelastic and quasi-elastic, both
+  variants, for p, n, d, $^3$He, $^6$Li, $^{14}$N; FITEMC & \\
+\file{test\_sf2012} & the 2012 model layer: every \fort{SFchoice} 11--19, \fort{AsymChoice}
+  11--15, \fort{IPOL} 1--7, \fort{IA1} 4--6; targets p, n, d, $^3$He; \fort{ELASnew} for
+  every target, \fort{IPAULI} 1--4, both tails; \fort{INELnew} polarized and unpolarized;
+  the deuteron smearing for each of its modes & \num{600000}, 0 differences\\
+\file{test\_rc\_core} & \fort{SIGMAR} for NEU, NH$_3$, $^3$He, ND$_3$, LiD (peaking and
+  exact, transverse, without tails, multi-soft photons, \fort{IPAULI} 3 and 4); every result
+  array; the external codes \fort{EXTERN1NEW}, \fort{EXTERN2NEW}, \fort{EXTERN1},
+  \fort{EXTERN2} (peaking and full) & 132 quantities, 0 differences\\
+\file{test\_targets} & the four radiator models over vertices, angles and materials & \num{45000} evaluations, 0 differences\\
+\end{longtable}
+
+These tests need the library of the Fortran reference package (appendix
+\ref{app:compare}); they are switched off by default (Developer manual, testing chapter; appendix
+\ref{app:compare}).
+
+\section{Complete runs}\label{sec:val-l2}
+
+The program as a whole was compared on 22 control files, each run by the Fortran and by
+the C++ 0.1 in a fresh directory with the same data tables. The output files
+\file{test.out} and \file{test.top} were compared byte by byte.
+
+\begin{longtable}{@{}>{\raggedright}p{0.26\linewidth}>{\raggedright\arraybackslash}p{0.68\linewidth}@{}}
+\caption{Control files of the complete-run comparison. All 22 give byte-identical output.}\label{tab:l2}\\
+\toprule
+Case & What it exercises\\\midrule\endfirsthead
+\toprule Case & What it exercises\\\midrule\endhead
+\bottomrule\endfoot
+shipped & the control file of the distribution (obsolete model codes: only the elastic tail survives, \bugref{B05}--\bugref{B07})\\
+EG1b NH$_3$ & 2012 model options (\fort{SFchoice} 11, \fort{AsymChoice} 11, \fort{IA1} 4), EG1b target, 82 points\\
+E155 NH$_3$ & E155 target, three spectrometers\\
+EG1b ND$_3$ & the deuteron model (smearing); the Fortran writes its result lines to a stray file (\bugref{B24}), so its \file{test.out} was completed with that file before the comparison\\
+E143 modes 1, 2, 4 & E143 target: central vertex, 10 steps in $z$, grid in $z$, $r$, $\phi$\\
+E155 modes 2, 3, 4 & E155 target, including the elliptical raster cut at 10.5°\\
+EG1a & EG1a target\\
+EG1b modes 2, 3, 4 & EG1b target with vertex sampling\\
+E142 $^3$He, E154 $^3$He & the $^3$He targets\\
+E80, $x_\text{cut}=1$ & fixed radiators; a point with $x_\text{cut}=1$ (stale value, \bugref{B15})\\
+E155, old external code & \fort{IEXTERNAL} = 1\\
+EG1b, exact & exact internal correction and full external integration (about 1000\,s per run)\\
+E155 transverse, E155 arbitrary & transverse and arbitrary target polarization\\
+E155 systematics & radiators $\times1.05$, $Z=1$ in the external correction, multi-soft photons\\
+high & the high-precision output option\\
+\end{longtable}
+
+One of these cases (EG1b, exact) gives NaN for the fully radiated cross section of its
+first point; the C++ reproduces it. The cause is a 0/0 at a node $t = Y$ of the
+$t$ integration (\bugref{B48}).
+
+\section{Input routes}\label{sec:val-io}
+
+When the new input module was written, 20 of the control files above were run twice by the
+C++: directly, and after conversion into a TOML run file with \code{-{}-convert}. Both
+gave output byte-identical to the Fortran. A run file written by hand, with a kinematics
+table using named columns, reproduced the EG1b NH$_3$ case byte for byte.
+
+\section{Version 0.2: double precision}\label{sec:val-double}
+
+The change to double precision (section~\ref{sec:double}) was measured in two ways.
+
+\paragraph{Routines} The routine tests were run with the C++ 0.2 against the Fortran.
+Two measures were used for each quantity: the relative difference at each point, and the
+largest difference divided by the largest absolute value of the quantity on its grid
+(``difference over scale''). The second is the meaningful one where a quantity passes
+through zero.
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.70\linewidth}r@{}}
+\toprule
+Largest difference over scale & Quantities\\\midrule
+0 (identical: integrators, Spence function, bremsstrahlung, E155 radiator, form factors, \ldots) & 38\\
+$\le 10^{-7}$ & 61\\
+$10^{-7}$ -- $10^{-6}$ & 118\\
+$10^{-6}$ -- $10^{-5}$ & 59\\
+$10^{-5}$ -- $10^{-4}$ & 9\\
+$> 10^{-4}$ & 7\\
+\bottomrule
+\end{tabular}
+\end{center}
+The seven largest are all at $W^2 = 1.30$\,GeV$^2$ exactly, the threshold where the
+deuteron smearing of Christy--Bosted changes its momentum grid (\bugref{B49},
+section~\ref{sec:double}). At $W^2 = 1.3 + 10^{-9}$ the two versions agree to
+$2\times10^{-9}$. Since then a routine test passes if its largest difference is at most
+$10^{-4}$ of its scale, the accuracy of the integrals, with documented exceptions for the
+grids that contain $W^2 = 1.30$.
+
+Largest changes by routine:
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright}p{0.40\linewidth}>{\raggedright}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.30\linewidth}@{}}
+\toprule
+Routine & Max.\ difference/scale & Comment\\\midrule
+R1998, ALLM, form factors, $A_1$ fit & $\le 4.2\times10^{-7}$ & constants only\\
+radiator models E143, EG1 & $\le 1.2\times10^{-6}$ & \\
+external correction & $1.1\times10^{-6}$ & \\
+FITEMC (EMC ratio) & $6.3\times10^{-5}$ & was single precision throughout\\
+Christy--Bosted inelastic & $2.0\times10^{-5}$ & \\
+Christy--Bosted quasi-elastic & $6.2\times10^{-7}$ & \\
+\fort{F1F2new} & $2.1\times10^{-5}$ & largest at the threshold $W^2=1.155$\\
+\fort{G1G2new}, \fort{INELnew}, deuteron smearing & $7.6\times10^{-6}$ & \\
+\fort{SIGMAR}, NH$_3$, $^3$He, n & $8.2\times10^{-5}$ & integrals to $10^{-4}$\\
+Christy--Bosted deuteron, \fort{SIGMAR} ND$_3$/LiD & $1.9\times10^{-2}$, $2.1\times10^{-4}$ & only at $W^2=1.30$ (\bugref{B49})\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Complete runs} 19 cases were run with version 0.1 and 0.2 from the same run
+file, and every column of the result table compared (table~\ref{tab:prec}).
+
+\begin{table}[htbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Case & $\sigma_\text{Born,u}$ & $\sigma_\text{rad,u}$ & $\sigma_\text{rad,p}$ & $\delta_\text{u}$ & $\delta_\text{p}$ & $A_\text{rc}$ & $f_\text{rc}$\\
+ & rel. & rel. & rel. & abs. & abs. & abs. & abs.\\\midrule
+EG1b NH$_3$ & 1.5e-5 & 1.9e-7 & 8.3e-7 & 3.7e-3 & 3.9e-3 & 3.6e-8 & 9.9e-8\\
+E155 NH$_3$ & 0 & 1.3e-8 & 2.6e-9 & 2.5e-8 & 3.8e-9 & 7.4e-10 & 2.7e-9\\
+E143 modes 1, 2, 4 & 0 & $\le$1.2e-8 & $\le$1.6e-8 & $\le$1.4e-8 & $\le$1.5e-8 & $\le$5.0e-10 & $\le$5.5e-10\\
+E155 modes 2, 3, 4 & 0 & $\le$1.2e-8 & $\le$2.6e-9 & $\le$2.2e-8 & $\le$3.8e-9 & $\le$8.5e-10 & $\le$1.5e-9\\
+EG1a, EG1b modes 2--4 & 1.7e-7 & 1.4e-7 & 1.3e-7 & 2.8e-8 & 4.2e-8 & 1.5e-9 & 4.4e-9\\
+E142 $^3$He & 1.3e-8 & 1.3e-7 & 2.0e-7 & 1.4e-7 & 1.1e-7 & 1.4e-9 & 8.3e-8\\
+E154 $^3$He & 1.6e-7 & 8.2e-6 & 3.1e-5 & 1.1e-5 & 3.2e-5 & 9.7e-7 & 8.6e-7\\
+E80, $x_\text{cut}=1$ & 8.0e-8 & 7.4e-8 & 9.7e-8 & 3.0e-8 & 3.4e-8 & 6.8e-10 & 1.5e-9\\
+E155 old external & 0 & 8.3e-5 & 1.7e-5 & 9.8e-5 & 2.7e-5 & 1.5e-5 & 5.6e-4\\
+E155 transverse & 0 & 1.3e-8 & 6.8e-8 & 2.5e-8 & 3.3e-5 & 2.3e-10 & 2.7e-9\\
+E155 arbitrary & 0 & 1.3e-8 & 4.4e-9 & 2.5e-8 & 5.9e-9 & 6.6e-10 & 2.7e-9\\
+E155 systematics & 0 & 1.3e-8 & 2.5e-9 & 2.5e-8 & 3.5e-9 & 8.2e-10 & 2.4e-9\\
+\bottomrule
+\end{tabular}
+\caption{Largest change from version 0.1 to 0.2 over all points of each case. Relative
+for cross sections; absolute for the corrections $\delta$ (fractions), $A_\text{rc}$
+($=A_\text{Born}-A_\text{rad}/f_\text{rc}$) and $f_\text{rc}$.}
+\label{tab:prec}
+\end{table}
+
+The three cases that stand out were examined one by one:
+\begin{description}
+\item[EG1b NH$_3$, $\delta$ up to $3.7\times10^{-3}$.] At one point just above the pion
+  threshold ($x = 0.605$, $Q^2 = 0.42$\,GeV$^2$) the Born cross section is 0.495 and the
+  radiated one 118\,nb/(sr\,GeV), so $\delta \approx 238$. The Born cross section moves by
+  $1.5\times10^{-5}$ relative (the threshold factor of \fort{F1F2new}), which gives
+  $3.7\times10^{-3}$ on $\delta$. All other points change by at most $3\times10^{-8}$.
+\item[E155 with the old external code, $f_\text{rc}$ up to $5.6\times10^{-4}$.] This is
+  the noise floor of that integration method (section~\ref{sec:accuracy}), not an effect of
+  the precision: at the same point the faithful code itself moves by $5.0\times10^{-4}$
+  when $E'$ is changed by $10^{-9}$. A reference with a 100 times tighter tolerance gives
+  $f_\text{rc} = 0.903127$; version 0.1 gives 0.903178, version 0.2 0.903736.
+\item[E154 $^3$He, $\delta_\text{pol}$ up to $3.2\times10^{-5}$.] The polarized inelastic
+  tail integrates a function that changes sign. With tolerance $10^{-6}$:
+  $\delta_\text{pol} = 0.0317031$; version 0.1: 0.0316679; version 0.2: 0.0316999 (closer).
+\end{description}
+In 15 of the 19 cases the legacy output files did not change at all. In the other four
+the changes are (measured again on 2026-12-13 with the final build, against the Fortran):
+E155 transverse, one line of \file{test.out} by one unit of the last digit; E155 with the
+old external code, two lines of each file, by up to 2 units (\file{test.out}) and 12 units
+(\file{test.top}); EG1b NH$_3$, two lines of \file{test.out} (the threshold point above, where
+the four corrections of 18800 to 25000\,\% move by 29 to 39 units) and seven lines of \file{test.top} by 1--5 units,
+all in the inelastic tails; E154 $^3$He, one line of \file{test.out} by one unit and four
+lines of \file{test.top}, where the polarized inelastic tail (\fort{INTAILP}) moves by up to
+54 units, 0.2\,\% of the tail and $4\times10^{-5}$ of the radiated polarized cross section.
+An earlier version of this guide described all of these as changes of one unit; that was
+wrong. The long deuteron case \file{nd3\_eg1b} (82 points, not in the table) changes four
+lines of \file{test.out} by up to 2 units and 20 lines of \file{test.top}; the largest
+change is again \fort{INTAILP}, by 117 units at $x=0.378$ ($-0.62673$ to $-0.62790$, while the
+radiated polarized cross section moves by $1.6\times10^{-5}$ relative). The polarized
+inelastic tail integrates a function that changes sign, and the adaptive integration
+responds to the last bits of the integrand at the level of its tolerance.
+
+\section{Renaming and layout}\label{sec:val-rename}
+
+The renaming to physical names, the rewriting of the adaptive Simpson integrator as a
+recursive function and the move of the sources into modules were done in small steps. After
+each step the five routine tests were run (their logs must be identical apart from timing
+lines) and 19 complete runs were compared column by column with a frozen executable of the
+previous state. Every step was bit-identical.
+
+\section{The repository regression suite}\label{sec:val-regression}
+
+The repository contains eleven regression cases, each a run file with its reference
+result in the folder \file{tests/regression}, run by \code{ctest}. They cover NH$_3$ in the resonance
+region and in DIS, the E143, E155 and EG1b targets, arbitrary polarization, the exact
+internal and the full external correction, non-default model switches, all fixes
+switched on (for NH$_3$ and for $^3$He in the resonance region, which protects the
+\bugref{B18} fix), ND$_3$ in the resonance region and $^3$He in the resonance region and in
+DIS.
+A case passes if every number of its result table agrees with the reference to a relative
+tolerance (default $10^{-5}$, settable; 0 for refactorings). The suite takes a little over
+one minute on four cores. After the last change of the code (the guard of the \bugref{B18}
+fix) all cases were identical to their references at tolerance 0. The Developer manual (testing chapter) explains how to run it, add a
+case and update the references after an intended change.
+
+To check that the repository is complete, a copy of it alone was built in an empty
+directory, without any environment variable pointing to data: it built, passed all tests
+and gave results identical to the development build.
+
+\section{What the validation does not cover}\label{sec:val-limits}
+
+\begin{itemize}
+\item \textbf{Configurations not run end to end:} LiD and the neutron target (covered
+  only at the routine level), muon beams (the run file does not offer them; the
+  Fortran main program also fixes the beam to electrons), and every combination of options
+  beyond those of table~\ref{tab:l2}.
+\item \textbf{The selectable fixes} change the Fortran behaviour, so the Fortran cannot
+  validate them. They were checked by their effect (chapter~\ref{ch:fixes}) and are
+  protected by the regression case with all fixes on.
+\item \textbf{Deuteron and $^3$He in DIS} cannot be run with the shipped tables
+  (\bugref{B21}); the tests use a padded neutron fit that is not physics data.
+\item \textbf{Physics correctness} is a different question from translation fidelity: a
+  faithful translation reproduces the defects of chapter~\ref{ch:defects}. The physics is
+  described in the Physics manual.
+\end{itemize}

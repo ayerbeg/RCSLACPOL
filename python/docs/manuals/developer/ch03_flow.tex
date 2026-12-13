@@ -1,0 +1,178 @@
+\chapter{How a run flows through the code}
+\label{ch:flow}
+
+\section{The run}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=rcaccent,fill=rcnotebg,rounded corners=2pt,align=center,font=\sffamily\small,
+              minimum width=3.4cm,minimum height=0.85cm},
+  io/.style={box,fill=rcwarnbg,draw=rcsecond},
+  arr/.style={-{Stealth[length=2.2mm]},thick,color=rcgrey},
+  node distance=0.55cm and 0.9cm]
+\node[box] (main) {\texttt{python -m rcslacpol}\\\texttt{\_\_main\_\_.py}};
+\node[box,below=of main] (cli) {\texttt{command\_line()}\\argv $\to$ options};
+\node[box,below=of cli] (run) {\texttt{run()}};
+\node[io,right=of run] (cfg) {\texttt{read\_run\_file()} or\\\texttt{read\_legacy\_control\_file()}\\$\to$ \texttt{RunConfig}};
+\node[io,right=of cli] (chk) {kinematics, tables,\\output files checked};
+\node[box,below=of run] (eng) {\texttt{Engine(cfg, data\_dir, model\_factory)}};
+\node[box,below=of eng] (loop) {for each point:\\\texttt{Engine.compute()}};
+\node[io,right=of loop] (wr) {\texttt{ResultWriter.write()}\\table, csv, pdf, root, legacy};
+\node[io,below=of loop] (end) {\texttt{end()}, \texttt{run\_info.toml}};
+\draw[arr] (main)--(cli); \draw[arr] (cli)--(run); \draw[arr] (run)--(cfg);
+\draw[arr] (cfg)--(chk); \draw[arr] (run)--(eng); \draw[arr] (eng)--(loop);
+\draw[arr] (loop)--(wr); \draw[arr] (loop)--(end);
+\end{tikzpicture}
+\caption{The program (\file{\_\_main\_\_.py}, \file{program.py}).}
+\label{fig:run}
+\end{figure}
+
+\code{program.run()} (figure~\ref{fig:run}) reads the configuration, checks everything that
+can be checked before the calculation (kinematics, model tables, writable output files),
+opens the writers, writes \file{run\_info.toml}, builds the \code{Engine} and loops over the
+points in input order. An error before the first point stops the run with a message and
+exit code 1; nothing has been computed. \code{command\_line()} returns 2 for an unknown
+option, a missing argument, and errors of \code{--convert} and \code{--print-config}, or
+of the set-up of the \code{Engine} (an unknown fix).
+
+\section{The objects of a run}
+
+The \code{Engine} constructor creates, in the order of the Fortran initialisation:
+\begin{enumerate}
+\item \code{Context} (\file{context.py}): the flags (model codes, switches), the run
+  constants and the selected fixes. Everything below holds a reference to it.
+\item the structure-function model: \code{StructureFunctions2012}
+  (\file{models/sf2012.py}), or the model returned by the \code{model\_factory}
+  (chapter~\ref{ch:models});
+\item \code{InternalRC} (\file{rc/internal\_rc.py}): Kukhto--Shumeiko internal RC. It owns
+  the kinematics of the current point (\code{point}) and the results table
+  (\code{results}, rows 1--499 for the points, row 500 as scratch for the external-RC calls,
+  as in the Fortran);
+\item \code{ExternalRC} (\file{rc/external\_rc.py}): the external correction, which calls
+  back the internal RC at shifted energies;
+\item a \code{TargetIntegration} (\file{target/integration.py}): the radiator model of the
+  chosen geometry and the vertex averaging.
+\end{enumerate}
+The model codes of the 2012 Fortran (\fort{IPOL}, \fort{SFchoice}, \ldots) are still the
+language between the configuration and the physics code: \file{io/config.py} translates the
+typed settings into them (\code{legacy\_sf\_choice()} etc.), and with a legacy control file
+the raw codes are used unchanged.
+
+\section{One point}
+
+\begin{plaincode}[basicstyle=\ttfamily\scriptsize]
+Engine.compute(KinematicPoint(E, E', theta, x_cut, phi))
+  |- InternalRC.point <- kinematics                         (rcslacpol.f, loop over points)
+  |- TargetIntegration.integrate(n)                         (INTxxx)
+  |    |- internal_at_point(n): InternalRC.sigma_radiated    (SIGMAR at the point, row n)
+  |    |     Born (model: inelastic_structure_functions), delta_VR,
+  |    |     elastic / quasi-elastic tails (elastic_structure_functions),
+  |    |     inelastic tail (2-D integral over the model, adaptive Simpson)
+  |    |- for each vertex: radiator model -> t_before, t_after
+  |    |     fully_radiated(t_b, t_a)                         (RADCROSS)
+  |    |       ExternalRC: fold sigma_int(E_s, E_p) with the energy-loss spectra
+  |    |       (calls SIGMAR again at shifted energies, scratch row 500)
+  |    |- average over vertices -> results row n
+  |- f_rc, A_rc, deltas, status -> io.results.PointResult
+\end{plaincode}
+
+\begin{rcwarn}[Points depend on their predecessors]\label{sec:order}
+As in the Fortran, state carries over from one point to the next: tables are read on
+first use, some routines keep values of the previous call (documented as SAVEd attributes),
+and the E142/E143/E155 integrations keep the spectrometer of the previous point outside
+their angle windows (B38). Results therefore depend on the order of the points. Do not
+distribute the points of one \code{Engine} over threads or processes; use one
+\code{Engine} per process.
+\end{rcwarn}
+
+\section{Where the physics is}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.44\linewidth}X@{}}
+\toprule
+\textsf{\bfseries Quantity} & \textsf{\bfseries Function}\\
+\midrule
+everything internal at one point & \code{InternalRC.sigma\_radiated} (\fort{SIGMAR})\\
+Born cross sections & \code{InternalRC.born\_cross\_section}\\
+$\delta_{VR}$ (vertex, vacuum polarization) & \code{InternalRC.vertex\_correction}\\
+elastic, quasi-elastic tails & \code{InternalRC.elastic\_tail}\\
+inelastic tail & \code{InternalRC.inelastic\_tail} (exact), \code{inelastic\_tail\_peaking}\\
+energy-loss spectrum, depolarization & \code{rc.eloss.energy\_loss\_probability}, \code{bremsstrahlung\_depolarization}\\
+external convolution & \code{ExternalRC} (\file{rc/external\_rc.py})\\
+$t_b$, $t_a$ & \code{RadiatorE143/E155/EG1.radiation\_lengths} (\file{target/radiators.py})\\
+$F_1,F_2$ & \code{StructureFunctions2012.unpolarized\_F1F2}\\
+$g_1,g_2,A_1,A_2$ & \code{polarized\_g1g2}, \code{dis\_g1g2}, \code{dis\_A1}\\
+deuteron & \code{deuteron\_structure\_functions}, \code{smeared\_nucleon}\\
+form factors, Pauli suppression & \code{elastic\_structure\_functions}, \code{models.form\_factors}, \code{pauli\_suppression}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The \emph{Physics manual} gives the equations; the docstring of each function cites the
+equation of the paper it implements.
+
+\section{Speed}\label{sec:speed}
+
+Almost all of the time goes into the integrands of the radiative tails, which call the
+structure-function model several hundred thousand times per point. The Python takes about
+13 to 25 times as long as the C++ for the same run (40 times with the full external
+integration, 4 times for the deuteron); the User manual has a table of times. Profiling with
+\code{python -m cProfile -s tottime -m rcslacpol run.toml} shows where the time goes. In
+version 0.2.0, for one proton point in the resonance region (EG1b, peaking approximations),
+it was:
+\begin{center}\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Function (including what it calls) & Share of the time\\\midrule
+structure-function model, \code{inelastic\_structure\_functions} & 64\,\%\\
+\quad of which \code{ChristyBosted09.resmod507} (resonance fit) & 52\,\%\\
+\quad\quad of which the \code{fmath.pow} wrapper (5 to 17 million calls per point) & 9\,\%\\
+elastic-tail integrands (kernel, form factors, elastic peak) & 29\,\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+Version 0.2.1 removes three of these costs; these three changes keep every number bit
+for bit:
+\begin{itemize}
+\item \code{resmod507} calls \code{\_resmod507} with \code{math.pow}, \code{math.exp} and
+  \code{math.log}; if one of them raises \code{ValueError} or \code{OverflowError}, it calls
+  it again with the \code{fmath} versions. The two evaluations perform the same operations
+  in the same order, so the result is always that of the \code{fmath} version.
+\item \code{christy507} keeps its last 128 results in a dictionary keyed by $(W^2,Q^2)$
+  (positive arguments only, so that $+0$ and $-0$ cannot share a key). The neutron is
+  computed as twice the deuteron fit minus the proton fit at the same point, and the
+  $g_2^{WW}$ integral of \code{dis\_g1g2} evaluates the proton and then the neutron on the
+  same grid in $x$; 25 to 48\,\% of the calls repeat a recent point.
+\item \code{unpolarized\_F1F2} keeps its last 128 results, keyed by all its arguments and
+  the model choice (13 to 23\,\% of the calls repeat). This is exact because the result does
+  not depend on the saved \code{last\_R}: \code{ChristyBosted09.inelastic\_F1F2} overwrites
+  its \code{rc} argument on every path that \code{unpolarized\_F1F2} can reach. A hit also
+  restores \code{last\_R}.
+\end{itemize}
+The calculation itself is in \code{\_christy507} and \code{\_unpolarized\_F1F2}. A subclass that
+overrides \code{unpolarized\_F1F2} replaces the cache with its own method, so a user model is
+never served old values. The changes were checked as refactorings
+(section~\ref{sec:bitid}). In addition, every field of every result was compared with
+\code{repr} (exact for floats) on several runs, and was identical. The gain is a factor of
+1.3 to 1.4 in computing time; it is smaller than the share of the resonance fit suggests,
+because the profile of version 0.2.1 is flat: the elastic-tail kernel
+(\code{set\_integration\_variables}, \code{radiative\_kernel}, the form factors) takes about
+40\,\%, the resonance fit about 30\,\%, and the rest is spread over many short functions.
+What remains is the cost of the interpreter itself.
+
+Version 0.2.1 also corrects two places where the Python did not compute what the Fortran
+and the C++ compute: Fortran integer powers are now products (\code{fmath.sq},
+\code{ipow3}\ldots; \code{x ** n} calls \code{pow}) and the Gamma function of the old
+external code is the C library's (\code{fmath.tgamma}). These two changes alter the last
+bits of some results, deliberately: with them the Python reproduces the C++ in every
+regression case (chapter~\ref{ch:testing}).
+
+Two remedies keep the numbers unchanged:
+\begin{itemize}
+\item run independent runs in parallel processes (one run per kinematic setting, target
+  configuration or systematic variation), as \file{examples/run\_systematics.py} does;
+\item use the faster settings for exploratory work (peaking approximations, fixed
+  radiators, the central vertex only) and the full settings for the final numbers.
+\end{itemize}
+Vectorising the integrators would change the order of evaluation and therefore the
+numbers at the level of the integration tolerance; it is a different program and needs its
+own validation (Translation guide, chapter on numerics).

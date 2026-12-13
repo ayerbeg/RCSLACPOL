@@ -1,0 +1,158 @@
+\chapter{Kinematics and observables}
+\label{ch:kinematics}
+
+\section{Variables}
+An electron of energy $E$ scatters to energy $E'$ at angle $\theta$ off a target at rest.
+With $M$ the nucleon mass ($0.938272$~GeV in the code, also for nuclear targets; per-nucleon
+variables throughout),
+\begin{gather}
+\nu = E-E',\qquad Q^2 = 4EE'\sin^2\tfrac{\theta}{2},\qquad x=\frac{Q^2}{2M\nu},\qquad
+y=\frac{\nu}{E},\qquad W^2 = M^2+2M\nu-Q^2,\\
+\gamma^2 = \frac{4M^2x^2}{Q^2}=\frac{Q^2}{\nu^2},\qquad
+\tau=\frac{1}{\gamma^2}\ \ (\text{in the $g_2$ code}),\qquad
+\varepsilon=\Bigl[1+2\bigl(1+\nu^2/Q^2\bigr)\tan^2\tfrac{\theta}{2}\Bigr]^{-1}.
+\end{gather}
+The electron mass is kept in the internal radiative correction (it regulates the collinear
+logarithms) and neglected elsewhere. The code also accepts muons (lepton mass
+$m_\mu$), a remnant of the SMC use of the K\&S formalism.
+
+\section{Structure functions and asymmetries}
+The models provide, per nucleus, the unpolarized $F_1, F_2$ and the spin structure
+functions $g_1, g_2$, or equivalently $F_2$, $R=\sigma_L/\sigma_T$ and the virtual-photon
+asymmetries $A_1, A_2$:
+\begin{gather}
+F_1 = \frac{(1+\gamma^2)F_2}{2x(1+R)},\qquad
+R = \frac{F_2}{2xF_1}(1+\gamma^2)-1, \label{eq:F1R}\\
+g_1=\frac{F_1}{1+\gamma^2}\left(A_1+\gamma A_2\right),\qquad
+g_2=\frac{F_1}{1+\gamma^2}\left(\frac{A_2}{\gamma}-A_1\right), \label{eq:g1g2}\\
+A_1=\frac{g_1-\gamma^2 g_2}{F_1},\qquad A_2 = \frac{\gamma\,(g_1+g_2)}{F_1}.
+\end{gather}
+Positivity bounds $|A_1|\le 1$, $|A_2|\le\sqrt{R(1+A_1)/2}$ (Soffer); the code uses the
+latter as one of its $g_2$ options and clips $|A_2|\le\sqrt{R+\delta R}$ in DIS
+(section~\ref{sec:g2}).
+
+The internal radiative correction is written in terms of the hadronic structure functions
+of Kukhto and Shumeiko~\cite{KukhtoShumeiko:1983},
+\begin{equation}
+W_1=\frac{F_1}{M},\qquad W_2=\frac{F_2}{\nu},\qquad
+G_1=\frac{g_1}{M^2\nu},\qquad G_2=\frac{g_2}{M\nu^2}
+\qquad[\mathrm{GeV}^{-1}, \mathrm{GeV}^{-3}],
+\label{eq:WG}
+\end{equation}
+which is what a model returns to the RC code (\code{inelastic\_structure\_functions}).
+
+\section{Cross sections}
+\label{sec:xsec}
+In terms of these structure functions the Born cross sections are, for an ultra-relativistic
+electron (lepton mass neglected), per unit solid angle and scattered energy:
+\begin{gather}
+\frac{\dd^2\sigma}{\dd\Omega\,\dd E'} = \sigma_\mathrm{Mott}\left[\frac{F_2}{\nu}
+ + \frac{2F_1}{M}\tan^2\frac{\theta}{2}\right],\qquad
+\sigma_\mathrm{Mott}=\frac{4\alpha^2E'^2\cos^2(\theta/2)}{Q^4},
+\label{eq:unpolxs}\\[4pt]
+\Delta\sigma_\parallel\equiv\frac{\dd^2\sigma^{\downarrow\Uparrow}}{\dd\Omega\,\dd E'}
+ -\frac{\dd^2\sigma^{\uparrow\Uparrow}}{\dd\Omega\,\dd E'}
+ = \frac{4\alpha^2E'}{MQ^2E\nu}\Bigl[(E+E'\cos\theta)\,g_1-2Mx\,g_2\Bigr],
+\label{eq:dsigpar}\\[4pt]
+\Delta\sigma_\perp\equiv\frac{\dd^2\sigma^{\downarrow\Rightarrow}}{\dd\Omega\,\dd E'}
+ -\frac{\dd^2\sigma^{\uparrow\Rightarrow}}{\dd\Omega\,\dd E'}
+ = \frac{4\alpha^2E'^2}{MQ^2E\nu}\,\sin\theta\Bigl[g_1+\frac{2E}{\nu}\,g_2\Bigr].
+\label{eq:dsigperp}
+\end{gather}
+The arrows give the electron helicity ($\uparrow$: spin along the beam momentum) and the
+target spin ($\Uparrow$: along the beam; $\Rightarrow$: perpendicular to the beam, in the
+scattering plane, on the side of the scattered electron). In the notation of
+Eq.~\eqref{eq:asym}, $\sigma^\unp$ is Eq.~\eqref{eq:unpolxs} and
+$\sigma^\pol=\Delta\sigma/2$. We have checked numerically that the covariant Born cross
+section of the code, section~\ref{sec:born}, reduces to Eqs.~\eqref{eq:unpolxs}--\eqref{eq:dsigperp}
+for $m\to0$ (to $10^{-5}$ or better for E143, E155 and EG1 kinematics).
+
+Equations~\eqref{eq:dsigpar} and~\eqref{eq:dsigperp} show the roles of $g_1$ and $g_2$.
+With the target spin along the beam, $g_2$ enters with the factor $2Mx/(E+E'\cos\theta)$,
+small at high energies. With the spin perpendicular to the beam, $g_1$ and $g_2$ enter with
+comparable weights, but the whole difference is suppressed by $\sin\theta$. A transverse
+asymmetry is therefore small, of order $\theta$ times a longitudinal one.
+
+\section{Measured asymmetries and the virtual-photon asymmetries}
+\label{sec:depol}
+The asymmetries $A_\parallel=\Delta\sigma_\parallel/(2\sigma)$ and
+$A_\perp=\Delta\sigma_\perp/(2\sigma)$ are related to $A_1$ and $A_2$ by kinematic factors
+(E143~\cite{E143:1998}, Eq.~3):
+\begin{gather}
+A_\parallel = D\,(A_1+\eta A_2),\qquad A_\perp = d\,(A_2-\zeta A_1),
+\label{eq:apar}\\
+D=\frac{1-\varepsilon E'/E}{1+\varepsilon R},\quad
+\eta=\frac{\varepsilon\sqrt{Q^2}}{E-\varepsilon E'},\quad
+d=D\sqrt{\frac{2\varepsilon}{1+\varepsilon}},\quad
+\zeta=\eta\,\frac{1+\varepsilon}{2\varepsilon}.
+\nonumber
+\end{gather}
+$D$ is the \emph{depolarization factor}, the fraction of the electron polarization carried
+by the virtual photon. It is large at high $y$ and small at low $y$, where also the
+radiative correction is small (chapter~\ref{ch:corrections}). Typical values, computed with
+$R=0.2$:
+\begin{center}\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Kinematics & $x$ & $Q^2$ (GeV$^2$) & $y$ & $D$ & $\eta$ & $d$ & $\zeta$\\
+\midrule
+$E=29$~GeV, $\theta=5.5^\circ$, $E'=4$~GeV & 0.023 & 1.07 & 0.86 & 0.91 & 0.010 & 0.60 & 0.024\\
+$E=29$~GeV, $\theta=5.5^\circ$, $E'=12$~GeV & 0.100 & 3.20 & 0.59 & 0.62 & 0.061 & 0.57 & 0.074\\
+$E=29$~GeV, $\theta=5.5^\circ$, $E'=20$~GeV & 0.316 & 5.34 & 0.31 & 0.30 & 0.21 & 0.30 & 0.22\\
+$E=2.3$~GeV, $\theta=20^\circ$, $W=1.5$~GeV & 0.217 & 0.38 & 0.41 & 0.43 & 0.44 & 0.41 & 0.48\\
+\bottomrule
+\end{tabular}
+\end{center}
+At high energy $\eta$ is small and $A_\parallel\approx DA_1$; at low energy and large angle,
+as in the resonance region at JLab, $A_2$ contributes significantly to $A_\parallel$.
+That is why the $g_2$ (or $A_2$) model matters for the radiative correction of a
+longitudinal measurement, too.
+
+\section{Spin vectors}
+\label{sec:spin}
+The calculation is covariant. In the laboratory frame ($z$ along the beam, scattering plane
+$y$--$z$, metric $(+,+,+,-)$ so that $q\cdot q=Q^2$) the code uses
+\begin{gather}
+k_1=(0,0,E,E),\quad k_2=(0,\;E'\sin\theta,\;E'\cos\theta,\;E'),\quad p_1=(0,0,0,M),\\
+\xi = \frac{P_\ell}{m}\,k_1 ,\qquad
+\eta = P_t\,(\sin\theta_s\cos\phi_s,\ \sin\theta_s\sin\phi_s,\ \cos\theta_s,\ 0),
+\end{gather}
+with the lepton polarization 4-vector $\xi$ in the ultra-relativistic limit ($P_\ell$ the
+signed helicity) and the target spin $\eta$ at polar angle $\theta_s$: $0$ for a
+longitudinal target (\key{LONG}), $90^\circ$ in the scattering plane for a transverse one
+(\key{TRAN}), any direction for \key{ARBI}.
+
+\paragraph{Sign convention} The code sets $P_\ell=-1$ and $P_t=+1$: it computes the
+configuration with the electron spin opposite to the beam momentum and the target spin
+along the beam ($\downarrow\Uparrow$), or along $+y$, towards the scattered electron, for a
+transverse target ($\downarrow\Rightarrow$). The polarized part of the cross section it
+reports is therefore $\sigma^\pol=\Delta\sigma/2$ of Eqs.~\eqref{eq:dsigpar}
+and~\eqref{eq:dsigperp}, positive for positive $g_1$. The asymmetries have the sign of
+E143, Eq.~\eqref{eq:apar}.
+
+The invariants used below are
+\begin{gather}
+S = 2k_1\!\cdot p_1 = 2ME,\quad X = 2k_2\!\cdot p_1=2ME',\quad Q^2 = -(k_1-k_2)^2,\\
+S_x = S-X=2M\nu,\quad \lambda_S = S^2-4m^2M^2,\quad \lambda_m = Q^4+4m^2Q^2,\quad
+L_m = \frac{1}{\sqrt{\lambda_m}}\ln\frac{\sqrt{\lambda_m}+Q^2}{\sqrt{\lambda_m}-Q^2}.
+\end{gather}
+
+\section{The Born cross section}
+\label{sec:born}
+With $\sigma^\unp$ and $\sigma^\pol$ as in Eq.~\eqref{eq:asym}, the code evaluates
+(\code{born\_cross\_section}, K\&S notation)
+\begin{align}
+\sigma^\unp_0 &= \frac{2\alpha^2}{\sqrt{\lambda_S}\,Q^4}
+\left[\,2MW_1\,(Q^2-2m^2) + \frac{W_2}{M}\,(SX-M^2Q^2)\right], \label{eq:bornu}\\
+\sigma^\pol_0 &= \frac{2\alpha^2}{\sqrt{\lambda_S}\,Q^4}\;4m
+\Bigl[M^2G_1\bigl((q\cdot\xi)(q\cdot\eta)-Q^2\,\xi\cdot\eta\bigr)
+- Q^2G_2\bigl((p_1\!\cdot\xi)(q\cdot\eta)-(p_1\!\cdot q)\,\xi\cdot\eta\bigr)\Bigr].
+\label{eq:bornp}
+\end{align}
+These are $\dd^2\sigma/(\dd\Omega\,\dd E')$ divided by $E'$, in GeV$^{-4}$; the code
+multiplies by $E'(\hbar c)^2\cdot 10^3$ to obtain nb/(sr\,GeV). For $m\to0$,
+Eq.~\eqref{eq:bornu} is the familiar
+$\sigma_\mathrm{Mott}[W_2+2W_1\tan^2(\theta/2)]$. Below the pion threshold
+($W^2<(M+m_\pi)^2$ for NH$_3$, $W^2<1.1$~GeV$^2$ for nuclear targets, where Fermi motion
+lowers the threshold) the Born cross section and the inelastic tail are set to zero (a change
+by S.~Kuhn; not for ND$_3$, \bugref{B30}).

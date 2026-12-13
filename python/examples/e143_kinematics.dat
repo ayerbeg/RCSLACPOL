@@ -1,0 +1,10 @@
+# E_GeV   Eprime_GeV   theta_deg
+# Kinematics table: the first comment line must contain only column names.
+# Spectrometer at 4.5 deg
+  9.7     3.0          4.5
+  9.7     5.0          4.5
+  9.7     7.0          4.5
+# Spectrometer at 7 deg
+  9.7     3.0          7.0
+  9.7     5.0          7.0
+  9.7     7.0          7.0
