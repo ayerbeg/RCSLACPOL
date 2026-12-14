@@ -1,10 +1,19 @@
+/*
+ * test_christy_bosted09.cpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // Unit validation of ChristyBosted09 (F1F209.f, f1f209_dr.f) against the Fortran oracle.
 #include <cstdio>
 #include <string>
 
 #include "compare.hpp"
 #include "oracle.hpp"
-#include "models/christy_bosted09.hpp"
+#include "rcslacpol/models/christy_bosted09.hpp"
 
 using rcslacpol::models::ChristyBosted09;
 

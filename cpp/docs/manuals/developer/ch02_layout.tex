@@ -3,8 +3,21 @@
 
 \section{Directories}
 
-All sources are in \file{cpp/}: the executable's \file{main.cpp} at the top, one folder per
-module, headers next to their sources. The Fortran file or routine each part comes from is
+All sources are in \file{cpp/}: the executable's \file{main.cpp} at the top, the headers in
+\file{include\slash rcslacpol\slash <module>\slash } and the sources in \file{src\slash <module>\slash }, with the same module
+folders in both:
+\begin{plaincode}
+cpp/
+  CMakeLists.txt  README.md  main.cpp
+  include/rcslacpol/   core/ driver/ io/ models/ numerics/ rc/ target/    (*.hpp)
+  src/                 core/ driver/ io/ models/ numerics/ rc/ target/    (*.cpp)
+  data/  docs/  examples/  tests/  third_party/
+\end{plaincode}
+Code includes a header with its path below \file{include\slash }, for example
+\code{\#include "rcslacpol\slash rc\slash internal\_rc.hpp"}. Two files are private to the source that
+uses them and stay next to it in \file{src\slash models\slash }: \file{sf2012\_yoni\_tables.hpp} and
+\file{christy\_bosted09\_tables.inc}. The table lists the files by module (\file{name.*}
+stands for the header and the source); the Fortran file or routine each part comes from is
 given in parentheses.
 
 {\small
@@ -85,7 +98,7 @@ CMake builds
 \item the tool \code{compare\_results} and the regression tests (chapter~\ref{ch:testing}).
 \end{itemize}
 Headers are included with their directory, relative to the top of the source tree
-(\code{\#include "rc/internal\_rc.hpp"}). The configuration options are CMake cache
+(\code{\#include "include/rcslacpol/rc/internal\_rc.hpp"}). The configuration options are CMake cache
 variables, set with \code{-D} at the first \code{cmake} call:
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X@{}}
@@ -134,7 +147,7 @@ The compile options matter for reproducibility:
 \end{enumerate}
 The current directory comes before the compiled-in paths so that an old working directory
 with its own tables (as the original program required) keeps working. The logic is in
-\code{default\_data\_dir()} in \file{driver/program.cpp}; the directory actually used is
+\code{default\_data\_dir()} in \file{src\slash driver\slash program.cpp}; the directory actually used is
 recorded in the comment line \code{\# tables} of \file{run\_info.toml}.
 
 \section{Using the library from another project}

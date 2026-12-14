@@ -21,7 +21,7 @@ explains why it looks the way it does.
 
 \section{Modules}
 
-The code is organised in modules, one directory each, with headers next to their sources:
+The code is organised in modules, one directory each, present both in \file{include\slash rcslacpol\slash } (headers) and in \file{src\slash } (sources):
 \begin{center}\small
 \begin{tabular}{@{}>{\raggedright}p{0.13\linewidth}>{\raggedright}p{0.33\linewidth}>{\raggedright\arraybackslash}p{0.46\linewidth}@{}}
 \toprule
@@ -44,7 +44,7 @@ Every piece of state that the Fortran keeps in a COMMON block or in a static loc
 variable has an owner in the C++:
 \begin{itemize}
 \item The switches, model codes and run constants are in one object of type
-  \code{Context} (\file{core/context.hpp}), created by the driver and passed by reference
+  \code{Context} (\file{include\slash rcslacpol\slash core\slash context.hpp}), created by the driver and passed by reference
   to the model, to the internal and external corrections and to the target integration.
   \code{Context} has three parts: \code{Flags} (the control-file switches),
   \code{RunConstants} (masses, $\alpha/\pi$, the pion threshold, the integration
@@ -130,7 +130,7 @@ comment of the variable or argument.
 \section{Physical constants}
 
 The constants of the Fortran (\file{radcon.inc}) are kept with their original values in
-\file{core/constants.hpp}, even where they are rounded or dated: $\pi$ = 3.141592654,
+\file{include\slash rcslacpol\slash core\slash constants.hpp}, even where they are rounded or dated: $\pi$ = 3.141592654,
 $\alpha$ = 0.00729735, the ``nucleon'' mass is the proton mass 0.938272\,GeV, the
 $\tau$ mass is 1.7841\,GeV. Several model routines use their own values (for example
 $M = 0.939$\,GeV in the asymmetry routines, 0.93827\,GeV in the $A_1$ fit,
@@ -170,7 +170,7 @@ file setting \key{fixes.enable}); chapter~\ref{ch:fixes} lists them.
 
 \section{Arithmetic helpers}\label{sec:fc}
 
-Four helpers in \file{core/fortran\_compat.hpp} (namespace \code{fc}) reproduce gfortran's
+Four helpers in \file{include\slash rcslacpol\slash core\slash fortran\_compat.hpp} (namespace \code{fc}) reproduce gfortran's
 order of floating-point operations: \code{ipow<n>} (integer power by gfortran's
 multiplication chain), \code{powi\_rt} (integer power with a run-time exponent),
 \code{pow\_simd2} (the vectorised \code{pow} of one loop) and \code{cos\_atan\_gfortran}

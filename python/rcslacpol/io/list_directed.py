@@ -1,3 +1,11 @@
+# list_directed.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Minimal emulation of Fortran list-directed input, ``READ(unit,*) v1,...,vn``.
 
 Semantics reproduced: values are separated by blanks, tabs or commas; a READ starts at the

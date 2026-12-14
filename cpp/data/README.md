@@ -1,7 +1,7 @@
 # Model tables
 
 These files are read at run time by the structure-function models of the 2012 configuration
-(`models/sf2012*.cpp`, `models/allm07.cpp`). They are plain text and are read once, at the
+(`src/models/sf2012*.cpp`, `src/models/allm07.cpp`). They are plain text and are read once, at the
 first point that needs them. The program looks for them in the directory given by
 `run.data_dir` in the run file, then in `$RCSLACPOL_DATA`, then in the working directory (if
 it contains `F2ALLM07.inp1`), then in this directory (the path is compiled into the

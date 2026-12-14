@@ -1,3 +1,15 @@
+# sf2012.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: newSFs.f, DSFs.f, Yoni.f, sek_me.f (Fortran RCSLACPOL, 2012 version)
+#                  L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen
+#                  S. E. Kuhn (smearing after W. Melnitchouk and Y. Kahn);
+#                  A1 fit: D. Teama, N. Guler, S. E. Kuhn
+#                  through the C++ translation (src/models/sf2012.cpp, sf2012_deuteron.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """The 2012 RCSLACPOL structure-function model set (S.E. Kuhn et al.).
 
 What the model is

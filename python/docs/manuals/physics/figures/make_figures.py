@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# make_figures.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Figures of the Physics manual, computed with the Python RCSLACPOL (matplotlib).
 
 Reads the result tables of the two runs of this directory and writes

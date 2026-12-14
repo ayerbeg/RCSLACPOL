@@ -1,3 +1,12 @@
+/*
+ * oracle.hpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // extern "C" declarations of Fortran oracle routines (gfortran: lower case + '_',
 // all arguments by reference, LOGICAL = int32, CHARACTER*n adds hidden length args
 // (size_t) at the end of the argument list).

@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# run_legacy_cases.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Regression test against the Fortran: runs the Python program on the legacy control files
 of the Fortran reference package and compares test.out / test.top / test.out.high with the
 outputs of the original 2012 Fortran (legacy_reference/).

@@ -1,3 +1,11 @@
+# test_oracle_christy_bosted09.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Christy-Bosted 2009 (F1F209.f and f1f209_dr.f) against the Fortran routines."""
 import ctypes as C
 import unittest

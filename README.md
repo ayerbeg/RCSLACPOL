@@ -47,8 +47,8 @@ Every folder has its own README with a quick start.
   - R1998: E143, Phys. Lett. B 452 (1999) 194.
 
   The complete list of references is in the manuals.
-- **Packaging, translations, validation and manuals (2026):** C. Ayerbe, with Claude Code
-  (Anthropic).
+- **Packaging, translations, validation and manuals (2026):** Carlos Ayerbe Gayoso
+  (gayoso@jlab.org), with Claude (Anthropic).
 - **Third-party:** `cpp/third_party/` contains toml++ (M. Gillard, MIT licence).
 
 The original code was distributed without a licence statement, and none is added here.

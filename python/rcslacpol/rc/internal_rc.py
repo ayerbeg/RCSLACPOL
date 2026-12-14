@@ -1,3 +1,13 @@
+# internal_rc.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: sigmarNEW.f (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/rc/internal_rc.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Internal radiative correction to inclusive polarized and unpolarized lepton-nucleon
 (nucleus) scattering, after Kukhto & Shumeiko, Nucl. Phys. B219, 412 (1983) ("K&S").
 Port of sigmarNEW.f (L. Stuart 1993-97, 2012 version).

@@ -1,3 +1,13 @@
+# integration.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: rcslacpol.f, inte143.f, inte155.f, integ1.f, integ1b.f (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/target/target_integration.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Fully radiated cross section of one kinematic point, averaged over the target: the INTxxx
 routines and RADCROSS of the Fortran.
 

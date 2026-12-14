@@ -14,7 +14,8 @@ endif()
 set(CMAKE_CXX_FLAGS_RELEASE "-O2")
 add_compile_options(-Wall -Wextra -Wno-unused-parameter -ffp-contract=off)
 
-# Source layout: main.cpp at the top; one folder per module, headers next to sources.
+# Source layout: main.cpp at the top; headers in include/rcslacpol/<module>/, sources in
+# src/<module>/ (with the two table files private to one source).  Modules:
 #   core/      constants, shared run state (Context), gfortran-arithmetic helpers
 #   models/    structure functions, form factors, asymmetries (2012 model set)
 #   rc/        internal (Kukhto-Shumeiko) and external (Tsai) radiative corrections
@@ -23,17 +24,18 @@ add_compile_options(-Wall -Wextra -Wno-unused-parameter -ffp-contract=off)
 #   io/        run-file / control-file / kinematics input, result writers (+ ROOT writer)
 #   driver/    per-point calculation (Engine) and the run loop (program)
 set(RCSLACPOL_SOURCES
-    models/allm07.cpp models/christy_bosted09.cpp models/form_factors.cpp models/r1998.cpp
-    models/sf2012.cpp models/sf2012_deuteron.cpp
-    rc/eloss.cpp rc/external_rc.cpp rc/internal_rc.cpp
-    target/radiator_e143.cpp target/radiator_e155.cpp target/radiator_eg1.cpp target/target_integration.cpp
-    io/fortran_format.cpp io/list_directed.cpp io/run_config.cpp io/run_file.cpp io/legacy_control_file.cpp
-    io/kinematics.cpp io/writers.cpp
-    driver/engine.cpp driver/program.cpp)
+    src/models/allm07.cpp src/models/christy_bosted09.cpp src/models/form_factors.cpp src/models/r1998.cpp
+    src/models/sf2012.cpp src/models/sf2012_deuteron.cpp
+    src/rc/eloss.cpp src/rc/external_rc.cpp src/rc/internal_rc.cpp
+    src/target/radiator_e143.cpp src/target/radiator_e155.cpp src/target/radiator_eg1.cpp
+    src/target/target_integration.cpp
+    src/io/fortran_format.cpp src/io/list_directed.cpp src/io/run_config.cpp src/io/run_file.cpp
+    src/io/legacy_control_file.cpp src/io/kinematics.cpp src/io/writers.cpp
+    src/driver/engine.cpp src/driver/program.cpp)
 add_library(rcslacpol STATIC ${RCSLACPOL_SOURCES})
-target_include_directories(rcslacpol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-# toml++ (header-only, MIT, vendored): used only by io/run_file.cpp
-set_source_files_properties(io/run_file.cpp PROPERTIES
+target_include_directories(rcslacpol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# toml++ (header-only, MIT, vendored): used only by src/io/run_file.cpp
+set_source_files_properties(src/io/run_file.cpp PROPERTIES
     INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/tomlplusplus)
 
 # Reproduce gfortran's use of glibc libmvec (vectorised pow in RESMODD) bit-for-bit.
@@ -56,13 +58,13 @@ target_link_libraries(rcslacpol_cpp PRIVATE rcslacpol)
 include(GNUInstallDirs)
 set(RCSLACPOL_DATA "${CMAKE_CURRENT_SOURCE_DIR}/data" CACHE PATH "Directory with the model tables")
 set(RCSLACPOL_INSTALL_DATA "${CMAKE_INSTALL_FULL_DATADIR}/rcslacpol/data")
-set_property(SOURCE driver/program.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+set_property(SOURCE src/driver/program.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              RCSLACPOL_SOURCE_DATA_DIR="${RCSLACPOL_DATA}" RCSLACPOL_INSTALL_DATA_DIR="${RCSLACPOL_INSTALL_DATA}")
 install(TARGETS rcslacpol_cpp RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY data/ DESTINATION ${CMAKE_INSTALL_DATADIR}/rcslacpol/data)
 
 # ---------------------------------------------------------------------------
-# Optional ROOT output (results.root with tree and plots, rc_plots.pdf): io/root_writer.cpp
+# Optional ROOT output (results.root with tree and plots, rc_plots.pdf): src/io/root_writer.cpp
 # is compiled into its own library only when ROOT is found, so the rest builds without ROOT.
 # ---------------------------------------------------------------------------
 option(RCSLACPOL_WITH_ROOT "Build the ROOT output (results.root, rc_plots.pdf) if ROOT is found" ON)
@@ -73,7 +75,7 @@ if(RCSLACPOL_WITH_ROOT)
   find_package(ROOT QUIET COMPONENTS RIO Tree Hist Gpad Graf)
   if(ROOT_FOUND)
     message(STATUS "ROOT ${ROOT_VERSION} found: building the ROOT output")
-    add_library(rcslacpol_root STATIC io/root_writer.cpp)
+    add_library(rcslacpol_root STATIC src/io/root_writer.cpp)
     target_link_libraries(rcslacpol_root PUBLIC rcslacpol PRIVATE ROOT::Core ROOT::RIO ROOT::Tree ROOT::Hist
                           ROOT::Gpad ROOT::Graf)
     target_compile_definitions(rcslacpol PUBLIC RCSLACPOL_HAS_ROOT=1)

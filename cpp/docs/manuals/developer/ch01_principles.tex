@@ -40,16 +40,16 @@ where its history explains a choice.
 
 \section{Reading the code: where to start}
 \begin{enumerate}
-\item \file{driver/program.cpp}, function \code{run()}: what happens from the command line
+\item \file{src\slash driver\slash program.cpp}, function \code{run()}: what happens from the command line
   to the output files (chapter~\ref{ch:flow}).
-\item \file{driver/engine.cpp}, \code{Engine::compute()}: one kinematic point, from the
+\item \file{src\slash driver\slash engine.cpp}, \code{Engine::compute()}: one kinematic point, from the
   input to the corrections.
-\item \file{rc/internal\_rc.hpp}: the internal correction; the header lists every function
+\item \file{include\slash rcslacpol\slash rc\slash internal\_rc.hpp}: the internal correction; the header lists every function
   with its role and the equation it implements.
-\item \file{models/structure\_function\_model.hpp}: the interface between the radiative
+\item \file{include\slash rcslacpol\slash models\slash structure\_function\_model.hpp}: the interface between the radiative
   correction and the hadronic physics, the place to plug in a model
   (chapter~\ref{ch:models}).
-\item \file{io/run\_file.cpp}: the table of all run-file settings with their help texts,
+\item \file{src\slash io\slash run\_file.cpp}: the table of all run-file settings with their help texts,
   the place to add a setting (chapter~\ref{ch:io}).
 \end{enumerate}
 The \emph{Physics manual} gives the formulas, and every function that implements one cites

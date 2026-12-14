@@ -152,13 +152,13 @@ Character variables (fixed length, blank padded) &
   Comparisons such as \code{TARG.EQ.'NH3'} on a 4-character variable compare with blanks
   appended; reproduced where it matters (control-file reader).\\
 \code{DATA} statements with large tables &
-  Converted once into C++ tables (\file{models/christy\_bosted09\_tables.inc},
-  \file{models/sf2012\_yoni\_tables.hpp}) by a conversion script that keeps each
+  Converted once into C++ tables (\file{src\slash models\slash christy\_bosted09\_tables.inc},
+  \file{src\slash models\slash sf2012\_yoni\_tables.hpp}) by a conversion script that keeps each
   constant's precision. The script is not part of the C++ suite.\\
 Formatted input and output &
   The output edit descriptors (\code{F}$w.d$, \code{E}$w.d$, \code{A}$w$) and the
-  list-directed input of gfortran are reproduced (\file{io/fortran\_format.cpp},
-  \file{io/list\_directed.cpp}), so that the legacy output files are byte-identical.\\
+  list-directed input of gfortran are reproduced (\file{src\slash io\slash fortran\_format.cpp},
+  \file{src\slash io\slash list\_directed.cpp}), so that the legacy output files are byte-identical.\\
 Argument type mismatch, uninitialised variables &
   Reproduced with the value that gfortran actually uses, found with the debugger and in
   the object code, and recorded as defects (\bugref{B20}, \bugref{B32}, \bugref{B38},

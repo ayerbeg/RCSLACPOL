@@ -1,3 +1,13 @@
+# external_rc.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: externnew.f, extern.f (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/rc/external_rc.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """External radiative correction: energy loss of the electron by bremsstrahlung in the target
 materials before and after the scattering.  Port of externnew.f (external_code = 2, nominal)
 and extern.f (external_code = 1).

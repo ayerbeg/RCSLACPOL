@@ -1,3 +1,13 @@
+# form_factors.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: newSFs.f (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/models/form_factors.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Elastic form factors of the 2012 model set (``newSFs.f``): nucleon, deuteron and 3He.
 
 They give the elastic radiative tails (coherent nuclear peak) and the quasi-elastic tail

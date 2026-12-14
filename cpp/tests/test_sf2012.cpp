@@ -1,3 +1,12 @@
+/*
+ * test_sf2012.cpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // Unit validation of StructureFunctions2012 (newSFs.f, DSFs.f, Yoni.f, sek_me.f) and of
 // the form factors against the Fortran oracle.  Runs in a fresh directory (Yoni.out is
 // opened with STATUS='NEW') with the validation overlay of the neutron A1 fit files
@@ -9,9 +18,9 @@
 
 #include "compare.hpp"
 #include "oracle.hpp"
-#include "core/context.hpp"
-#include "models/form_factors.hpp"
-#include "models/sf2012.hpp"
+#include "rcslacpol/core/context.hpp"
+#include "rcslacpol/models/form_factors.hpp"
+#include "rcslacpol/models/sf2012.hpp"
 
 using namespace rcslacpol;
 using models::StructureFunctions2012;

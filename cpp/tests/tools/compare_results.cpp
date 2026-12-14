@@ -1,3 +1,12 @@
+/*
+ * compare_results.cpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 /**
  * @file compare_results.cpp
  * @brief Compare two result tables of rcslacpol_cpp (results.txt) number by number.

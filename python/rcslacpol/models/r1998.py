@@ -1,3 +1,13 @@
+# r1998.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: r1998.f, rdcorr.f (Fortran RCSLACPOL, 2012 version)
+#                  (fit of the E143 Collaboration, Phys. Lett. B 452 (1999) 194)
+#                  through the C++ translation (src/models/r1998.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """R = sigma_L/sigma_T: the E143 world fit "R1998" and the deuteron correction of R.
 
 R1998 is a fit to the world measurements of R in DIS made by E143 with three

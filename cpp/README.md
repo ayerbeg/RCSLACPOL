@@ -59,13 +59,15 @@ original program, and `run_info.toml`, a complete re-runnable record of the run.
 
 | Path | Content |
 |---|---|
-| `main.cpp`, `driver/` | command line, run loop, calculation of one point |
-| `io/` | run file (TOML), legacy control file, kinematics input, output writers |
-| `models/` | structure functions, form factors, asymmetries |
-| `rc/` | internal and external radiative corrections |
-| `target/` | radiator geometries of the experiments, averaging over the vertex |
-| `numerics/` | integrators (adaptive Simpson, Runge–Kutta) |
-| `core/` | constants and shared run settings |
+| `main.cpp` | the executable (command line in `src/driver/`) |
+| `include/rcslacpol/`, `src/` | headers and sources, in the same module folders: |
+| &nbsp;&nbsp;`driver/` | run loop, calculation of one point |
+| &nbsp;&nbsp;`io/` | run file (TOML), legacy control file, kinematics input, output writers |
+| &nbsp;&nbsp;`models/` | structure functions, form factors, asymmetries |
+| &nbsp;&nbsp;`rc/` | internal and external radiative corrections |
+| &nbsp;&nbsp;`target/` | radiator geometries of the experiments, averaging over the vertex |
+| &nbsp;&nbsp;`numerics/` | integrators (adaptive Simpson, Runge–Kutta) |
+| &nbsp;&nbsp;`core/` | constants and shared run settings |
 | `data/` | model tables read at run time (see `data/README.md`) |
 | `examples/` | seven complete examples (see `examples/README.md`) |
 | `tests/` | regression cases with reference results; unit tests against the original Fortran (maintainers) |

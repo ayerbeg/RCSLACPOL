@@ -1,3 +1,11 @@
+# fmath.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Mathematical functions with the IEEE behaviour of Fortran and C.
 
 Python's ``math`` raises an exception where Fortran (and C) return NaN or infinity:

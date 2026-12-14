@@ -1,3 +1,13 @@
+# christy_bosted09.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version)
+#                  (M. E. Christy, P. E. Bosted)
+#                  through the C++ translation (src/models/christy_bosted09.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Christy-Bosted (2009) fits of inclusive inelastic and quasi-elastic F1, F2 for p, n, d and nuclei.
 
 Empirical fits to the inclusive electron cross sections in the resonance region and above

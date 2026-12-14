@@ -1,4 +1,12 @@
 #!/bin/bash
+# run_systematics.sh
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# C++ translation, version 0.2 (December 2026)
+#
+# New code of the C++ translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 # Example 6 -- systematic error of the radiative correction by model variation.
 #
 # Runs nominal.toml once with the nominal models and once per variation, then prints, for

@@ -1,4 +1,12 @@
 #!/bin/bash
+# build_oracle.sh
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 # Builds tests/oracle/build/liboracle.so: the routines of the original Fortran program
 # (2012 version), compiled as a shared library so that the Python tests can call each
 # Fortran routine through ctypes and compare it with its Python translation.

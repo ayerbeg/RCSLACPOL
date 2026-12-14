@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# run_toml_cases.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Regression test of the TOML input path: runs the program on the run files of
 toml_cases/ (the regression cases of the C++ translation: grids, fixed radiators,
 arbitrary spin direction, exact internal and full external RC, the selectable fixes,

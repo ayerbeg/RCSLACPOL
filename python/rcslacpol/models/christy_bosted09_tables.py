@@ -1,3 +1,13 @@
+# christy_bosted09_tables.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: F1F209.f (DATA statements) (Fortran RCSLACPOL, 2012 version)
+#                  (M. E. Christy, P. E. Bosted)
+#                  through the C++ translation (src/models/christy_bosted09_tables.inc)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Tables of the Christy-Bosted 2009 fits, from the DATA statements of ``F1F209.f``.
 
 Generated from the C++ translation (``christy_bosted09_tables.inc``), which was generated

@@ -1,11 +1,20 @@
+/*
+ * test_models_basic.cpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // Unit validation: R1998, DR1998, rdcorr, SIGMATOT_PARAM (ALLM 2007) vs Fortran oracle.
 #include <cstdio>
 #include <string>
 
 #include "compare.hpp"
 #include "oracle.hpp"
-#include "models/allm07.hpp"
-#include "models/r1998.hpp"
+#include "rcslacpol/models/allm07.hpp"
+#include "rcslacpol/models/r1998.hpp"
 
 using namespace rcslacpol::models;
 

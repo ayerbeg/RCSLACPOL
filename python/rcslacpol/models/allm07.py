@@ -1,3 +1,13 @@
+# allm07.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: f2allm.f (Fortran RCSLACPOL, 2012 version)
+#                  (D. Gabbert, L. De Nardo)
+#                  through the C++ translation (src/models/allm07.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """sigma_tot(gamma* p) and F2 of the proton: the ALLM functional form, 2007 refit.
 
 The ALLM parametrization (Abramowicz, Levin, Levy, Maor) of the total virtual-photon proton

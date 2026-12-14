@@ -1,3 +1,12 @@
+/*
+ * custom_A1_model.cpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 /**
  * @file custom_A1_model.cpp
  * @brief Example 7 (Developer manual, "Adding a model"): rcslacpol_cpp with a
@@ -10,10 +19,10 @@
 #include <memory>
 #include <string>
 
-#include "driver/program.hpp"
-#include "models/sf2012.hpp"
+#include "rcslacpol/driver/program.hpp"
+#include "rcslacpol/models/sf2012.hpp"
 #ifdef RCSLACPOL_HAS_ROOT
-#include "io/root_writer.hpp"
+#include "rcslacpol/io/root_writer.hpp"
 #endif
 
 namespace {

@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# run_systematics.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Example 6 -- systematic error of the radiative correction by model variation.
 
 Runs systematics_nominal.toml once with the nominal models and once per variation (``--set`` on the

@@ -1,3 +1,13 @@
+# radiators.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: inte143.f, rle155.f, rleg1.f, rleg1b.f (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/target/radiator_*.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Target radiator models: the material (in radiation lengths) that the electron crosses
 before (t_before) and after (t_after) the scattering vertex, for the polarized targets of
 SLAC E143, E155/E155x and JLab CLAS EG1a/EG1b.

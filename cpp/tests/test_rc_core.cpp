@@ -1,3 +1,12 @@
+/*
+ * test_rc_core.cpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // Unit/integration validation of the RC core against the Fortran oracle:
 //   numerics::adaptive_simpson vs QUADMO1        (util_opt3.f)
 //   numerics::RungeKuttaQuadrature vs ODEINT_EX1    (util_opt3.f)
@@ -16,13 +25,13 @@
 
 #include "compare.hpp"
 #include "oracle.hpp"
-#include "core/context.hpp"
-#include "models/sf2012.hpp"
-#include "numerics/runge_kutta.hpp"
-#include "numerics/adaptive_simpson.hpp"
-#include "rc/eloss.hpp"
-#include "rc/external_rc.hpp"
-#include "rc/internal_rc.hpp"
+#include "rcslacpol/core/context.hpp"
+#include "rcslacpol/models/sf2012.hpp"
+#include "rcslacpol/numerics/runge_kutta.hpp"
+#include "rcslacpol/numerics/adaptive_simpson.hpp"
+#include "rcslacpol/rc/eloss.hpp"
+#include "rcslacpol/rc/external_rc.hpp"
+#include "rcslacpol/rc/internal_rc.hpp"
 
 using namespace rcslacpol;
 

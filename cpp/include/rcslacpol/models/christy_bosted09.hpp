@@ -1,0 +1,92 @@
+/*
+ * christy_bosted09.hpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version)
+ *                  (M. E. Christy, P. E. Bosted)
+ * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
+/**
+ * @file christy_bosted09.hpp
+ * @brief Christy-Bosted (2009) fits of inclusive inelastic and quasi-elastic F1, F2
+ *        for p, n, d and nuclei.
+ *
+ * What the model is: empirical fits to the inclusive electron cross sections in the
+ * resonance region and above (W < 3 GeV, Q^2 < ~10 GeV^2): for the proton a sum of
+ * Breit-Wigner resonances (labelled in the Fortran P33(1232), S11(1535), D13(1520),
+ * F15(1680), "S15(1650)", P11(1440) and a 4th-resonance-region state) plus a smooth
+ * non-resonant background, separately for sigma_T and sigma_L; deuteron and neutron
+ * from Fermi-smeared nucleon fits; quasi-elastic and nuclear (A > 2) contributions by
+ * superscaling.  Used by the 2012 code for F1, F2 in the resonance region.
+ *
+ * Port of F1F209.f (P.E. Bosted, M.E. Christy, V. Mamyan) and of its variant
+ * f1f209_dr.f, which RCSLACPOL links side by side:
+ *  - proton:   M.E. Christy, P.E. Bosted, Phys. Rev. C 81, 055213 (2010), arXiv:0712.3731
+ *  - deuteron/neutron: P.E. Bosted, M.E. Christy, Phys. Rev. C 77, 065206 (2008), arXiv:0711.0159
+ *  - nuclei A>2: superscaling (Sick, Donnelly, Maieron, nucl-th/0109032), Bosted-Mamyan
+ *    corrections (COMMON /PARCORR/), EMC-effect fit FITEMC.
+ *
+ * Variant::DR reproduces f1f209_dr.f ("dr" routines), which differs from F1F209.f in:
+ *  1. F1F2IN09: R_d corrected by (1+rdcorr(W2)) (E06-009); neutron R derived from it.
+ *  2. pind/resd: the fine 200-bin Fermi smearing is used up to W2 = 4 (instead of 1.30).
+ *  3. RESMODD: F1 multiplied by (1 + 0.0009 W2^2.5).
+ *  4. F1F2QE09: W2 stretched by 10 % around the q.e. peak (fac = 1.10) for the
+ *     deuteron PWIA kinematics and F2, F1 scaled by sqrt(fac); new GMn correction and
+ *     new GEp, GMp parameterisations (JRA fits "with Hall A data").
+ *
+ * Internal names (christy507, resmod507, resmodd, pind, resd, mec2009, fitemc, ...)
+ * are those of the published Fortran on purpose, so that the two can be compared.
+ *
+ * Precision: the Fortran's single-precision literals, REAL*4 variables (PM in F1F2IN09,
+ * many intermediates in F1F2QE09, FITEMC) and DATA tables are double precision here
+ * (the Translation guide).  The side effect of
+ * RESMODD writing the files nhd.tbl1/nhd.tbl2 on its first call is NOT reproduced.
+ */
+#pragma once
+#include <array>
+#include <vector>
+
+namespace rcslacpol::models {
+
+class ChristyBosted09 {
+ public:
+  enum class Variant { Standard, DR };
+  explicit ChristyBosted09(Variant v = Variant::Standard);
+
+  /// [F1F2IN09(Z,A,QSQ,Wsq,F1,F2,rc)] inelastic F1, F2 per nucleus at (qsq = Q^2,
+  /// wsq = W^2) [GeV^2].  @p rc (= R) is in/out: when no branch sets it (A < 2 and
+  /// W^2 <= 1.155) it is left unchanged, as in the Fortran.
+  void inelastic_F1F2(double Z, double A, double qsq, double wsq, double& F1, double& F2, double& rc);
+  /// [F1F2QE09(Z,A,qsq,wsq,F1,F2)] quasi-elastic F1, F2 per nucleus (zero for A = 1).
+  void quasielastic_F1F2(double Z, double A, double qsq, double wsq, double& F1, double& F2);
+
+  // --- building blocks, public for unit validation -------------------------------
+  /// christy507: free-proton F1, R, sigma_T, sigma_L.
+  void christy507(double w2, double q2, double& F1, double& R, double& sigt, double& sigl) const;
+  /// RESMOD507(sf,...): sigma_T (sf=1) or sigma_L (sf=2); xval is 1-based [1..50].
+  double resmod507(int sf, double w2, double q2, const double* xval) const;
+  /// RESMODD: F1 of the average free nucleon (deuteron fit parameters XVALD0).
+  double resmodd(double w2, double q2) const;
+  /// pind: Fermi-smeared proton in the deuteron.
+  void pind(double w2, double q2, double& F1, double& R, double& sigt, double& sigl) const;
+  /// resd: deuteron F1 per nucleon (smeared resmodd + MEC).
+  double resd(double q2, double w2) const;
+  /// MEC2009: dip-region term for A>2.
+  double mec2009(double z, double a, double q2, double w2) const;
+  /// mec: deuteron MEC term (f1 only is used).
+  double mec_f1(double q2, double w2) const;
+  /// FITEMC (REAL*4 function in the Fortran): EMC ratio fit, 1 for A<2.5.
+  static double fitemc(double x, double a, bool& in_fit_range);
+
+  Variant variant() const { return v_; }
+
+ private:
+  Variant v_;
+  std::vector<std::array<double, 8>> sigr_;  ///< RESMODD table sigr(iw,i), iw=0..5000, i=1..7
+  double pzmin_ = 0.0;  ///< local of F1F2QE09 kept between calls (-fno-automatic semantics)
+  void init_resmodd_table();
+};
+
+}  // namespace rcslacpol::models

@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# custom_A1_model.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Example 7 (Developer manual, "Adding a model"): the RCSLACPOL program with a different
 DIS A1 for the proton, everything else from the 2012 model set.
 

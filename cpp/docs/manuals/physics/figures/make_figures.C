@@ -1,3 +1,12 @@
+/*
+ * make_figures.C
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // make_figures.C -- figures of the Physics manual computed with rcslacpol_cpp.
 //
 // Reads the result tables of the two runs of this directory and writes

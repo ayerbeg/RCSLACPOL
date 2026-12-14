@@ -1,3 +1,12 @@
+/*
+ * test_targets.cpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // Unit validation of the target radiator models against the Fortran oracle:
 //   RLE143/L143 (inte143.f), RLE155/L/ZEE/L2 (rle155.f), RLEG1/RADXY (rleg1.f),
 //   RLEG1B/RADXY1 (rleg1b.f).
@@ -12,7 +21,7 @@
 #include <vector>
 
 #include "compare.hpp"
-#include "target/radiator_models.hpp"
+#include "rcslacpol/target/radiator_models.hpp"
 
 extern "C" {
 void rle143_(double* rada, double* radb, double* r, double* z, double* phib, double* tha,

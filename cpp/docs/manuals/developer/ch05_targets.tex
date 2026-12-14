@@ -12,14 +12,14 @@ angle or the spectrometer and you want them averaged over the target.
 lengths for a vertex and the direction of the scattered electron, by following the electron
 through every material: target cell walls, target material (with its packing fraction),
 cryostat windows and shields, then exit windows, helium bags and air up to the detectors.
-The existing models are in \file{target/radiator\_models.hpp} and
+The existing models are in \file{include\slash rcslacpol\slash target\slash radiator\_models.hpp} and
 \file{radiator\_e143/e155/eg1.cpp}; they keep every dimension and material constant as a named
 local at the top of \code{radiation\_lengths()}, which is the place a user edits to update a
 target description. Follow the same style: one named constant per dimension, its unit in
 the name or the comment, the radiation length of each material with its source.
 
 \paragraph{2. The target integration} A subclass of \code{target::TargetIntegration}
-(\file{target/target\_integration.hpp}) whose \code{integrate()} computes the fully radiated
+(\file{include\slash rcslacpol\slash target\slash target\_integration.hpp}) whose \code{integrate()} computes the fully radiated
 cross sections of one point:
 \begin{cppcode}
 class TargetMyExp : public TargetIntegration {
@@ -52,13 +52,13 @@ step.
 
 \section{Registering the geometry}
 \begin{enumerate}
-\item \file{io/run\_config.hpp}: add a value to \code{enum class Geometry}; in
-  \file{io/run\_config.cpp} add its spelling to the name table and its experiment code
+\item \file{include\slash rcslacpol\slash io\slash run\_config.hpp}: add a value to \code{enum class Geometry}; in
+  \file{src\slash io\slash run\_config.cpp} add its spelling to the name table and its experiment code
   (at most four significant characters, e.g.\ \code{"MYEX"}) to \code{legacy\_experiment()};
   extend \code{validate()} if it has settings of its own.
-\item \file{io/run\_file.cpp}: add the value to the allowed list of the option
+\item \file{src\slash io\slash run\_file.cpp}: add the value to the allowed list of the option
   \key{geometry.model} (the template and the error messages follow automatically).
-\item \file{target/target\_integration.cpp}: create the class in
+\item \file{src\slash target\slash target\_integration.cpp}: create the class in
   \code{make\_target\_integration()} for the new code and set its effective $Z$
   (\code{Z\_eff}), used by the external RC.
 \item \file{CMakeLists.txt}: add a new \file{.cpp} to \code{RCSLACPOL\_SOURCES}.

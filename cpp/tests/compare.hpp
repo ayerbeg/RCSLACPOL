@@ -1,3 +1,12 @@
+/*
+ * compare.hpp
+ * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+ * C++ translation, version 0.2 (December 2026)
+ *
+ * New code of the C++ translation (no Fortran counterpart).
+ * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+ *                  with Claude (Anthropic)
+ */
 // Minimal comparison framework for C++ vs Fortran-oracle unit tests.
 #pragma once
 #include <dirent.h>

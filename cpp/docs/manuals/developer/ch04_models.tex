@@ -8,7 +8,7 @@ radiative-tail integrals, at every $(\nu',Q'^2)$ the radiated electron can reach
 RC repeats this at shifted beam and scattered energies. The model must therefore be defined
 everywhere from the threshold to the largest $W$ and $Q^2$ of the integration, not only in
 the measured range. All of this goes through two functions of the interface
-\code{models::StructureFunctionModel} (\file{models/structure\_function\_model.hpp}):
+\code{models::StructureFunctionModel} (\file{include\slash rcslacpol\slash models\slash structure\_function\_model.hpp}):
 
 \begin{cppcode}
 class StructureFunctionModel {
@@ -70,7 +70,7 @@ a \code{StructureFunctions2012} member and delegate the elastic part to it.
 \section{Using the model: the model factory}
 
 The \code{Engine} receives the model through a factory, a function that creates it from the
-shared \code{Context} and the data directory (\file{driver/engine.hpp}):
+shared \code{Context} and the data directory (\file{include\slash rcslacpol\slash driver\slash engine.hpp}):
 \begin{cppcode}
 using ModelFactory = std::function<std::unique_ptr<models::StructureFunctionModel>(
     Context& ctx, const std::string& data_dir)>;

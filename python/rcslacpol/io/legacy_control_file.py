@@ -1,3 +1,13 @@
+# legacy_control_file.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: rcslacpol.f (input part) (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/io/legacy_control_file.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Reader of the Fortran RCSLACPOL control file (rcslacpol.file).
 
 Reproduces the Fortran READ statements of rcslacpol.f exactly (fixed record positions,

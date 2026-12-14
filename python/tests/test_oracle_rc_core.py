@@ -1,3 +1,11 @@
+# test_oracle_rc_core.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """The RC core against the Fortran routines (same cases as the C++ test_rc_core):
 
 * numerics.adaptive_simpson vs QUADMO1 (util_opt3.f), including the sequence of x values;

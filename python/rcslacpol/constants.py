@@ -1,3 +1,13 @@
+# constants.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: radcon.inc (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (include/rcslacpol/core/constants.hpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Physical constants of RCSLACPOL (the PARAMETERs of the Fortran ``radcon.inc``).
 
 The values are those of the original code, kept on purpose so that the results do not

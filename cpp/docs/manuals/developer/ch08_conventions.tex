@@ -20,7 +20,7 @@
 \item Behaviour kept from the Fortran on purpose (a SAVEd value, an odd threshold) is
   commented with its defect identifier (\code{B38}), so that the explanation can be found
   in the \emph{Translation guide}.
-\item Double precision everywhere. A few helpers in \file{core/fortran\_compat.hpp} still
+\item Double precision everywhere. A few helpers in \file{include\slash rcslacpol\slash core\slash fortran\_compat.hpp} still
   reproduce gfortran's order of operations (\code{ipow}, \code{powi\_rt}, \code{pow\_simd2},
   \code{cos\_atan\_gfortran}); they are scheduled for removal in a measured step.
 \item No Python and no shell scripts in the build or the tests: everything runs with
@@ -55,14 +55,14 @@ guide} has the complete correspondence of the routines.
 \begin{enumerate}
 \item Give the defect an identifier (the next free number) and describe it in the
   \emph{Translation guide}, with the location in the original and the effect.
-\item Add a \code{bool} to \code{struct Fixes} (\file{core/context.hpp}), default
+\item Add a \code{bool} to \code{struct Fixes} (\file{include\slash rcslacpol\slash core\slash context.hpp}), default
   \code{false}, named after the identifier and the effect
   (\code{b38\_eg1\_exit\_angle}).
-\item Map the identifier in \code{enable\_fix()} (\file{driver/engine.cpp}).
+\item Map the identifier in \code{enable\_fix()} (\file{src\slash driver\slash engine.cpp}).
 \item Implement the corrected branch next to the original one,
   \code{if (ctx\_.fixes.b38\_eg1\_exit\_angle) \ldots}, so that the default reproduces the
   Fortran.
-\item Add the identifier to the help text of \key{fixes.enable} (\file{io/run\_file.cpp}) and
+\item Add the identifier to the help text of \key{fixes.enable} (\file{src\slash io\slash run\_file.cpp}) and
   to the table of fixes in the \emph{User manual}.
 \item Check that the default results do not change (regression tests at tolerance zero),
   then measure the effect of the fix; \code{p\_fixes\_all} enables all fixes, so its

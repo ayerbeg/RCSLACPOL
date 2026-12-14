@@ -24,7 +24,7 @@
 \draw[arr] (cfg)--(chk); \draw[arr] (run)--(eng); \draw[arr] (eng)--(loop);
 \draw[arr] (loop)--(wr); \draw[arr] (loop)--(end);
 \end{tikzpicture}
-\caption{The program (\file{main.cpp}, \file{driver/program.cpp}).}
+\caption{The program (\file{main.cpp}, \file{src\slash driver\slash program.cpp}).}
 \label{fig:run}
 \end{figure}
 
@@ -38,7 +38,7 @@ code 1; nothing has been computed.
 
 The \code{Engine} constructor creates, in the order of the Fortran initialisation:
 \begin{enumerate}
-\item \code{Context} (\file{core/context.hpp}): the flags (model codes, switches), the run
+\item \code{Context} (\file{include\slash rcslacpol\slash core\slash context.hpp}): the flags (model codes, switches), the run
   constants and the selected fixes. Everything below holds a reference to it.
 \item the structure-function model: \code{models::StructureFunctions2012}, or the model
   returned by the \code{ModelFactory} (chapter~\ref{ch:models});
@@ -51,7 +51,7 @@ The \code{Engine} constructor creates, in the order of the Fortran initialisatio
   vertex averaging.
 \end{enumerate}
 The model codes of the 2012 Fortran (\fort{IPOL}, \fort{SFchoice}, \ldots) are still the
-language between the configuration and the physics code: \code{io/run\_config.cpp}
+language between the configuration and the physics code: \code{src/io/run\_config.cpp}
 translates the typed settings into them (\code{legacy\_sf\_choice()} etc.), and with a
 legacy control file the raw codes are used unchanged.
 
@@ -94,7 +94,7 @@ $\delta_{VR}$ (vertex, vacuum polarization) & \code{InternalRC::vertex\_correcti
 elastic, quasi-elastic tails & \code{InternalRC::elastic\_tail}\\
 inelastic tail & \code{InternalRC::inelastic\_tail} (exact), \code{inelastic\_tail\_peaking}\\
 energy-loss spectrum, depolarization & \code{rc::energy\_loss\_probability}, \code{bremsstrahlung\_depolarization}\\
-external convolution & \code{ExternalRC} (\file{rc/external\_rc.cpp})\\
+external convolution & \code{ExternalRC} (\file{src\slash rc\slash external\_rc.cpp})\\
 $t_b$, $t_a$ & \code{RadiatorE143/E155/EG1::radiation\_lengths}\\
 $F_1,F_2$ & \code{StructureFunctions2012::unpolarized\_F1F2}\\
 $g_1,g_2,A_1,A_2$ & \code{polarized\_g1g2}, \code{dis\_g1g2}, \code{dis\_A1}\\

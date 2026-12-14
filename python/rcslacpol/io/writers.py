@@ -1,3 +1,13 @@
+# writers.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: rcslacpol.f (output part) (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/io/writers.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Output writers: legacy (test.out/test.top, byte-compatible with the Fortran), aligned
 text table, CSV, PDF plots (matplotlib), ROOT tree (optional, with uproot), and the run
 record run_info.toml.

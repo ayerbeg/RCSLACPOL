@@ -1,3 +1,11 @@
+# test_oracle_sf2012.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """The 2012 model set (newSFs.f, DSFs.f, Yoni.f, sek_me.f) and the form factors against the
 Fortran routines.  Same grids as the C++ test_sf2012.  Runs in a fresh directory (Yoni.out
 is opened with STATUS='NEW') with the validation overlay of the neutron A1 fit files

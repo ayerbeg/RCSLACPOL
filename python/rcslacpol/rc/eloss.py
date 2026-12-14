@@ -1,3 +1,13 @@
+# eloss.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# Translated from: eloss_prob.f (Fortran RCSLACPOL, 2012 version)
+#                  (L. M. Stuart; D. Reyna, S. E. Kuhn, F. R. Wesselmann, K. A. Griffioen)
+#                  through the C++ translation (src/rc/eloss.cpp)
+# Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Energy loss of the electron by bremsstrahlung in the target materials (external
 radiation), and the depolarization it causes.  Port of eloss_prob.f (L. Stuart, 1994).
 

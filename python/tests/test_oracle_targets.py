@@ -1,3 +1,11 @@
+# test_oracle_targets.py
+# RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
+# Python translation, version 0.2.1 (December 2026)
+#
+# New code of the Python translation (no Fortran counterpart).
+# Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
+#                  with Claude (Anthropic)
+
 """Target radiator models against the Fortran (same grids as the C++ test_targets):
 RLE143/L143 (inte143.f), RLE155/L/ZEE/L2 (rle155.f), RLEG1/RADXY (rleg1.f),
 RLEG1B/RADXY1 (rleg1b.f).  The grids cover all branches (end cap / side wall / hanger /
