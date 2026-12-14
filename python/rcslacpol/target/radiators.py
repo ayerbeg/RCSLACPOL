@@ -15,9 +15,10 @@ SLAC E143, E155/E155x and JLab CLAS EG1a/EG1b.
 These numbers feed the external radiative correction (rc/external_rc.py).  Each model
 describes the target cell, the target material (with its packing fraction in liquid
 helium), the windows and shields of the cryostat and, after the target, the windows,
-helium bags and air of the spectrometer.  All geometry and material constants are named
-locals at the top of each radiation_lengths() method (cm, g/cm^3, g/cm^2): that is where
-a user would update a target description.
+helium bags and air of the spectrometer.  All geometry and material constants are named,
+with their Fortran names, in the namespaces ``materials`` (values common to the three
+Fortran files), ``e143``, ``e155`` and ``eg1`` below (cm, g/cm^3, g/cm^2): that is where a
+user would update a target description.
 
 Ports of (Fortran file: routines)
 
@@ -46,6 +47,7 @@ at that point; locals that the Fortran can read before setting them in a call (s
 storage) are instance attributes, so that their old values are reproduced (defects B40,
 B42).  ``x**0.5`` of the Fortran is fmath.pow(x, 0.5) (libm pow), SQRT is fmath.sqrt.
 """
+from collections import namedtuple
 from math import sin, cos, tan, asin, fabs
 
 from ..fmath import pow, sqrt, div, cos_atan_gfortran
@@ -55,6 +57,191 @@ def _sq(x):
     return x * x
 
 
+# =======================================================================================
+# Constants of the target models [Fortran names].  Lengths in cm, densities in g/cm^3,
+# radiation lengths X0 in g/cm^2, window thicknesses "_rl" in radiation lengths.  The
+# classes below are namespaces (never instantiated), as the C++ namespaces of
+# include/rcslacpol/target/radiator_models.hpp.  E143 writes REAL*4 literals, E155 and EG1
+# REAL*8 ones; all are double here.
+# =======================================================================================
+class materials:
+    """Material constants with the same value in the three Fortran files."""
+    lhe_density = 0.145       # [LHED] liquid 4He
+    lhe_X0 = 94.32            # [LHEX0, LHEXO] 4He (also used for the He gas of the bags)
+    nh3_density = 0.917       # [NH3D] solid NH3
+    nd3_density = 1.056       # [ND3D] solid ND3 (E143, EG1)
+    carbon_density = 2.265    # [CARBOND]
+    carbon_X0 = 42.70         # [CARBONX0, CARBONXO]
+    al_density = 2.7          # [ALD, NMRALD] aluminium
+    al_X0 = 24.01             # [ALX0, NMRALX0]
+    cuni_density = 8.90       # [NMRD, NMRCUNID] CuNi of the NMR coils (E143, E155)
+    cuni_X0 = 12.76           # [NMRX0, NMRCUNIX0]
+    air_density = 0.00129     # [AIRD]
+    air_X0 = 36.66            # [AIRX0, AIRXO]
+    he_gas_density = 0.000178  # [HEGASD] He gas of the spectrometer bags
+
+
+E143Spectrometer = namedtuple("E143Spectrometer",
+                              "he_bag_length air_length window2_length window2_density window2_X0")
+E155Spectrometer = namedtuple("E155Spectrometer",
+                              "air_length he_bag_length window_thickness window_density window_X0")
+
+
+class e143:
+    """SLAC E143 target and spectrometers (inte143.f, RLE143)."""
+    # windows crossed by the beam / the scattered electron [radiation lengths]
+    collimator_exit_rl = 0.00086      # [COLLIEXRADL]
+    tank_entrance_rl = 0.00088        # [TANKETRADL]
+    tank_exit_rl = 0.00410            # [TANKEXRADL] thick part of the tank exit window
+    tail_piece_rl = 0.00100           # [TAILPIECERADL]
+    n2_shield_entrance_rl = 0.00044   # [N2ETRADL]
+    n2_exit_thick_rl = 0.00171        # [N2EXTHICKRADL]
+    n2_exit_thin_rl = 0.00043         # [N2EXTHINRADL]
+    end_cap_rl = 0.00381 * (2.7 / 24.01 - 0.145 / 94.32)   # [ENDCAPRADL] Al end cap minus He (REAL*4 in the Fortran)
+    # cell [cm]
+    cell_length = 3.0                 # [CHAMBERL] inner length of the target chamber
+    cell_radius = 1.27                # [CHAMBERR] inner radius
+    wall_thickness = 0.0127           # [WALLT] Torlon wall
+    lhe_before_cell = 0.2             # [.2] liquid helium in front of (and behind) the cell
+    n2_exit_thin_radius = 3.33375     # [N2EXR] radius of the thin part of the N2 shield exit
+    n2_exit_distance = 41.91          # [N2R] radius of the N2 shield
+    carbon_length = 0.762             # [CARBONL] carbon target
+    al_length = 0.6604                # [ALL] aluminium target
+    torlon_holder_thickness = 0.2921  # [TTORLONT]
+    al_holder_y_limit = 1.016         # [1.016] |y| beyond which the Al holder is thick
+    al_holder_thick = 0.3175          # [.3175] Al holder, thick part
+    al_holder_thin = 0.10168          # [.10168] Al holder, thin part
+    nmr_coil_volume = 0.0475          # [.0475] CuNi of the NMR coil, smeared over the cell [cm^3]
+    pi = 3.14159                      # [3.14159] in NMRTL
+    # materials specific to E143
+    torlon_density = 1.4              # [TORLOND]
+    torlon_X0 = 48.0                  # [TORLONX0] "NEED TO BE UPDATED" (Fortran comment)
+    nh3_X0 = 40.99                    # [NH3X0]
+    nd3_X0 = 48.22                    # [ND3X0]
+    nd3_packing = 0.54                # [FND3] packing fraction
+    nh3_packing = 0.54                # [FNH3]
+    # spectrometers: He bag with an Al window and a wall, then air
+    he_bag_al_windows_rl = 0.000571   # [HEBAGALRADL]
+    bag_window_length = 0.00889       # [WALLL] bag wall right after the target [cm]
+    bag_window_X0 = 47.9              # [WALLX0]
+    bag_window_density = 0.935        # [WALLD]
+    spectrometer_4p5deg = E143Spectrometer(312.4, 483.9, 0.00889, 0.936, 47.9)   # spectrometer = 1
+    spectrometer_7deg = E143Spectrometer(316.2, 240., 0.00889, 0.936, 47.9)      # any other value
+
+
+class e155:
+    """SLAC E155/E155x target and spectrometers (rle155.f, RLE155)."""
+    # windows [radiation lengths]
+    collimator_exit_rl = .00086       # [COLLIEXRADL] 0.003" Al collimator exit
+    tank_entrance_rl = .00086         # [TANKETRADL] 0.003" Al tank entrance
+    tail_piece2_rl = .00086           # [TAILPIECE2RADL] 0.003" Al tail piece #2 window
+    tail_piece3_rl = .00143           # [TAILPIECE3RADL] 0.005" Al tail piece #3 window
+    n2_shield_entrance_rl = .000428   # [N2ETRADL] 0.0015" Al
+    shield_4K_rl = .000286            # [FKETRADL] 0.001" Al 4 K shield window
+    end_cap_rl = .00254 * (2.7 / 24.01 - .145 / 94.32)   # [ENDCAPRADL] 0.00254 cm Al minus He
+    n2_exit_thick_rl = .001857        # [N2EXTHICKRADL] 0.0015" + 0.005" Al
+    n2_exit_thin_rl = .000428         # [N2EXTHINRADL] 0.0015" Al
+    tank_exit_thin_rl = .001143       # [TANKEXRADLTHIN] 0.004" Al
+    tank_exit_thick_rl = .00428       # [TANKEXRADLTHICK] 0.011" + 0.004" Al
+    # cell and flanges [cm]
+    cell_length = 3.0                 # [CHAMBERL]
+    cell_radius = 1.3564              # [CHAMBERR]
+    wall_thickness = 0.06731          # [WALLT] average
+    lhe_before_cell = .192            # [.192] liquid helium in front of (and behind) the cell
+    hanger_thickness = 0.3175         # [HANGERT] Al hanger
+    hanger_half_width = 1.50876       # [HANGERW] half width in x of the hanger
+    front_inner_radius = 1.31826      # [FRONTR]
+    front_outer_radius = 1.39065      # [FRONTT]
+    front_step3_z = 0.7747            # [FRONT3L]
+    front_step4_z = 0.6604            # [FRONT4L]
+    flange_z1, flange_z2, flange_z3, flange_z4 = 3.2, 3.685, 4.64, 4.874   # [RCOMPZ1..4] tail-piece exit flange
+    flange_radius_a = 1.75            # [AAA]
+    flange_radius_b = 1.651           # [BBB]
+    flange_radius_d = 2.22            # [DDD] (CCC = 1.845 is declared but never used)
+    tail_piece_x_offset = -.12        # [XSHIFTTAIL]
+    n2_exit_thin_radius = 2.54        # [N2EXR] 1" hole in the N2 shield
+    n2_exit_distance = 41.91          # [N2R] radius of the N2 shield can
+    tank_radius = 46.355              # [TANKR] OVC tank exit
+    tank_exit_thin_radius = 1.651     # [TANKEXRTHIN]
+    exit_flange_inner_diameter = 31.2  # [EXFLANGEID]
+    exit_flange_z = 2.4               # [EXFLANGEZ2]
+    carbon_radius = .5004             # [CARBONR] small carbon (and Be: BER)
+    carbon_small_length = .6883       # [CARBONLSMALL]
+    be_small_length = .6883           # [BELSMALL]
+    solid_target_back_z = 1.463       # [ZBACK] from the front end-cap window
+    # materials specific to E155
+    lid_density = .82                 # [LIDD]
+    be_density = 1.85                 # [BED]
+    nh3_X0 = 43.26                    # [NH3X0]
+    lid_X0 = 80.42                    # [LIDX0]
+    be_X0 = 65.19                     # [BEX0]
+    lid_packing = .58                 # [FLID]
+    nh3_packing = .58                 # [FNH3]
+    # NMR coil material per unit length [cm^2], DATA PCOIL_MAT(3,5), DCOIL_MAT(3,3) stored
+    # [set-1][row-1]; row 1 = Al, rows 2 + 3 = CuNi.
+    proton_coil_material = ((0.0, 0.0, 0.0), (0.00122849, 0.0, 0.0), (0.0, 0.00076449, 0.00032764),
+                            (0.00286733, 0.0, 0.0), (0.0, 0.00178434, 0.00076472))
+    deuteron_coil_material = ((0.0, 0.0, 0.0), (0.0143392, 0.0, 0.0), (0.0, 0.00892329, 0.00382427))
+    # spectrometers: Al window, Mylar or polyethylene window, He gas, air
+    spect_al_window_thickness = 0.00254   # [ALWINDOWL] [cm]
+    spectrometer_2p75deg = E155Spectrometer(153.8, 877.0, 0.01016, 1.39, 39.95)   # 1: Mylar
+    spectrometer_5p5deg = E155Spectrometer(34.2, 426.0, 0.01016, 1.39, 39.95)     # 2: Mylar
+    spectrometer_10p5deg = E155Spectrometer(325.0, 225.0, 0.01524, 0.935, 44.8)   # 3: polyethylene
+
+
+class eg1:
+    """JLab CLAS EG1a/EG1b target (rleg1.f, rleg1b.f).  CLAS frame: target centre at z = -55 cm."""
+    # windows [radiation lengths]
+    beam_entrance_rl = 0.0008             # [BEAMENTERRL] upstream vacuum vessel entrance, 71 um Al
+    heat_shield_entrance_rl = 0.0000113   # [HEATSLDBRL] 10 um Al
+    banjo_entrance_rl = 0.0008            # [BANJOENTRL] 71 um Al
+    minicup_entrance_rl = 0.000445        # [MINICUPENTRL] EG1b: Kapton, 127 um
+    cell_entrance_rl = 0.0000124          # [TARGETENTRL] 11 um Al
+    lhe_before_cell_rl = 0.000384         # [HELIUMENTRL] 0.25 cm of He before the cell
+    cell_exit_rl_eg1a = 0.000158          # [TARGETEXITRL] EG1a: 45 um Kapton
+    cell_exit_rl_eg1b = 0.000176          # [TARGETEXITRL] EG1b: 50 um Kapton
+    minicup_exit_rl = 0.000445            # [MINICUPEXITRL] EG1b: Kapton, 127 um
+    banjo_exit_rl = 0.0008                # [BANJOEXITRL] 71 um Al
+    shield_4K_rl_1, shield_4K_rl_2, shield_4K_rl_3 = 0.00022, 0.0012, 0.00084       # [FOURKSLDRL1..3]
+    shield_100K_rl_1, shield_100K_rl_2, shield_100K_rl_3 = 0.00022, 0.00136, 0.001  # [HUNKSLDRL1..3]
+    superinsulation_rl_1 = 0.000001       # [SUPERINSRL1] one sheet
+    superinsulation_rl_2 = 0.0000362      # [SUPERINSRL2] 13 sheets
+    ovc_exit_rl = 0.0031                  # [OVCEXITRL]
+    rest_to_drift_chambers_rl = 0.01143   # [0.01143] lumped material up to the CLAS drift chambers
+    # cell [cm]
+    cell_length = 1.0                     # [CHAMBERL]
+    cell_radius = 0.73                    # [CHAMBERR]
+    wall_thickness = 0.02                 # [WALLT]
+    carbon_length = 0.227                 # [CARBONL]
+    nmr_thickness = 0.00838               # [NMRT] effective thickness of the NMR coils
+    cell_center_z = -55.                  # [-55.] centre of the cell
+    cell_entrance_z = -55.5               # [-55.5] upstream end of the cell
+    # materials specific to EG1
+    pctfe_density = 2.2                   # [PCTFED]
+    pctfe_X0 = 34.84                      # [PCTFEXO]
+    nmr_density = 6.391                   # [NMRD] = 0.38 FEPD + 0.62 CUD
+    cu_X0 = 12.8616                       # [CUXO]
+    fep_X0 = 37.84                        # [FEPXO]
+    nmr_X0 = 0.38 * fep_X0 + 0.62 * cu_X0   # [NMRXO]
+    nh3_X0 = 43.26                        # [NH3XO]
+    nd3_X0 = 50.5002                      # [ND3XO]
+    nd3_packing = 0.58                    # [FND3]
+    nh3_packing = 0.58                    # [FNH3]
+    # z of the layers after the target and their acceptance radii [cm]
+    cell_exit_z = -54.5                   # [TARGETEXITZ]
+    carbon_exit_z = -55.5 + carbon_length  # [CARBONEXITZ]
+    banjo_exit_z = -54.25                 # [BANJOEXITZ]
+    banjo_exit_radius = 2.1               # [BANJOEXITR]
+    shield_4K_z = -46.0                   # [FOURKSLDZ]
+    shield_4K_radius, shield_4K_radius_1, shield_4K_radius_2 = 12.9, 2.05, 2.55        # [FOURKSLDR, R1, R2]
+    shield_100K_z = -36.0                 # [HUNKSLDZ]
+    shield_100K_radius, shield_100K_radius_1, shield_100K_radius_2 = 27.1, 2.55, 3.8  # [HUNKSLDR, R1, R2]
+    superinsulation_z = -35.0             # [SUPERINSZ]
+    superinsulation_radius = 27.1         # [SUPERINSR]
+    ovc_exit_z = -30.6                    # [OVCEXITZ]
+    ovc_exit_radius = 34.8                # [OVCEXITR]
+
+
 class RadiatorE143:
     """SLAC E143 polarized target (inte143.f).  Stateless.
 
@@ -62,6 +249,7 @@ class RadiatorE143:
     scattered electron leaves either through the downstream end cap or through the side
     wall.  All constants in the Fortran are REAL*4 literals (no D exponent) and end_cap_rl
     is evaluated in single precision there; here everything is double (as in the C++).
+    Constants: namespaces ``materials`` and ``e143``.
     """
 
     @staticmethod
@@ -78,132 +266,94 @@ class RadiatorE143:
     @staticmethod
     def radiation_lengths(r_vertex, z_vertex, phi_vertex, theta_h, phi_out, material, spectrometer, holder):
         """[RLE143] (t_after, t_before) for a vertex; holder 'A' (aluminium) or 'T' (Torlon)."""
+        M, T = materials, e143
         path = RadiatorE143.path_to_cylinder
-        # ---- materials (REAL*4 literals stored in REAL*8 variables) ----
-        collimator_exit_rl = 0.00086
-        tank_entrance_rl = 0.00088
-        tank_exit_rl = 0.00410          # thick part of the tank exit window
-        tail_piece_rl = 0.00100
-        n2_shield_entrance_rl = 0.00044
-        end_cap_rl = 0.00381 * (2.7 / 24.01 - 0.145 / 94.32)   # (REAL*4 arithmetic in the Fortran)
-        cell_length = 3.0    # inner length of the target chamber [cm]
-        cell_radius = 1.27   # inner radius [cm]
-        lhe_density, nh3_density, nd3_density, al_density, carbon_density, torlon_density = \
-            0.145, 0.917, 1.056, 2.7, 2.265, 1.4
-        lhe_X0, nh3_X0, nd3_X0, carbon_X0, torlon_X0, al_X0 = 94.32, 40.99, 48.22, 42.70, 48.0, 24.01
-        nd3_packing = nh3_packing = 0.54   # packing fractions
-        wall_thickness = 0.0127            # Torlon wall thickness
-        n2_exit_thick_rl, n2_exit_thin_rl = 0.00171, 0.00043
-        n2_exit_thin_radius, n2_exit_distance = 3.33375, 41.91
-        carbon_length, al_length, torlon_holder_thickness = 0.762, 0.6604, 0.2921
-        nmr_density, nmr_X0 = 8.90, 12.76
         t_after = 0.0
         t_before = 0.0
         # NMR coil, smeared over the cell cross section and length
-        nmr_coil_rl = 0.0475 * (nmr_density / nmr_X0 - lhe_density / lhe_X0) / (3.14159 * cell_radius * cell_radius)
-        if r_vertex > cell_radius or r_vertex < -0.0001 or z_vertex > cell_length + 0.0001 or z_vertex < -0.0001:
+        nmr_coil_rl = T.nmr_coil_volume * (M.cuni_density / M.cuni_X0 - M.lhe_density / M.lhe_X0) / (
+            T.pi * T.cell_radius * T.cell_radius)
+        if r_vertex > T.cell_radius or r_vertex < -0.0001 or z_vertex > T.cell_length + 0.0001 or z_vertex < -0.0001:
             print(" ERROR:SCATTERING POINT OUTSIDE TARGET")
             return t_after, t_before
+        # ammonia targets: 1 = ND3, 2 = NH3
+        ammonia = material in (1, 2)
+        packing = T.nd3_packing if material == 1 else T.nh3_packing
+        ammonia_density = M.nd3_density if material == 1 else M.nh3_density
+        ammonia_X0 = T.nd3_X0 if material == 1 else T.nh3_X0
 
         # ---- before the vertex ----
-        t_before = collimator_exit_rl + tank_entrance_rl + n2_shield_entrance_rl + tail_piece_rl + end_cap_rl
+        t_before = T.collimator_exit_rl + T.tank_entrance_rl + T.n2_shield_entrance_rl + T.tail_piece_rl + T.end_cap_rl
         cos_exit = cos(theta_h) * cos(phi_out)
         skip_cell_exit = False
-        if material == 1:
-            t_before = (t_before + z_vertex * nd3_packing * nd3_density / nd3_X0
-                        + (z_vertex * (1 - nd3_packing) + 0.2) * lhe_density / lhe_X0
-                        + nmr_coil_rl * z_vertex / cell_length)
-        elif material == 2:
-            # NOTE: (1-FND3) instead of (1-FNH3) -- harmless typo, both are 0.54 (defect B41)
-            t_before = (t_before + z_vertex * nh3_packing * nh3_density / nh3_X0
-                        + (z_vertex * (1 - nd3_packing) + 0.2) * lhe_density / lhe_X0
-                        + nmr_coil_rl * z_vertex / cell_length)
+        if ammonia:
+            # NOTE: (1-FND3) also for NH3 -- harmless typo, both are 0.54 (defect B41)
+            t_before = (t_before + z_vertex * packing * ammonia_density / ammonia_X0
+                        + (z_vertex * (1 - T.nd3_packing) + T.lhe_before_cell) * M.lhe_density / M.lhe_X0
+                        + nmr_coil_rl * z_vertex / T.cell_length)
         elif material == 3:
-            t_before = t_before + (z_vertex + 0.2) * lhe_density / lhe_X0 + nmr_coil_rl * z_vertex / cell_length
-        elif material == 4:
-            if z_vertex > carbon_length:
+            t_before = (t_before + (z_vertex + T.lhe_before_cell) * M.lhe_density / M.lhe_X0
+                        + nmr_coil_rl * z_vertex / T.cell_length)
+        elif material in (4, 5):   # solid carbon or aluminium target
+            solid_length = T.carbon_length if material == 4 else T.al_length
+            solid_density = M.carbon_density if material == 4 else M.al_density
+            solid_X0 = M.carbon_X0 if material == 4 else M.al_X0
+            if z_vertex > solid_length:
                 print(" ERROR:SCATTERING POINT OUTSIDE TARGET")
                 return t_after, t_before
-            t_before = t_before - end_cap_rl + 0.2 * lhe_density / lhe_X0 + z_vertex * carbon_density / carbon_X0
-            t_after = div((carbon_length - z_vertex) * (carbon_density / carbon_X0 - lhe_density / lhe_X0),
-                          cos(theta_h) * cos(phi_out))
-            skip_cell_exit = True
-        elif material == 5:
-            if z_vertex > al_length:
-                print(" ERROR:SCATTERING POINT OUTSIDE TARGET")
-                return t_after, t_before
-            t_before = t_before - end_cap_rl + 0.2 * lhe_density / lhe_X0 + z_vertex * al_density / al_X0
-            t_after = div((al_length - z_vertex) * (al_density / al_X0 - lhe_density / lhe_X0),
-                          cos(theta_h) * cos(phi_out))
+            t_before = (t_before - T.end_cap_rl + T.lhe_before_cell * M.lhe_density / M.lhe_X0
+                        + z_vertex * solid_density / solid_X0)
+            t_after = div((solid_length - z_vertex) * (solid_density / solid_X0 - M.lhe_density / M.lhe_X0), cos_exit)
             skip_cell_exit = True
 
         if not skip_cell_exit:
             # ---- after the vertex: end cap or side wall ----
-            r_track = pow(_sq((cell_length - z_vertex) * tan(theta_h) + r_vertex * cos(phi_vertex))
-                          + _sq((cell_length - z_vertex) * sin(phi_out) / (cos(phi_out) * cos(theta_h))
+            r_track = pow(_sq((T.cell_length - z_vertex) * tan(theta_h) + r_vertex * cos(phi_vertex))
+                          + _sq((T.cell_length - z_vertex) * sin(phi_out) / (cos(phi_out) * cos(theta_h))
                                 + r_vertex * sin(phi_vertex)), 0.5)
-            if r_track < cell_radius:   # leaves through the end cap
-                if material == 1:
-                    t_after = end_cap_rl / cos_exit + (cell_length - z_vertex) * nd3_packing * (
-                        nd3_density / nd3_X0 - lhe_density / lhe_X0) / cos_exit
-                elif material == 2:
-                    t_after = end_cap_rl / cos_exit + (cell_length - z_vertex) * nh3_packing * (
-                        nh3_density / nh3_X0 - lhe_density / lhe_X0) / cos_exit
+            if r_track < T.cell_radius:   # leaves through the end cap
+                if ammonia:
+                    t_after = T.end_cap_rl / cos_exit + (T.cell_length - z_vertex) * packing * (
+                        ammonia_density / ammonia_X0 - M.lhe_density / M.lhe_X0) / cos_exit
                 elif material == 3:
-                    t_after = end_cap_rl / cos_exit
-                t_after = t_after + nmr_coil_rl * (cell_length - z_vertex) / (cos_exit * cell_length)
-            else:                       # leaves through the side wall
-                t_after = (path(theta_h, phi_vertex, phi_out, r_vertex, cell_radius + wall_thickness)
-                           - path(theta_h, phi_vertex, phi_out, r_vertex, cell_radius)) * (
-                    torlon_density / torlon_X0 - lhe_density / lhe_X0)
-                if material == 1:
-                    t_after = t_after + path(theta_h, phi_vertex, phi_out, r_vertex, cell_radius) * nd3_packing * (
-                        nd3_density / nd3_X0 - lhe_density / lhe_X0)
-                elif material == 2:
-                    t_after = t_after + path(theta_h, phi_vertex, phi_out, r_vertex, cell_radius) * nh3_packing * (
-                        nh3_density / nh3_X0 - lhe_density / lhe_X0)
-                t_after = t_after + nmr_coil_rl * path(theta_h, phi_vertex, phi_out, r_vertex, cell_radius) / cell_length
+                    t_after = T.end_cap_rl / cos_exit
+                t_after = t_after + nmr_coil_rl * (T.cell_length - z_vertex) / (cos_exit * T.cell_length)
+            else:                         # leaves through the side wall
+                path_in_cell = path(theta_h, phi_vertex, phi_out, r_vertex, T.cell_radius)
+                t_after = (path(theta_h, phi_vertex, phi_out, r_vertex, T.cell_radius + T.wall_thickness)
+                           - path_in_cell) * (T.torlon_density / T.torlon_X0 - M.lhe_density / M.lhe_X0)
+                if ammonia:
+                    t_after = t_after + path_in_cell * packing * (ammonia_density / ammonia_X0 - M.lhe_density / M.lhe_X0)
+                t_after = t_after + nmr_coil_rl * path_in_cell / T.cell_length
                 if holder == 'A':     # aluminium holder
-                    if fabs(sin(phi_out) / (cos(phi_out) * cos(theta_h)) + r_vertex * sin(phi_vertex)) > 1.016:
-                        t_after = t_after + 0.3175 / cos_exit * (al_density / al_X0 - lhe_density / lhe_X0)
+                    if fabs(sin(phi_out) / (cos(phi_out) * cos(theta_h)) + r_vertex * sin(phi_vertex)) > T.al_holder_y_limit:
+                        t_after = t_after + T.al_holder_thick / cos_exit * (M.al_density / M.al_X0 - M.lhe_density / M.lhe_X0)
                     else:
-                        t_after = t_after + 0.10168 / cos_exit * (al_density / al_X0 - lhe_density / lhe_X0)
+                        t_after = t_after + T.al_holder_thin / cos_exit * (M.al_density / M.al_X0 - M.lhe_density / M.lhe_X0)
                 elif holder == 'T':   # Torlon holder
-                    t_after = t_after + torlon_holder_thickness * torlon_density / torlon_X0
+                    t_after = t_after + T.torlon_holder_thickness * T.torlon_density / T.torlon_X0
                 else:
                     print(" WRONG HOLDER!")
 
         # ---- label 100: helium after the cell, tail piece, N2 shield, tank exit ----
-        t_after = (t_after + (cell_length + 0.2 - z_vertex) * lhe_density / (lhe_X0 * cos(theta_h) * cos(phi_out))
-                   + tail_piece_rl / (cos(theta_h) * cos(phi_out)))
-        r_track = pow(_sq((n2_exit_distance + cell_length / 2 - z_vertex) * tan(theta_h) * cos(phi_out)
+        t_after = (t_after + (T.cell_length + T.lhe_before_cell - z_vertex) * M.lhe_density
+                   / (M.lhe_X0 * cos(theta_h) * cos(phi_out)) + T.tail_piece_rl / cos_exit)
+        r_track = pow(_sq((T.n2_exit_distance + T.cell_length / 2 - z_vertex) * tan(theta_h) * cos(phi_out)
                           + r_vertex * cos(phi_vertex))
-                      + _sq((n2_exit_distance + cell_length / 2 - z_vertex) * tan(phi_out) / cos(theta_h)
+                      + _sq((T.n2_exit_distance + T.cell_length / 2 - z_vertex) * tan(phi_out) / cos(theta_h)
                             + r_vertex * sin(phi_vertex)), 0.5)
-        if r_track < n2_exit_thin_radius:
-            t_after = t_after + n2_exit_thin_rl
+        if r_track < T.n2_exit_thin_radius:
+            t_after = t_after + T.n2_exit_thin_rl
         else:
-            t_after = t_after + n2_exit_thick_rl
-        t_after = t_after + tank_exit_rl
+            t_after = t_after + T.n2_exit_thick_rl
+        t_after = t_after + T.tank_exit_rl
 
         # ---- spectrometer: He bag, its windows, air ----
-        air_X0, air_density, he_gas_density = 36.66, 0.00129, 0.000178
-        air_length_4p5deg, air_length_7deg, he_bag_length_4p5deg, he_bag_length_7deg = 483.9, 240., 312.4, 316.2
-        he_bag_al_windows_rl = 0.000571
-        bag_window_length, bag_window_X0, bag_window_density = 0.00889, 47.9, 0.935
-        bag_window2_length_4p5deg = bag_window2_length_7deg = 0.00889
-        bag_window2_X0_4p5deg = bag_window2_X0_7deg = 47.9
-        bag_window2_density_7deg = bag_window2_density_4p5deg = 0.936
-        if spectrometer == 1:
-            t_after = (t_after + he_bag_al_windows_rl / (cos(phi_out) * cos(theta_h))
-                       + bag_window_length * bag_window_density / bag_window_X0
-                       + bag_window2_length_4p5deg * bag_window2_density_4p5deg / bag_window2_X0_4p5deg
-                       + he_bag_length_4p5deg * he_gas_density / lhe_X0 + air_length_4p5deg * air_density / air_X0)
-        else:
-            t_after = (t_after + he_bag_al_windows_rl / (cos(phi_out) * cos(theta_h))
-                       + bag_window_length * bag_window_density / bag_window_X0
-                       + bag_window2_length_7deg * bag_window2_density_7deg / bag_window2_X0_7deg
-                       + he_bag_length_7deg * he_gas_density / lhe_X0 + air_length_7deg * air_density / air_X0)
+        sp = T.spectrometer_4p5deg if spectrometer == 1 else T.spectrometer_7deg
+        t_after = (t_after + T.he_bag_al_windows_rl / (cos(phi_out) * cos(theta_h))
+                   + T.bag_window_length * T.bag_window_density / T.bag_window_X0
+                   + sp.window2_length * sp.window2_density / sp.window2_X0
+                   + sp.he_bag_length * M.he_gas_density / M.lhe_X0 + sp.air_length * M.air_density / M.air_X0)
         return t_after, t_before
 
 
@@ -213,14 +363,8 @@ class RadiatorE155:
     Geometry (cm): 3 cm long cell of radius 1.3564 cm with a stepped front, Al hanger,
     tail piece with flange, 4 K shield, N2 shield, OVC tank exit (thin/thick parts) and the
     spectrometer-specific He bag, Mylar/polyethylene windows and air.  All constants carry a
-    D exponent in rle155.f (REAL*8).
+    D exponent in rle155.f (REAL*8).  Constants: namespaces ``materials`` and ``e155``.
     """
-
-    # NMR coil material [cm^2 per unit length], DATA PCOIL_MAT(3,5), DCOIL_MAT(3,3)
-    # (column-major: PCOIL_MAT(row, set)); row 1 = Al, rows 2+3 = CuNi.
-    proton_coil_material = ((0.0, 0.0, 0.0), (0.00122849, 0.0, 0.0), (0.0, 0.00076449, 0.00032764),
-                            (0.00286733, 0.0, 0.0), (0.0, 0.00178434, 0.00076472))
-    deuteron_coil_material = ((0.0, 0.0, 0.0), (0.0143392, 0.0, 0.0), (0.0, 0.00892329, 0.00382427))
 
     def __init__(self):
         # Fortran SAVEd locals that can be read before they are set in a call (defect B42)
@@ -263,47 +407,28 @@ class RadiatorE155:
         """[RLE155] (t_after, t_before).  x/y_beam_offset: beam position relative to the cell
         axis [cm]; tail_piece_window: 1 = 0.005" Al, 2 = 0.003" Al; proton/deuteron_coil_set:
         NMR coil configuration (1..5 / 1..3), which sets the Al and CuNi coil material."""
-        pc = self.proton_coil_material[proton_coil_set - 1]
-        dc = self.deuteron_coil_material[deuteron_coil_set - 1]
-        # ---- windows before the target [X0] ----
-        collimator_exit_rl = .00086      # 0.003" Al collimator exit
-        tank_entrance_rl = .00086        # 0.003" Al tank entrance
-        tail_piece2_rl = .00086          # 0.003" Al tail piece #2 window
-        tail_piece3_rl = .00143          # 0.005" Al tail piece #3 window
-        n2_shield_entrance_rl = .000428  # 0.0015" Al N2 shield entrance
-        shield_4K_rl = .000286           # 0.001" Al 4 K shield window
-        end_cap_rl = .00254 * (2.7 / 24.01 - .145 / 94.32)
-        # ---- cell ----
-        cell_length, cell_radius, wall_thickness = 3.0, 1.3564, 0.06731
-        hanger_thickness, hanger_half_width = 0.3175, 1.50876
-        front_inner_radius, front_outer_radius, front_step3_z, front_step4_z = 1.31826, 1.39065, 0.7747, 0.6604
-        flange_z1, flange_z2, flange_z3, flange_z4 = 3.2, 3.685, 4.64, 4.874
-        flange_radius_a, flange_radius_b, flange_radius_d = 1.75, 1.651, 2.22   # (C = 1.845 declared, never used)
-        tail_piece_x_offset = -.12
-        # ---- densities [g/cm3] and radiation lengths [g/cm2] ----
-        lhe_density, nh3_density, lid_density, carbon_density, be_density, al_density = \
-            .145, .917, .82, 2.265, 1.85, 2.7
-        lhe_X0, nh3_X0, lid_X0, carbon_X0, be_X0, al_X0 = 94.32, 43.26, 80.42, 42.70, 65.19, 24.01
-        lid_packing = nh3_packing = .58
-        # ---- after the target ----
-        n2_exit_thick_rl, n2_exit_thin_rl, n2_exit_thin_radius, n2_exit_distance = .001857, .000428, 2.54, 41.91
-        tank_exit_thin_rl, tank_exit_thick_rl, tank_radius = .001143, .00428, 46.355
-        tank_exit_thin_radius, exit_flange_inner_diameter, exit_flange_z = 1.651, 31.2, 2.4
-        carbon_radius, carbon_small_length, be_small_length, solid_target_back_z = .5004, .6883, .6883, 1.463
-        nmr_cuni_density, nmr_cuni_X0, nmr_al_density, nmr_al_X0 = 8.90, 12.76, 2.7, 24.01
+        M, T = materials, e155
+        pc = T.proton_coil_material[proton_coil_set - 1]
+        dc = T.deuteron_coil_material[deuteron_coil_set - 1]
+        lhe_density, lhe_X0 = M.lhe_density, M.lhe_X0
+        cell_length, cell_radius, wall_thickness = T.cell_length, T.cell_radius, T.wall_thickness
+        front_inner_radius, front_outer_radius = T.front_inner_radius, T.front_outer_radius
+        front_step3_z, front_step4_z = T.front_step3_z, T.front_step4_z
+        hanger_thickness, hanger_half_width = T.hanger_thickness, T.hanger_half_width
+        solid_target_back_z, end_cap_rl = T.solid_target_back_z, T.end_cap_rl
 
         t_after = 0.0
         t_before = 0.0
         coil_al_area = pc[0] + dc[0]
         coil_cuni_area = pc[1] + pc[2] + dc[1] + dc[2]
-        nmr_coil_rl_per_cm = (coil_al_area * (nmr_al_density / nmr_al_X0 - lhe_density / lhe_X0)
-                              + coil_cuni_area * (nmr_cuni_density / nmr_cuni_X0 - lhe_density / lhe_X0)) / cell_length
+        nmr_coil_rl_per_cm = (coil_al_area * (M.al_density / M.al_X0 - lhe_density / lhe_X0)
+                              + coil_cuni_area * (M.cuni_density / M.cuni_X0 - lhe_density / lhe_X0)) / cell_length
 
         if r_vertex > front_inner_radius or r_vertex < -0.0001 or z_vertex > cell_length + .0001 or z_vertex < -.0001:
             print(" ERROR:SCATTERING POINT OUTSIDE TARGET[1]")
             return t_after, t_before
         elif material in (3, 5):
-            if r_vertex > carbon_radius or z_vertex < cell_length - carbon_small_length:
+            if r_vertex > T.carbon_radius or z_vertex < cell_length - T.carbon_small_length:
                 print(" ERROR:SCATTERING POINT OUTSIDE TARGET[2]")
                 return t_after, t_before
         elif material in (4, 6):
@@ -312,35 +437,34 @@ class RadiatorE155:
                 return t_after, t_before
 
         if tail_piece_window == 1:
-            self.tail_piece_rl = tail_piece3_rl
+            self.tail_piece_rl = T.tail_piece3_rl
         elif tail_piece_window == 2:
-            self.tail_piece_rl = tail_piece2_rl
+            self.tail_piece_rl = T.tail_piece2_rl
         else:
             print(" ERROR:INVALID FLAG (K=1or2 TO CHOOSE     APPROPRIATE TAILPIECE)")
             return t_after, t_before
         tail_piece_rl = self.tail_piece_rl
 
         # ---- before the vertex ----
-        t_before = (collimator_exit_rl + tank_entrance_rl + n2_shield_entrance_rl + shield_4K_rl + tail_piece_rl
-                    + end_cap_rl)
-        if material == 1:
-            t_before = (t_before + z_vertex * lid_packing * lid_density / lid_X0
-                        + (z_vertex * (1 - lid_packing) + .192) * lhe_density / lhe_X0 + nmr_coil_rl_per_cm * z_vertex)
-        elif material == 2:
-            t_before = (t_before + z_vertex * nh3_packing * nh3_density / nh3_X0
-                        + (z_vertex * (1 - nh3_packing) + .192) * lhe_density / lhe_X0 + nmr_coil_rl_per_cm * z_vertex)
-        elif material == 3:
-            t_before = (t_before + (z_vertex - (cell_length - carbon_small_length)) * carbon_density / carbon_X0
-                        + (cell_length - carbon_small_length + .192) * lhe_density / lhe_X0 - end_cap_rl)
-        elif material == 4:
-            t_before = (t_before + (.192 + front_step3_z) * lhe_density / lhe_X0
-                        + (z_vertex - front_step3_z) * carbon_density / carbon_X0)
-        elif material == 5:
-            t_before = (t_before + (z_vertex - (cell_length - be_small_length)) * be_density / be_X0
-                        + (cell_length - be_small_length + .192) * lhe_density / lhe_X0 - end_cap_rl)
-        elif material == 6:
-            t_before = (t_before + (.192 + front_step3_z) * lhe_density / lhe_X0
-                        + (z_vertex - front_step3_z) * be_density / be_X0)
+        t_before = (T.collimator_exit_rl + T.tank_entrance_rl + T.n2_shield_entrance_rl + T.shield_4K_rl
+                    + tail_piece_rl + end_cap_rl)
+        # polarized targets: 1 = LiD, 2 = NH3; solid targets: 3/4 small/large carbon, 5/6 small/large Be
+        packing = T.lid_packing if material == 1 else T.nh3_packing
+        pol_density = T.lid_density if material == 1 else M.nh3_density
+        pol_X0 = T.lid_X0 if material == 1 else T.nh3_X0
+        solid_density = M.carbon_density if material in (3, 4) else T.be_density
+        solid_X0 = M.carbon_X0 if material in (3, 4) else T.be_X0
+        small_length = T.carbon_small_length if material == 3 else T.be_small_length
+        if material in (1, 2):
+            t_before = (t_before + z_vertex * packing * pol_density / pol_X0
+                        + (z_vertex * (1 - packing) + T.lhe_before_cell) * lhe_density / lhe_X0
+                        + nmr_coil_rl_per_cm * z_vertex)
+        elif material in (3, 5):
+            t_before = (t_before + (z_vertex - (cell_length - small_length)) * solid_density / solid_X0
+                        + (cell_length - small_length + T.lhe_before_cell) * lhe_density / lhe_X0 - end_cap_rl)
+        elif material in (4, 6):
+            t_before = (t_before + (T.lhe_before_cell + front_step3_z) * lhe_density / lhe_X0
+                        + (z_vertex - front_step3_z) * solid_density / solid_X0)
         else:
             print(" ERROR:INVALID FLAG (I=1to6 only)")
             return t_after, t_before
@@ -373,17 +497,13 @@ class RadiatorE155:
         r_track_4 = pow(_sq(x_track_4) + _sq(y_track_4), 0.5)
 
         # target material minus the helium it displaces [X0/cm]
-        if material == 1:
-            self.pol_target_rl_per_cm = lid_packing * (lid_density / lid_X0 - lhe_density / lhe_X0) + nmr_coil_rl_per_cm
-        elif material == 2:
-            self.pol_target_rl_per_cm = nh3_packing * (nh3_density / nh3_X0 - lhe_density / lhe_X0) + nmr_coil_rl_per_cm
-        elif material in (4, 3):
-            self.solid_target_rl_per_cm = carbon_density / carbon_X0 - lhe_density / lhe_X0
-        elif material in (6, 5):
-            self.solid_target_rl_per_cm = be_density / be_X0 - lhe_density / lhe_X0
+        if material in (1, 2):
+            self.pol_target_rl_per_cm = packing * (pol_density / pol_X0 - lhe_density / lhe_X0) + nmr_coil_rl_per_cm
+        elif 3 <= material <= 6:
+            self.solid_target_rl_per_cm = solid_density / solid_X0 - lhe_density / lhe_X0
         pol_rl, solid_rl = self.pol_target_rl_per_cm, self.solid_target_rl_per_cm
         cos_exit = cos(theta_h) * cos(phi_out)
-        al_he = al_density / al_X0 - lhe_density / lhe_X0
+        al_he = M.al_density / M.al_X0 - lhe_density / lhe_X0
 
         def path(rxy):
             return self.path_to_circle(theta_h, phi_vertex, phi_out, r_vertex, rxy, x_beam_offset, y_beam_offset)
@@ -440,19 +560,18 @@ class RadiatorE155:
                                + path(front_inner_radius) * pol_rl)
 
         # ---- label 100: helium inside the tail piece ----
-        t_after = t_after + (cell_length + .192 - z_vertex) * lhe_density / (lhe_X0 * cos(theta_h) * cos(phi_out))
+        t_after = t_after + (cell_length + T.lhe_before_cell - z_vertex) * lhe_density / (lhe_X0 * cos(theta_h) * cos(phi_out))
 
         # tail-piece exit window flange (beam axis offset tail_piece_x_offset, no y offset)
         def flange_track(z):
-            x = z * tan_theta_h + x_vertex - tail_piece_x_offset
-            y = z * tan_phi_out / cos_theta_h + y_vertex
+            x, y = track(z, T.tail_piece_x_offset, 0.0)
             return pow(_sq(x) + _sq(y), .5)
-        r1, r2, r3, r4 = (flange_track(z) for z in (flange_z1, flange_z2, flange_z3, flange_z4))
+        r1, r2, r3, r4 = (flange_track(z) for z in (T.flange_z1, T.flange_z2, T.flange_z3, T.flange_z4))
 
         def pt(rxy):
-            return self.path_to_circle(theta_h, phi_vertex, phi_out, r_vertex, rxy, tail_piece_x_offset, .0)
-        al_rl = al_density / al_X0
-        A, B, D = flange_radius_a, flange_radius_b, flange_radius_d
+            return self.path_to_circle(theta_h, phi_vertex, phi_out, r_vertex, rxy, T.tail_piece_x_offset, .0)
+        al_rl = M.al_density / M.al_X0
+        A, B, D = T.flange_radius_a, T.flange_radius_b, T.flange_radius_d
         if r2 < A and r2 >= B and r1 >= B and r4 < A:
             t_after = t_after + (pt(r2) - pt(r1)) * al_rl
         elif r2 < A and r2 >= B and r1 < B and r4 < A:
@@ -473,37 +592,29 @@ class RadiatorE155:
             t_after = t_after + tail_piece_rl / cos_exit
 
         # 4 K shield window (always crossed for the three spectrometers)
-        t_after = t_after + shield_4K_rl / cos_exit
+        t_after = t_after + T.shield_4K_rl / cos_exit
 
         # N2 shield: thin part inside radius N2EXR
-        dz = n2_exit_distance + cell_length / 2 - z_vertex
+        dz = T.n2_exit_distance + cell_length / 2 - z_vertex
         r_track = pow(_sq(dz * tan_theta_h + x_vertex) + _sq(dz * tan_phi_out / cos_theta_h + y_vertex), .5)
-        t_after = t_after + (n2_exit_thin_rl if r_track < n2_exit_thin_radius else n2_exit_thick_rl)
+        t_after = t_after + (T.n2_exit_thin_rl if r_track < T.n2_exit_thin_radius else T.n2_exit_thick_rl)
 
         # OVC tank exit window: thin inner part [A], thick outer part [B]
-        dz = tank_radius + exit_flange_z + cell_length / 2 - z_vertex
+        dz = T.tank_radius + T.exit_flange_z + cell_length / 2 - z_vertex
         r_track = pow(_sq(dz * tan_theta_h + x_vertex) + _sq(dz * tan_phi_out / cos_theta_h + y_vertex), .5)
-        if r_track < tank_exit_thin_radius:
-            t_after = t_after + tank_exit_thin_rl
-        elif r_track < exit_flange_inner_diameter / 2:
-            t_after = t_after + tank_exit_thick_rl
+        if r_track < T.tank_exit_thin_radius:
+            t_after = t_after + T.tank_exit_thin_rl
+        elif r_track < T.exit_flange_inner_diameter / 2:
+            t_after = t_after + T.tank_exit_thick_rl
 
         # ---- label 150: spectrometer (Al window, Mylar/polyethylene, He gas, air) ----
-        air_X0, mylar_X0, poly_X0 = 36.66, 39.95, 44.8
-        air_density, mylar_density, he_gas_density, poly_density = .00129, 1.39, .000178, 0.935
-        air_length = {1: 153.8, 2: 34.2, 3: 325.0}
-        he_bag_length = {1: 877.0, 2: 426.0, 3: 225.0}
-        spect_al_window_thickness = 0.00254
-        if spectrometer in (1, 2):
-            window = 0.01016 * mylar_density / mylar_X0        # Mylar, 2.75 and 5.5 deg
-        elif spectrometer == 3:
-            window = 0.01524 * poly_density / poly_X0          # polyethylene, 10.5 deg
-        else:
+        if spectrometer not in (1, 2, 3):
             print(" ERROR:INVALID SPECTROMETER VALUE (J=1,2,or3)")
             return t_after, t_before
-        t_after = (t_after + spect_al_window_thickness * al_density / (al_X0 * cos(phi_out) * cos(theta_h))
-                   + window + he_bag_length[spectrometer] * he_gas_density / lhe_X0
-                   + air_length[spectrometer] * air_density / air_X0)
+        sp = (T.spectrometer_2p75deg, T.spectrometer_5p5deg, T.spectrometer_10p5deg)[spectrometer - 1]
+        t_after = (t_after + T.spect_al_window_thickness * M.al_density / (M.al_X0 * cos(phi_out) * cos(theta_h))
+                   + sp.window_thickness * sp.window_density / sp.window_X0
+                   + sp.he_bag_length * M.he_gas_density / lhe_X0 + sp.air_length * M.air_density / M.air_X0)
         return t_after, t_before
 
 
@@ -514,7 +625,8 @@ class RadiatorEG1:
 
     Geometry (CLAS frame, cm): 1 cm long cell of radius 0.73 cm centred at z = -55, PCTFE
     wall, NMR coil, banjo (He bath) exit window at z = -54.25, 4 K shield (z = -46), 100 K
-    shield (z = -36), super-insulation (z = -35), OVC exit (z = -30.6).
+    shield (z = -36), super-insulation (z = -35), OVC exit (z = -30.6).  Constants:
+    namespaces ``materials`` and ``eg1``.
     """
 
     def __init__(self, eg1b):
@@ -534,71 +646,48 @@ class RadiatorEG1:
     def radiation_lengths(self, x_vertex, y_vertex, z_vertex, theta_h, phi_out, material):
         """[RLEG1 / RLEG1B] (t_after, t_before) for a vertex (x, y, z) in the CLAS frame."""
         eg1b = self.eg1b
-        # ---- window radiation lengths [X0] ----
-        beam_entrance_rl = 0.0008             # upstream vacuum vessel entrance, 71 um Al
-        heat_shield_entrance_rl = 0.0000113   # heat shield entrance, 10 um Al
-        banjo_entrance_rl = 0.0008            # banjo entrance, 71 um Al
-        minicup_entrance_rl = 0.000445        # EG1b: Kapton mini-cup entrance, 127 um
-        cell_entrance_rl = 0.0000124          # target cell entrance, 11 um Al
-        lhe_before_cell_rl = 0.000384         # 0.25 cm of LHe before the cell
-        cell_exit_rl = 0.000176 if eg1b else 0.000158   # 50 um (EG1b) / 45 um (EG1a) Kapton
-        minicup_exit_rl = 0.000445            # EG1b: Kapton mini-cup exit, 127 um
-        banjo_exit_rl = 0.0008                # banjo exit, 71 um Al
-        shield_4K_rl_1, shield_4K_rl_2, shield_4K_rl_3 = 0.00022, 0.0012, 0.00084
-        shield_100K_rl_1, shield_100K_rl_2, shield_100K_rl_3 = 0.00022, 0.00136, 0.001
-        superinsulation_rl_1, superinsulation_rl_2 = 0.000001, 0.0000362
-        ovc_exit_rl = 0.0031
-        # ---- cell ----
-        cell_length, cell_radius, wall_thickness, carbon_length = 1.0, 0.73, 0.02, 0.227
-        nmr_thickness = 0.00838
-        # ---- densities [g/cm3] and radiation lengths [g/cm2] ----
-        lhe_density, nh3_density, nd3_density, carbon_density, pctfe_density = 0.145, 0.917, 1.056, 2.265, 2.2
-        nmr_density = 6.391
-        lhe_X0, nh3_X0, nd3_X0, carbon_X0, pctfe_X0 = 94.32, 43.26, 50.5002, 42.70, 34.84
-        cu_X0, fep_X0 = 12.8616, 37.84
-        nmr_X0 = 0.38 * fep_X0 + 0.62 * cu_X0
-        nd3_packing = nh3_packing = 0.58
-        # ---- z positions and radii [cm] ----
-        cell_exit_z = -54.5
-        carbon_exit_z = -55.5 + carbon_length
-        banjo_exit_z, banjo_exit_radius = -54.25, 2.1
-        shield_4K_radius, shield_4K_radius_1, shield_4K_radius_2 = 12.9, 2.05, 2.55
-        shield_100K_radius, shield_100K_radius_1, shield_100K_radius_2 = 27.1, 2.55, 3.8
-        superinsulation_radius = 27.1
-        ovc_exit_radius = 34.8
+        M, T = materials, eg1
+        lhe_density, lhe_X0 = M.lhe_density, M.lhe_X0
+        cell_length, cell_radius, wall_thickness = T.cell_length, T.cell_radius, T.wall_thickness
+        cell_exit_z, carbon_exit_z = T.cell_exit_z, T.carbon_exit_z
+        cell_exit_rl = T.cell_exit_rl_eg1b if eg1b else T.cell_exit_rl_eg1a
 
         # layer_z[n] = z of layer n, layer_r[n] = radius at which the track crosses it [cm]
-        layer_z = [0.0, -55.5 + carbon_length if material == 3 else -54.5, -54.25, -46.0, -36.0, -35.0, -30.6]
+        layer_z = [0.0, carbon_exit_z if material == 3 else cell_exit_z, T.banjo_exit_z, T.shield_4K_z,
+                   T.shield_100K_z, T.superinsulation_z, T.ovc_exit_z]
         layer_r = [0.0] + [self.radius_at_plane(theta_h, phi_out, x_vertex, y_vertex, z_vertex, layer_z[n])
                            for n in range(1, 7)]
         t_after = 0.0
         t_before = 0.0
         if material == 3:
             r_vertex = pow(_sq(x_vertex) + _sq(y_vertex), 0.5)
-            if (r_vertex > cell_radius or z_vertex < -55. - cell_length / 2
-                    or z_vertex > -55. - cell_length / 2 + carbon_length):
+            if (r_vertex > cell_radius or z_vertex < T.cell_center_z - cell_length / 2
+                    or z_vertex > T.cell_center_z - cell_length / 2 + T.carbon_length):
                 print(" ERROR:SCATTERING POINT OUTSIDE C12 TARGET")
                 return t_after, t_before
         r_vertex = pow(_sq(x_vertex) + _sq(y_vertex), 0.5)
-        if r_vertex > cell_radius or z_vertex > -55. + cell_length / 2 or z_vertex < -55. - cell_length / 2:
+        if (r_vertex > cell_radius or z_vertex > T.cell_center_z + cell_length / 2
+                or z_vertex < T.cell_center_z - cell_length / 2):
             print(" ERROR:SCATTERING POINT OUTSIDE TARGET[1,2,4]")
             return t_after, t_before
 
         # ---- before the vertex ----
         if eg1b:
-            t_before = (beam_entrance_rl + heat_shield_entrance_rl + banjo_entrance_rl + minicup_entrance_rl
-                        + lhe_before_cell_rl + cell_entrance_rl)
+            t_before = (T.beam_entrance_rl + T.heat_shield_entrance_rl + T.banjo_entrance_rl + T.minicup_entrance_rl
+                        + T.lhe_before_cell_rl + T.cell_entrance_rl)
         else:
-            t_before = beam_entrance_rl + heat_shield_entrance_rl + banjo_entrance_rl + lhe_before_cell_rl + cell_entrance_rl
-        path_before = fabs(-55.5 - z_vertex)   # path in the cell before the vertex
-        if material == 1:
-            t_before = (t_before + path_before * nd3_packing * nd3_density / nd3_X0
-                        + path_before * (1 - nd3_packing) * lhe_density / lhe_X0)
-        elif material == 2:
-            t_before = (t_before + path_before * nh3_packing * nh3_density / nh3_X0
-                        + path_before * (1 - nh3_packing) * lhe_density / lhe_X0)
+            t_before = (T.beam_entrance_rl + T.heat_shield_entrance_rl + T.banjo_entrance_rl
+                        + T.lhe_before_cell_rl + T.cell_entrance_rl)
+        path_before = fabs(T.cell_entrance_z - z_vertex)   # path in the cell before the vertex
+        # polarized targets: 1 = ND3, 2 = NH3
+        packing = T.nd3_packing if material == 1 else T.nh3_packing
+        pol_density = M.nd3_density if material == 1 else M.nh3_density
+        pol_X0 = T.nd3_X0 if material == 1 else T.nh3_X0
+        if material in (1, 2):
+            t_before = (t_before + path_before * packing * pol_density / pol_X0
+                        + path_before * (1 - packing) * lhe_density / lhe_X0)
         elif material == 3:
-            t_before = t_before + path_before * carbon_density / carbon_X0
+            t_before = t_before + path_before * M.carbon_density / M.carbon_X0
         elif material == 4:
             t_before = t_before + path_before * lhe_density / lhe_X0
         else:
@@ -606,14 +695,14 @@ class RadiatorEG1:
             return t_after, t_before
 
         # target material per cm (SAVEd: for I = 3, 4 the stale/zero value is used, defect B40)
-        if material == 1:
-            self.pol_target_rl_per_cm = nd3_packing * (nd3_density / nd3_X0) + (1 - nd3_packing) * (lhe_density / lhe_X0)
-        elif material == 2:
-            self.pol_target_rl_per_cm = nh3_packing * (nh3_density / nh3_X0) + (1 - nh3_packing) * (lhe_density / lhe_X0)
+        if material in (1, 2):
+            self.pol_target_rl_per_cm = packing * (pol_density / pol_X0) + (1 - packing) * (lhe_density / lhe_X0)
         pol_rl = self.pol_target_rl_per_cm
         cos_exit_abs = fabs(cos(theta_h) * cos(phi_out))
         L1 = layer_r[1]
-        pctfe = pctfe_density / pctfe_X0
+        pctfe = T.pctfe_density / T.pctfe_X0
+        nmr = T.nmr_density / T.nmr_X0
+        nmr_thickness = T.nmr_thickness
 
         # ---- after the vertex: cell exit (end window or side wall + NMR coil) ----
         if material != 3:
@@ -632,15 +721,14 @@ class RadiatorEG1:
                     path_in_nmr = div(L1 - cell_radius - wall_thickness, s)
                     path_in_wall = div(L1 - cell_radius, s) - path_in_nmr
                     path_in_target = path_to_plane - path_in_wall - path_in_nmr
-                    t_after = (t_after + pol_rl * path_in_target + pctfe * path_in_wall
-                               + (nmr_density / nmr_X0) * path_in_nmr)
+                    t_after = t_after + pol_rl * path_in_target + pctfe * path_in_wall + nmr * path_in_nmr
                 else:
                     path_outside = div(L1 - (cell_radius + wall_thickness + nmr_thickness), s)
                     path_in_nmr = div(L1 - cell_radius - wall_thickness, s) - path_outside
                     path_in_wall = div(L1 - cell_radius, s) - path_in_nmr - path_outside
                     path_in_target = path_to_plane - path_in_wall - path_in_nmr - path_outside
                     t_after = (t_after + pol_rl * path_in_target + pctfe * path_in_wall
-                               + (nmr_density / nmr_X0) * path_in_nmr + (lhe_density / lhe_X0) * path_outside)
+                               + nmr * path_in_nmr + (lhe_density / lhe_X0) * path_outside)
         if material == 3:   # carbon target (POLTARGETRL instead of CARBONTARGETRL: defect B40)
             if L1 < cell_radius:
                 t_after = t_after + pol_rl * fabs(carbon_exit_z - z_vertex) / cos_exit_abs + cell_exit_rl / cos_exit_abs
@@ -663,64 +751,70 @@ class RadiatorEG1:
                 t_after = t_after + pol_rl * path_in_target + pctfe * path_in_wall + (lhe_density / lhe_X0) * path_outside
 
         # ---- helium bath and banjo exit window (with acceptance cut) ----
-        if layer_r[2] > banjo_exit_radius:
+        if layer_r[2] > T.banjo_exit_radius:
             print(" PARTICLE OUTSIDE OF BANJO EXIT WINDOW RANGE" if material != 3
                   else " PARTICLE OUTSDIE OF BANJO EXIT WINDOW RANGE")
             return t_after, t_before
         r_vertex = pow(_sq(x_vertex) + _sq(y_vertex), 0.5)
-        path_to_plane = pow(_sq(layer_r[2] - r_vertex) + _sq(banjo_exit_z - z_vertex), 0.5)
+        path_to_plane = pow(_sq(layer_r[2] - r_vertex) + _sq(T.banjo_exit_z - z_vertex), 0.5)
         exit_z = cell_exit_z if material != 3 else carbon_exit_z
         path_in_target = pow(_sq(L1 - r_vertex) + _sq(exit_z - z_vertex), 0.5)
         path_outside = path_to_plane - path_in_target
+        banjo_exit_rl, minicup_exit_rl = T.banjo_exit_rl, T.minicup_exit_rl
         if material != 3:
             if eg1b:
-                t_after = (t_after + ((banjo_exit_rl + minicup_exit_rl) / fabs(cos(theta_h) * cos(phi_out)))
+                t_after = (t_after + ((banjo_exit_rl + minicup_exit_rl) / cos_exit_abs)
                            + path_outside * lhe_density / lhe_X0)
             else:
-                t_after = t_after + (banjo_exit_rl / fabs(cos(theta_h) * cos(phi_out))) + path_outside * lhe_density / lhe_X0
+                t_after = t_after + (banjo_exit_rl / cos_exit_abs) + path_outside * lhe_density / lhe_X0
         else:
             if eg1b:
-                t_after = t_after + ((banjo_exit_rl + minicup_exit_rl) / fabs(cos(theta_h) * cos(phi_out))
+                t_after = t_after + ((banjo_exit_rl + minicup_exit_rl) / cos_exit_abs
                                      + path_outside * lhe_density / lhe_X0)
             else:   # (no fabs here in the Fortran)
                 t_after = t_after + (banjo_exit_rl / (cos(theta_h) * cos(phi_out)) + path_outside * lhe_density / lhe_X0)
 
-        c = fabs(cos(theta_h) * cos(phi_out))
+        def cross_shield(t_after, r, r_out, r1, r2, rl1, rl2, rl3, message):
+            """A heat shield: inner foil (r < r1), foil/tape overlap (r < r2), outer part.
+            Returns (t_after, crossed); crossed is False if the track misses the window."""
+            if r > r_out:
+                print(message)
+                return t_after, False
+            if r < r1:
+                t_after = t_after + rl1 / cos_exit_abs
+            elif r < r2:
+                t_after = t_after + rl2 / cos_exit_abs
+            else:
+                t_after = t_after + rl3 / cos_exit_abs
+            return t_after, True
+
         # ---- 4 K shield: inner foil / tape overlap / outer part ----
-        if layer_r[3] > shield_4K_radius:
-            print(" PARTICLE OUTSDIE OF 4K SHIELD WINDOW RANGE")
+        t_after, crossed = cross_shield(t_after, layer_r[3], T.shield_4K_radius, T.shield_4K_radius_1,
+                                        T.shield_4K_radius_2, T.shield_4K_rl_1, T.shield_4K_rl_2, T.shield_4K_rl_3,
+                                        " PARTICLE OUTSDIE OF 4K SHIELD WINDOW RANGE")
+        if not crossed:
             return t_after, t_before
-        if layer_r[3] < shield_4K_radius_1:
-            t_after = t_after + shield_4K_rl_1 / c
-        elif layer_r[3] < shield_4K_radius_2:
-            t_after = t_after + shield_4K_rl_2 / c
-        else:
-            t_after = t_after + shield_4K_rl_3 / c
         # ---- 100 K shield ----
-        if layer_r[4] > shield_100K_radius:
-            print(" PARTICLE OUTSDIE OF 100K SHIELD RANGE")
+        t_after, crossed = cross_shield(t_after, layer_r[4], T.shield_100K_radius, T.shield_100K_radius_1,
+                                        T.shield_100K_radius_2, T.shield_100K_rl_1, T.shield_100K_rl_2,
+                                        T.shield_100K_rl_3, " PARTICLE OUTSDIE OF 100K SHIELD RANGE")
+        if not crossed:
             return t_after, t_before
-        if layer_r[4] < shield_100K_radius_1:
-            t_after = t_after + shield_100K_rl_1 / c
-        elif layer_r[4] < shield_100K_radius_2:
-            t_after = t_after + shield_100K_rl_2 / c
-        else:
-            t_after = t_after + shield_100K_rl_3 / c
         # ---- super-insulation ----
-        if layer_r[5] > superinsulation_radius:
+        if layer_r[5] > T.superinsulation_radius:
             print(" PARTICLE OUTSDIE OF SUPERINSULATION RANGE")
             return t_after, t_before
         # BUG (defect B39): compares the radius with the radiation length SUPERINSRL1 (1e-6)
         # instead of the hole radius (3.5 cm, SUPERINSR1), so the thick part is always used.
-        if layer_r[5] < superinsulation_rl_1:
-            t_after = t_after + superinsulation_rl_1 / c
+        if layer_r[5] < T.superinsulation_rl_1:
+            t_after = t_after + T.superinsulation_rl_1 / cos_exit_abs
         else:
-            t_after = t_after + superinsulation_rl_2 / c
+            t_after = t_after + T.superinsulation_rl_2 / cos_exit_abs
         # ---- OVC exit window ----
-        if layer_r[6] > ovc_exit_radius:
+        if layer_r[6] > T.ovc_exit_radius:
             print(" PARTICLE OUTSDIE OF OVC WINDOW RANGE")
             return t_after, t_before
-        t_after = t_after + ovc_exit_rl / c
+        t_after = t_after + T.ovc_exit_rl / cos_exit_abs
         # remaining material up to the CLAS drift chambers (lumped constant)
-        t_after = t_after + 0.01143
+        t_after = t_after + T.rest_to_drift_chambers_rl
         return t_after, t_before

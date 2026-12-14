@@ -26,13 +26,14 @@ from collections import namedtuple
 
 import numpy as np
 
-# PARAMETERs of the Fortran (single-precision literals in DOUBLE PRECISION names; their
-# decimal values here).
-PI = 3.14159
-MP = 0.9382723
-ALPHA = 0.00729735257
-HBARC = 1.97327E-16
-MPBARN = 1.E-28
+# PARAMETERs of f2allm.f [same names].  They belong to the published fit, so they keep
+# their values (PI with 6 digits, its own proton mass: defect B54); single-precision
+# literals of the Fortran, their decimal values here.
+PI = 3.14159            # [PI]
+MP = 0.9382723          # [MP] proton mass [GeV]
+ALPHA = 0.00729735257   # [ALPHA] fine-structure constant
+HBARC = 1.97327E-16     # [HBARC] hbar c [GeV m]
+MPBARN = 1.E-28         # [MPBARN] m^2 per barn
 
 #: sigma_tot and its error [microbarn], F2 and its error (-999 for Q2 = 0), and the
 #: kinematics after the call (the Fortran overwrites x or W2).

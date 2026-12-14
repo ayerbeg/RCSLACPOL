@@ -25,6 +25,7 @@ The C++ file with the same content has the same name with \file{.cpp}.
 \file{sf2012.py} & the 2012 model set (\file{newSFs.f}, \file{DSFs.f}, \file{Yoni.f}, \file{sek\_me.f}): \fort{INELnew}, \fort{ELASnew}, \fort{F1F2new}, \fort{G1G2new}, \fort{G1G2DIS}, Pauli suppression, deuteron smearing, DIS $A_1$ fit\\
 \file{christy\_bosted09.py}, \file{\ldots\_tables.py} & Christy--Bosted 2009 (\file{F1F209.f}, \file{f1f209\_dr.f}) and its parameter tables\\
 \file{allm07.py}, \file{r1998.py}, \file{form\_factors.py} & ALLM07 (\file{f2allm.f}), R1998 (\file{r1998.f}, \file{rdcorr.f}), nucleon and nuclear form factors (\file{newSFs.f})\\
+\file{model\_constants.py} & constants used by more than one model file (section~\ref{sec:constants})\\
 \midrule
 \multicolumn{2}{@{}l}{\textsf{\bfseries rc/} -- radiative corrections}\\
 \file{internal\_rc.py} & Kukhto--Shumeiko internal RC (\file{sigmarNEW.f}): Born, $\delta_{VR}$, tails\\
@@ -47,6 +48,32 @@ The C++ file with the same content has the same name with \file{.cpp}.
 \file{data/} & the model tables read at run time, with a \file{README.md} describing each file\\
 \bottomrule
 \end{longtable}}
+
+\section{Where the constants are}
+\label{sec:constants}
+Every number of the Fortran that is a physical constant, a model parameter or a piece of
+target geometry is a named module-level constant (or an attribute of a namespace class) at
+the top of its module, with its Fortran name in brackets, its meaning and its unit in the
+comment, under the same names as in the C++ headers:
+\begin{itemize}
+\item \file{constants.py}: the constants of \file{radcon.inc}, used everywhere;
+\item \file{models/model\_constants.py} (nucleon magnetic moments, dipole mass) and the top of
+  \file{christy\_bosted09.py}, \file{allm07.py}, \file{form\_factors.py}, \file{sf2012.py};
+\item \file{rc/external\_rc.py}, \file{rc/internal\_rc.py} (hadronic vacuum polarization),
+  \file{rc/eloss.py};
+\item \file{target/radiators.py} (\code{materials}, \code{e143}, \code{e155}, \code{eg1}) and
+  \file{target/integration.py} (\code{fixed\_radiators}).
+\end{itemize}
+A value of \file{constants.py} is used in a module only when the Fortran routine has exactly
+that value. The Fortran routines disagree on some of them (proton mass 0.938272, 0.9382723,
+0.9382727, 0.93828, 0.9383, 0.93827, 0.939~GeV; several values of $\pi$ and $\alpha$): all are
+kept, each under its own name, and listed in defect \bugref{B54}, so that a developer who
+wants one common value changes it in one place (and then validates the change as a physics
+change, section~\ref{sec:bitid}). Procedures that the Fortran writes out several times in a
+module (the elastic limits of the external convolutions, the table interpolations of
+\file{newSFs.f}, the vertex grids of the targets, the unpolarized/polarized integrand pairs
+of \file{sigmarNEW.f}) are single helper functions, written with the Fortran's order of
+operations, so that the results are bit-identical.
 
 \section{The rest of the distribution}
 \begin{center}\small

@@ -111,6 +111,7 @@ B50 & util\_opt3.f:948--962 & \cls{NOTE} & \trt{KEPT} & only the left half gets 
 B51 & newSFs.f:117--118 & \cls{MODEL} & \trt{KEPT} & $^3$He nucleon polarizations differ between tails and asymmetries\\
 B52 & newSFs.f:121--142 & \cls{BUG} & \trt{KEPT} & $^3$He quasi-elastic spin structure: proton with the wrong sign\\
 B53 & sigmarNEW.f:132--135 & \cls{NOTE} & \trt{KEPT} & radiated asymmetry divided without guard (scratch row only)\\
+B54 & radcon.inc, F1F209.f, f2allm.f, newSFs.f, \ldots & \cls{MODEL} & \trt{KEPT} & proton mass, $\pi$, $\alpha$, $M_{^3\text{He}}$ differ between routines\\
 \end{longtable}}
 
 Counting each defect once: 51 records, of which 11 have a selectable correction, 9 are
@@ -529,6 +530,25 @@ not been measured). \dpart{C++} Reproduced; a selectable fix (sign of $P_p$ on t
 term) is not yet implemented.
 
 %-----------------------------------------------------------------------------------------
+\defect{B54}{Physical constants differ between routines}{MODEL}{KEPT}
+\dpart{Fortran} The constants are written out routine by routine. Proton (nucleon) mass in
+GeV: 0.938272 (radcon.inc \fort{MN}: kinematics, internal correction, Pauli suppression;
+\fort{MP} of extern*.f), 0.9382723 (f2allm.f), 0.9382727 (F1F209.f: \fort{RESMODD},
+\fort{christy507}, \fort{RESMOD507}), 0.93828 (\fort{F1F2IN09}, \fort{F1F2QE09}), 0.9383
+(\fort{MEC2009} and the deuteron smearing of F1F209.f), 0.93827 (sek\_me.f), 0.939
+(newSFs.f \fort{A1new}, \fort{G1G2DIS}, \fort{G1G2new}; Yoni.f; DSFs.f) and $M^2 = 0.88172$
+($0.939^2$ rounded, \fort{NewFORM}). $^3$He mass: 2.80833 (\fort{FFHE3new}) and 2.80841
+(radcon.inc). $\pi$: 3.141592654, 3.14159, 3.141593, 3.1415926535, 3.1415927, 3.1415926536.
+$\alpha$: 0.00729735 (radcon.inc), 0.00729735257 (f2allm.f), 1/137.036 (F1F209.f),
+1/137.0388 (\fort{F1F2IN09}), $7.2973515\times10^{-3}$ (\fort{BREMS}).
+\dpart{Effect} The masses differ by up to $7\times10^{-4}$ (relative): $W^2$, $\nu$ and $x$
+handed between the correction and the models are shifted at the interfaces (\bugref{B29} is
+one case). Inside a fit its own value is the consistent one. Not quantified.
+\dpart{C++} Every value kept, each a named constant in the header of its module with its
+Fortran name (developer manual, ``Where the constants are''). A common set (PDG) for the
+kinematics and the correction, with the fit-specific values only where they define a fit, is
+recommended; the decision is left to the developers.
+
 \section{Target models}\label{sec:def-targets}
 
 \defect{B16}{E142: radiators undefined outside the angle windows}{HAZARD}{KEPT}

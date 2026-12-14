@@ -39,14 +39,13 @@ double bremsstrahlung_probability(double E_before, double E_after, double thickn
   const double gamma_factor = 1.0;  // 1/Gamma(1+bt): cancels against the normalisation
   double probability = (std::pow(y, bt)) * spectrum_over_k * thickness * constants.b * gamma_factor;
   // analytic integral of y^(bt) phi(y) bt/y over 0 < y < 1 (makes the density integrate to 1)
-  const double normalization = gamma_factor * (1.0 - bt / (1.0 + bt) + 3.0 * bt / (4.0 * (2.0 + bt)) +
-                                               constants.F_Z * (1.0 - bt / (1.0 + bt)));
+  const double normalization = gamma_factor * bremsstrahlung_normalization(bt, constants.F_Z);
   probability = probability / normalization;
   return probability;
 }
 
 double bremsstrahlung_spectrum(double y, double Z, double& F_Z, double& b) {
-  constexpr double alpha = 7.2973515e-3;  // local value in BREMS (differs from constants::alpha)
+  constexpr double alpha = eloss::brems_alpha;  // local value in BREMS (differs from constants::alpha)
   // Radiation logarithms L_rad, L'_rad: Tsai RMP 46 Table B.2 for Z = 1..4, otherwise the
   // Thomas-Fermi-Moliere expressions (Eqs. 3.67, 3.68).  Z is compared exactly: an
   // effective Z of a compound (e.g. 1.0001) uses the formula.

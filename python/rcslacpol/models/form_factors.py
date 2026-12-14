@@ -23,6 +23,13 @@ from ..fmath import exp, sqrt
 from collections import namedtuple
 
 from .. import constants
+from .model_constants import PROTON_MAGNETIC_MOMENT, NEUTRON_MAGNETIC_MOMENT, DIPOLE_MASS2
+
+# ---- constants of the form factors of newSFs.f [Fortran name]
+NUCLEON_MASS2 = 0.88172        # [0.88172] M^2 in tau of NewFORM [GeV^2] (= 0.939^2, rounded)
+HE3_MASS = 2.80833             # [MHE3 in FFHE3new] 3He mass [GeV] (2.80841 in radcon.inc)
+HE3_MAGNETIC_MOMENT = -3.2     # [MUHE3] 3He magnetic moment [nuclear magnetons]
+HBARC2_GEV2_FM2 = 0.0389379    # [HBARC2] (hbar c)^2 [GeV^2 fm^2]: Q^2 to fm^-2
 
 #: Sachs form factors of proton and neutron (G_M in nuclear magnetons, G_M(0) = mu).
 NucleonFormFactors = namedtuple("NucleonFormFactors", "GEp GEn GMp GMn")
@@ -46,8 +53,8 @@ def nucleon_form_factors(model, Q2):
     NucleonFormFactors
         GMn from a continued-fraction fit (CLAS/Mainz), GEn of Galster form (Madey).
     """
-    nucleon_mass2_fit = 0.88172
-    mu_p, mu_n = 2.792782, -1.913148
+    nucleon_mass2_fit = NUCLEON_MASS2
+    mu_p, mu_n = PROTON_MAGNETIC_MOMENT, NEUTRON_MAGNETIC_MOMENT
     tau = Q2 / (4.0 * nucleon_mass2_fit)
     if model == 21:
         GEp = (1.0 + tau * (3.439 + tau * (-1.602 + tau * 0.068))) / \
@@ -63,7 +70,7 @@ def nucleon_form_factors(model, Q2):
         print(" Wrong Farm Factor Model")
         return NucleonFormFactors(0.0, 0.0, 0.0, 0.0)
     GMn = mu_n / (1.0 + 3.26 * Q2 / (1 - 0.272 * Q2 / (1 + 0.0123 * Q2 / (1 - 2.52 * Q2 / (1 + 2.55 * Q2)))))
-    t = 1.0 + Q2 / .71
+    t = 1.0 + Q2 / DIPOLE_MASS2
     G_dipole = 1.0 / (t * t)
     GEn = 0.888 * (-mu_n) * tau * G_dipole / (1.0 + 3.21 * tau)
     return NucleonFormFactors(GEp, GEn, GMp, GMn)
@@ -108,7 +115,7 @@ def he3_form_factors(Q2):
     (GE, GM) : tuple of float
         Z F_C and Z mu F_M (Z = 2, mu = -3.2).
     """
-    mu_he3, he3_mass, hbarc2_GeV_fm = -3.2, 2.80833, 0.0389379   # (GeV fm)^2
+    mu_he3, he3_mass, hbarc2_GeV_fm = HE3_MAGNETIC_MOMENT, HE3_MASS, HBARC2_GEV2_FM2
     AFC, BFC, CFC, DFC, PFC, Q0FC = 0.675, 0.366, 0.836, -0.00678, 0.9, 3.98
     AFM, BFM, CFM = 0.654, 0.456, 0.821
     AA, BA = 0.034, 2.72

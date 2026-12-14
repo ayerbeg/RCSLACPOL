@@ -46,15 +46,69 @@
 namespace rcslacpol::rc {
 
 namespace {
-constexpr double pi_local = 3.141592654;  // local DATA PI of extern*.f
-constexpr double proton_mass = 0.938272;  // local DATA MP of extern*.f [GeV]
+using external::elastic_margin;
+using external::proton_mass;
 inline double square(double x) { return x * x; }
 
-/// Analytic integral over 0 < y < 1 of the normalised energy-loss density without the
-/// 1/Gamma factor (Fortran NORMCOR of EXTERNI*NEW): divides the integrands so that the
-/// probability density integrates to 1.
-inline double spectrum_norm(double bt, double F_Z) {
-  return (1.0 - bt / (1.0 + bt) + 3.0 * bt / (4.0 * (2.0 + bt)) + F_Z * (1.0 - bt / (1.0 + bt)));
+/// sin^2(theta/2), theta in degrees.
+inline double sin2_half_angle(double theta_deg) { return square(std::sin(theta_deg * external::pi / 360.0)); }
+
+/// E' of elastic scattering on the proton at incident energy E.
+inline double elastic_Ep(double E, double sin2_half_theta) {
+  return E / (1.0 + (2.0 * E / proton_mass) * sin2_half_theta);
+}
+/// Incident E for which E' is the elastic peak.
+inline double elastic_E(double Ep, double sin2_half_theta) {
+  return Ep / (1.0 - (2.0 * Ep / proton_mass) * sin2_half_theta);
+}
+/// W^2 at Bjorken x = x_cut for incident energy E (E' free).  The parentheses differ from
+/// W2_cut_at_Ep() as in the Fortran.
+inline double W2_cut_at_E(double E, double sin2_half_theta, double x_cut) {
+  return proton_mass * proton_mass + (1.0 / x_cut - 1.0) * (4.0 * E * E * sin2_half_theta /
+                                                            (1.0 + 2.0 * E * sin2_half_theta / (proton_mass * x_cut)));
+}
+/// W^2 at Bjorken x = x_cut for scattered energy E' (E free).
+inline double W2_cut_at_Ep(double Ep, double sin2_half_theta, double x_cut) {
+  return proton_mass * proton_mass + (1.0 / x_cut - 1.0) * (4.0 * Ep * Ep * sin2_half_theta) /
+                                         (1.0 - 2.0 * Ep * sin2_half_theta / (proton_mass * x_cut));
+}
+/// Upper limit of the E' integration at incident energy E: the elastic peak minus
+/// @p margin or, with tails off, the E' of x = x_cut.
+inline double Ep_upper_limit(double E, double sin2_half_theta, double x_cut, bool tails_on, double margin) {
+  double Ep_max = elastic_Ep(E, sin2_half_theta) - margin;
+  const double W2_cut = W2_cut_at_E(E, sin2_half_theta, x_cut);
+  if (!tails_on)
+    Ep_max = (proton_mass * proton_mass + 2.0 * proton_mass * E - W2_cut) / (2.0 * proton_mass + 4.0 * E * sin2_half_theta);
+  return Ep_max;
+}
+/// Lower limit of the E integration at scattered energy E': the elastic threshold plus
+/// @p margin or, with tails off, the E of x = x_cut.
+inline double E_lower_limit(double Ep, double sin2_half_theta, double x_cut, bool tails_on, double margin) {
+  double E_min = elastic_E(Ep, sin2_half_theta) + margin;
+  const double W2_cut = W2_cut_at_Ep(Ep, sin2_half_theta, x_cut);
+  if (!tails_on)
+    E_min = (W2_cut - proton_mass * proton_mass + 2.0 * proton_mass * Ep) / (2.0 * proton_mass - 4.0 * Ep * sin2_half_theta);
+  return E_min;
+}
+/// Soft-photon cut Delta of the run [GeV].
+inline double soft_cut_from_flags(const Flags& flags) {
+  double soft_cut = flags.external_soft_cut;  // nominal 0.01 GeV
+  if (flags.external_cut_test) soft_cut = external::soft_cut_test;
+  return soft_cut;
+}
+/// Fractional loss y from the integration variable u = y^(bt).
+inline double y_from_u(double u, double bt) {
+  const double inv_bt = 1.0 / bt;
+  return std::pow(u, inv_bt);
+}
+/// Probability to lose less than a fraction y_limit, as written out in EXTERN1NEW and
+/// extern.f (gamma_factor = 1/Gamma(1+bt) there, 1 in EXTERN1NEW; it cancels).  The order
+/// of operations differs from soft_integral() (statement function of EXTERN2NEW).
+inline double soft_probability(double y_limit, double bt, double F_Z, double gamma_factor) {
+  const double prob = gamma_factor * (std::pow(y_limit, bt)) *
+                      ((1.0 - bt * y_limit / (1.0 + bt)) * (1.0 + F_Z) + 3.0 * bt * y_limit * y_limit / (4.0 * (2.0 + bt)));
+  const double norm = gamma_factor * ((1.0 - bt / (1.0 + bt)) * (1.0 + F_Z) + 3.0 * bt / (4.0 * (2.0 + bt)));
+  return prob / norm;
 }
 
 /// Integral of the energy-loss density from y = 0 to y = y_limit (unnormalised; divide by
@@ -76,37 +130,23 @@ double ExternalRC::sigma_external_new_after_only(double t_after) {
   const auto& flags = ctx_.flags;
   const double E_beam = kin.E_beam, E_prime = kin.E_prime, theta_deg = kin.theta_deg, Z_eff = kin.Z_eff,
                x_cut = kin.x_cut;
-  state.t_before = 0.0;
-  state.t_after = t_after;
-  state.soft_cut = flags.external_soft_cut;  // nominal 0.01 GeV
-  if (flags.external_cut_test) state.soft_cut = 0.05;
-  const double soft_cut = state.soft_cut;
+  const double soft_cut = begin_convolution(0.0, t_after);
 
-  const double sin2_half_theta = square(std::sin(theta_deg * pi_local / 360.0));
+  const double sin2_half_theta = sin2_half_angle(theta_deg);
 
   // called once only to set the Z-dependent constants F(Z), b
   (void)energy_loss_probability(E_beam, E_prime, t_after, Z_eff, false, brems_constants);
 
   // P_after: probability that E' loses less than Delta, E' in [E_p, E_p + Delta]
   const double bt = brems_constants.b * t_after;
-  double y_limit = soft_cut / E_prime;
-  double prob_soft_after = (std::pow(y_limit, bt)) * ((1.0 - bt * y_limit / (1.0 + bt)) * (1.0 + brems_constants.F_Z) +
-                                                      3.0 * bt * y_limit * y_limit / (4.0 * (2.0 + bt)));
-  const double norm = ((1.0 - bt / (1.0 + bt)) * (1.0 + brems_constants.F_Z) + 3.0 * bt / (4.0 * (2.0 + bt)));
-  prob_soft_after = prob_soft_after / norm;
+  const double prob_soft_after = soft_probability(soft_cut / E_prime, bt, brems_constants.F_Z, 1.0);
   // (the Fortran also computes PROBTOT_EP, never used)
 
   const double sigma_internal = internal_.sigma_radiated(E_beam, E_prime, theta_deg);
   const double I1 = sigma_internal * prob_soft_after;
 
   // I2: E' from E_p + Delta up to the elastic peak E'_el(E_s)
-  double Ep_max = E_beam / (1.0 + (2.0 * E_beam / proton_mass) * sin2_half_theta);
-  const double W2_cut = proton_mass * proton_mass +
-                        (1.0 / x_cut - 1.0) * (4.0 * E_beam * E_beam * sin2_half_theta /
-                                               (1.0 + 2.0 * E_beam * sin2_half_theta / (proton_mass * x_cut)));
-  if (!flags.tails_on)
-    Ep_max = (proton_mass * proton_mass + 2.0 * proton_mass * E_beam - W2_cut) /
-             (2.0 * proton_mass + 4.0 * E_beam * sin2_half_theta);
+  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, 0.0);
   const double Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   int n_max_level = 0;
@@ -124,14 +164,9 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
   const double E_beam = kin.E_beam, E_prime = kin.E_prime, theta_deg = kin.theta_deg, Z_eff = kin.Z_eff,
                x_cut = kin.x_cut;
   constexpr double tolerance = 1.0e-3;  // relative accuracy of the I3 and I4 integrals
-  state.t_before = t_before;
-  state.t_after = t_after;
-  state.soft_cut = flags.external_soft_cut;  // nominal 0.01 GeV
-  if (flags.external_cut_test) state.soft_cut = 0.05;
-  const double soft_cut = state.soft_cut;
-  const double elastic_margin = 1.0e-5;  // stay this far [GeV] from the elastic peak
+  const double soft_cut = begin_convolution(t_before, t_after);
 
-  const double sin2_half_theta = square(std::sin(theta_deg * pi_local / 360.0));
+  const double sin2_half_theta = sin2_half_angle(theta_deg);
 
   // called once only to set the Z-dependent constants F(Z), b
   (void)energy_loss_probability(E_beam, E_beam / 2.0, t_before, Z_eff, false, brems_constants);
@@ -144,7 +179,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
 
   // probability of any loss that still allows the scattering (E down to the elastic E_min)
   double E_max = E_beam;
-  double E_min = E_prime / (1.0 - (2.0 * E_prime / proton_mass) * sin2_half_theta);
+  double E_min = elastic_E(E_prime, sin2_half_theta);
   y_limit = (E_max - E_min) / E_beam;
   const double prob_total_before = soft_integral(y_limit, brems_constants.F_Z, bt) / norm;
 
@@ -154,7 +189,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
   norm = soft_integral(1.0, brems_constants.F_Z, bt);
   const double prob_soft_after = soft_integral(y_limit, brems_constants.F_Z, bt) / norm;
 
-  double Ep_max = E_beam / (1.0 + (2.0 * E_beam / proton_mass) * sin2_half_theta);
+  double Ep_max = elastic_Ep(E_beam, sin2_half_theta);
   double Ep_min = E_prime;
   y_limit = (Ep_max - Ep_min) / E_prime;
   const double prob_total_after = soft_integral(y_limit, brems_constants.F_Z, bt) / norm;
@@ -164,13 +199,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
   const double I1 = sigma_internal * prob_soft_before * prob_soft_after;
 
   // I2: E in the soft bin, E' integrated (old integrand, direct variable E')
-  Ep_max = E_beam / (1.0 + (2.0 * E_beam / proton_mass) * sin2_half_theta) - elastic_margin;
-  double W2_cut = proton_mass * proton_mass +
-                  (1.0 / x_cut - 1.0) * (4.0 * E_beam * E_beam * sin2_half_theta /
-                                         (1.0 + 2.0 * E_beam * sin2_half_theta / (proton_mass * x_cut)));
-  if (!flags.tails_on)
-    Ep_max = (proton_mass * proton_mass + 2.0 * proton_mass * E_beam - W2_cut) /
-             (2.0 * proton_mass + 4.0 * E_beam * sin2_half_theta);
+  Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
   Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   bt = brems_constants.b * t_after;
@@ -188,14 +217,9 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
 
   // I3: E integrated (variable u = y^(bt)), E' in the soft bin.  Skipped if P_after < 0.001.
   E_max = E_beam - soft_cut;
-  E_min = E_prime / (1.0 - (2.0 * E_prime / proton_mass) * sin2_half_theta) + elastic_margin;
-  W2_cut = proton_mass * proton_mass + (1.0 / x_cut - 1.0) * (4.0 * E_prime * E_prime * sin2_half_theta) /
-                                           (1.0 - 2.0 * E_prime * sin2_half_theta / (proton_mass * x_cut));
-  if (!flags.tails_on)
-    E_min = (W2_cut - proton_mass * proton_mass + 2.0 * proton_mass * E_prime) /
-            (2.0 * proton_mass - 4.0 * E_prime * sin2_half_theta);
+  E_min = E_lower_limit(E_prime, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
   double I3 = 0.0;
-  if (E_max > E_min && prob_soft_after > 0.001) {
+  if (E_max > E_min && prob_soft_after > external::min_soft_probability) {
     bt = brems_constants.b * t_before;
     u_min = std::pow((E_beam - E_max) / E_beam, bt);
     u_max = std::pow((E_beam - E_min) / E_beam, bt);
@@ -212,13 +236,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
           (prob_total_after - prob_soft_after) * I3 / prob_soft_after) /
          2.0;
   } else {
-    Ep_max = E_beam / (1.0 + (2.0 * E_beam / proton_mass) * sin2_half_theta) - elastic_margin;
-    W2_cut = proton_mass * proton_mass +
-             (1.0 / x_cut - 1.0) * (4.0 * E_beam * E_beam * sin2_half_theta /
-                                    (1.0 + 2.0 * E_beam * sin2_half_theta / (proton_mass * x_cut)));
-    if (!flags.tails_on)
-      Ep_max = (proton_mass * proton_mass + 2.0 * proton_mass * E_beam - W2_cut) /
-               (2.0 * proton_mass + 4.0 * E_beam * sin2_half_theta);
+    Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
     Ep_min = E_prime + soft_cut;
     bt = brems_constants.b * t_after;
     u_min = std::pow((Ep_min - E_prime) / Ep_min, bt);
@@ -234,32 +252,25 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
 // E' = E_p/(1-y).  (EXTERNI2NEW: not called by the 2012 code, kept for the unit test.)
 double ExternalRC::new_integrand_Ep(double u) {
   const double bt = brems_constants.b * state.t_after;
-  const double inv_bt = 1.0 / bt;
-  const double y = std::pow(u, inv_bt);
+  const double y = y_from_u(u, bt);
   const double Ep_vertex = kin.E_prime / (1.0 - y);
   const double sigma_internal = internal_.sigma_radiated(kin.E_beam, Ep_vertex, kin.theta_deg);
   const double brems = bremsstrahlung_spectrum(y, kin.Z_eff, brems_constants.F_Z, brems_constants.b);
-  const double norm = spectrum_norm(bt, brems_constants.F_Z);
+  const double norm = bremsstrahlung_normalization(bt, brems_constants.F_Z);
   return brems * sigma_internal / norm;
 }
 
 // Integrand of I3 over u = y^(bt): phi(y) sigma_int(E, E_p) / norm with E = E_s (1-y);
 // multiplied by the beam polarization left after radiating if beam_depolarization is on.
 double ExternalRC::new_integrand_E(double u) {
-  const auto& flags = ctx_.flags;
   const double bt = brems_constants.b * state.t_before;
-  const double inv_bt = 1.0 / bt;
-  const double y = std::pow(u, inv_bt);
+  const double y = y_from_u(u, bt);
   kin.E_vertex = kin.E_beam * (1.0 - y);
   const double sigma_internal = internal_.sigma_radiated(kin.E_vertex, kin.E_prime, kin.theta_deg);
   double b_discarded = 0.0;  // BREMS writes b into a local here, not into /B_ELOSS/
   const double brems = bremsstrahlung_spectrum(y, kin.Z_eff, brems_constants.F_Z, b_discarded);
-  const double norm = spectrum_norm(bt, brems_constants.F_Z);
-  const double depol = bremsstrahlung_depolarization(kin.E_beam, kin.E_vertex, kin.Z_eff);
-  const double beam_pol_factor = 1.0 - depol;
-  double result = brems * sigma_internal / norm;
-  if (flags.do_polarized && flags.beam_depolarization) result = result * beam_pol_factor;
-  return result;
+  const double norm = bremsstrahlung_normalization(bt, brems_constants.F_Z);
+  return apply_beam_depolarization(brems * sigma_internal / norm);
 }
 
 // Outer integrand of I4 over u = y_after^(bt_a): fixes E' = E_p/(1-y) (stored in
@@ -269,25 +280,17 @@ double ExternalRC::new_integrand_Ep_outer(double u) {
   const auto& flags = ctx_.flags;
   constexpr double tolerance_inner = 5.0e-4;  // relative accuracy of the inner E integral
   const double E_beam = kin.E_beam, E_prime = kin.E_prime, x_cut = kin.x_cut;
-  const double elastic_margin = 1.0e-5;
   double bt = brems_constants.b * state.t_after;
-  const double inv_bt = 1.0 / bt;
-  const double y = std::pow(u, inv_bt);
+  const double y = y_from_u(u, bt);
   y_after_current_ = y;
   outer_Ep_vertex = E_prime / (1.0 - y);
   const double Ep_vertex = outer_Ep_vertex;
-  const double norm = spectrum_norm(bt, brems_constants.F_Z);
+  const double norm = bremsstrahlung_normalization(bt, brems_constants.F_Z);
 
   // E from the elastic threshold for this E' up to E_s - Delta
-  const double sin2_half_theta = square(std::sin(kin.theta_deg * pi_local / 360.0));
+  const double sin2_half_theta = sin2_half_angle(kin.theta_deg);
   const double E_max = E_beam - state.soft_cut;
-  double E_min = Ep_vertex / (1.0 - (2.0 * Ep_vertex / proton_mass) * sin2_half_theta) + elastic_margin;
-  const double W2_cut = proton_mass * proton_mass + (1.0 / x_cut - 1.0) *
-                                                        (4.0 * Ep_vertex * Ep_vertex * sin2_half_theta) /
-                                                        (1.0 - 2.0 * Ep_vertex * sin2_half_theta / (proton_mass * x_cut));
-  if (!flags.tails_on)
-    E_min = (W2_cut - proton_mass * proton_mass + 2.0 * proton_mass * Ep_vertex) /
-            (2.0 * proton_mass - 4.0 * Ep_vertex * sin2_half_theta);
+  const double E_min = E_lower_limit(Ep_vertex, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
 
   double I_inner = 0.0;
   if (E_max > E_min) {
@@ -306,13 +309,11 @@ double ExternalRC::new_integrand_Ep_outer(double u) {
 // phi = 1 + F(Z)): defect B32/B33; fixes.b32_b33_extern_ep_weight uses the correct
 // weight phi(y_a)/(1-y_a).
 double ExternalRC::new_integrand_E_inner(double u) {
-  const auto& flags = ctx_.flags;
   const double bt = brems_constants.b * state.t_before;
-  const double inv_bt = 1.0 / bt;
-  const double y = std::pow(u, inv_bt);
+  const double y = y_from_u(u, bt);
   kin.E_vertex = kin.E_beam * (1.0 - y);
   const double sigma_internal = internal_.sigma_radiated(kin.E_vertex, outer_Ep_vertex, kin.theta_deg);
-  const double norm = spectrum_norm(bt, brems_constants.F_Z);
+  const double norm = bremsstrahlung_normalization(bt, brems_constants.F_Z);
   const double brems_before = bremsstrahlung_spectrum(y, kin.Z_eff, brems_constants.F_Z, brems_constants.b);
   double brems_after;
   if (!ctx_.fixes.b32_b33_extern_ep_weight) {
@@ -323,11 +324,7 @@ double ExternalRC::new_integrand_E_inner(double u) {
     brems_after = bremsstrahlung_spectrum(y_after_current_, kin.Z_eff, brems_constants.F_Z, brems_constants.b) /
                   (1.0 - y_after_current_);
   }
-  const double depol = bremsstrahlung_depolarization(kin.E_beam, kin.E_vertex, kin.Z_eff);
-  const double beam_pol_factor = 1.0 - depol;
-  double result = brems_before * brems_after * sigma_internal / norm;
-  if (flags.do_polarized && flags.beam_depolarization) result = result * beam_pol_factor;
-  return result;
+  return apply_beam_depolarization(brems_before * brems_after * sigma_internal / norm);
 }
 
 // =======================================================================================
@@ -340,35 +337,19 @@ double ExternalRC::sigma_external_old_after_only(double t_after) {
   const double E_beam = kin.E_beam, E_prime = kin.E_prime, theta_deg = kin.theta_deg, Z_eff = kin.Z_eff,
                x_cut = kin.x_cut;
   constexpr double tolerance = 5.0e-5, first_step = 0.01, min_step = 1.0e-30;  // Runge-Kutta settings
-  state.t_before = 0.0;
-  state.t_after = t_after;
-  state.soft_cut = flags.external_soft_cut;  // nominal 0.01 GeV
-  if (flags.external_cut_test) state.soft_cut = 0.05;
-  const double soft_cut = state.soft_cut;
-  const double sin2_half_theta = square(std::sin(theta_deg * pi_local / 360.0));
+  const double soft_cut = begin_convolution(0.0, t_after);
+  const double sin2_half_theta = sin2_half_angle(theta_deg);
   (void)energy_loss_probability(E_beam, E_prime, t_after, Z_eff, false, brems_constants);  // sets F(Z), b
 
   // P_after with the full Tsai normalisation 1/Gamma(1+bt) (cancels in the ratio)
   const double bt = brems_constants.b * t_after;
   const double gamma_factor = 1.0 / std::tgamma(1.0 + bt);  // Fortran intrinsic GAMMA
-  const double y_limit = soft_cut / E_prime;
-  double prob_soft_after = gamma_factor * (std::pow(y_limit, bt)) *
-                           ((1.0 - bt * y_limit / (1.0 + bt)) * (1.0 + brems_constants.F_Z) +
-                            3.0 * bt * y_limit * y_limit / (4.0 * (2.0 + bt)));
-  const double norm =
-      gamma_factor * ((1.0 - bt / (1.0 + bt)) * (1.0 + brems_constants.F_Z) + 3.0 * bt / (4.0 * (2.0 + bt)));
-  prob_soft_after = prob_soft_after / norm;
+  const double prob_soft_after = soft_probability(soft_cut / E_prime, bt, brems_constants.F_Z, gamma_factor);
 
   const double sigma_internal = internal_.sigma_radiated(E_beam, E_prime, theta_deg);
   const double I1 = sigma_internal * prob_soft_after;
 
-  double Ep_max = E_beam / (1.0 + (2.0 * E_beam / proton_mass) * sin2_half_theta);
-  const double W2_cut = proton_mass * proton_mass +
-                        (1.0 / x_cut - 1.0) * (4.0 * E_beam * E_beam * sin2_half_theta /
-                                               (1.0 + 2.0 * E_beam * sin2_half_theta / (proton_mass * x_cut)));
-  if (!flags.tails_on)
-    Ep_max = (proton_mass * proton_mass + 2.0 * proton_mass * E_beam - W2_cut) /
-             (2.0 * proton_mass + 4.0 * E_beam * sin2_half_theta);
+  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, 0.0);
   const double Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   if (Ep_max > Ep_min)
@@ -386,48 +367,26 @@ double ExternalRC::sigma_external_old(double t_before, double t_after) {
   // region) uses the finer tolerance_inner
   constexpr double tolerance_inner = 3.0e-6, tolerance = 5.0e-5, first_step = 0.01, min_step = 1.0e-30,
                    W2_split = 1.0;
-  state.t_before = t_before;
-  state.t_after = t_after;
-  state.soft_cut = flags.external_soft_cut;  // nominal 0.01 GeV
-  if (flags.external_cut_test) state.soft_cut = 0.05;
-  const double soft_cut = state.soft_cut;
-  const double elastic_margin = 1.0e-5;  // stay this far [GeV] from the elastic peak
-  const double sin2_half_theta = square(std::sin(theta_deg * pi_local / 360.0));
+  const double soft_cut = begin_convolution(t_before, t_after);
+  const double sin2_half_theta = sin2_half_angle(theta_deg);
   (void)energy_loss_probability(E_beam, E_beam / 2.0, t_before, Z_eff, false, brems_constants);  // F(Z), b
 
   // P_before
   double bt = brems_constants.b * t_before;
   double gamma_factor = 1.0 / std::tgamma(1.0 + bt);
-  double y_limit = soft_cut / E_beam;
-  double prob_soft_before = gamma_factor * (std::pow(y_limit, bt)) *
-                            ((1.0 - bt * y_limit / (1.0 + bt)) * (1.0 + brems_constants.F_Z) +
-                             3.0 * bt * y_limit * y_limit / (4.0 * (2.0 + bt)));
-  double norm =
-      gamma_factor * ((1.0 - bt / (1.0 + bt)) * (1.0 + brems_constants.F_Z) + 3.0 * bt / (4.0 * (2.0 + bt)));
-  prob_soft_before = prob_soft_before / norm;
+  const double prob_soft_before = soft_probability(soft_cut / E_beam, bt, brems_constants.F_Z, gamma_factor);
   // (PROBTOT_E, PROBTOT_EP: computed but unused in the Fortran)
 
   // P_after
   bt = brems_constants.b * t_after;
   gamma_factor = 1.0 / std::tgamma(1.0 + bt);
-  y_limit = soft_cut / E_prime;
-  double prob_soft_after = gamma_factor * (std::pow(y_limit, bt)) *
-                           ((1.0 - bt * y_limit / (1.0 + bt)) * (1.0 + brems_constants.F_Z) +
-                            3.0 * bt * y_limit * y_limit / (4.0 * (2.0 + bt)));
-  norm = gamma_factor * ((1.0 - bt / (1.0 + bt)) * (1.0 + brems_constants.F_Z) + 3.0 * bt / (4.0 * (2.0 + bt)));
-  prob_soft_after = prob_soft_after / norm;
+  const double prob_soft_after = soft_probability(soft_cut / E_prime, bt, brems_constants.F_Z, gamma_factor);
 
   const double sigma_internal = internal_.sigma_radiated(E_beam, E_prime, theta_deg);
   const double I1 = sigma_internal * prob_soft_before * prob_soft_after;
 
   // I2: E' integrated
-  double Ep_max = E_beam / (1.0 + (2.0 * E_beam / proton_mass) * sin2_half_theta) - elastic_margin;
-  double W2_cut = proton_mass * proton_mass +
-                  (1.0 / x_cut - 1.0) * (4.0 * E_beam * E_beam * sin2_half_theta /
-                                         (1.0 + 2.0 * E_beam * sin2_half_theta / (proton_mass * x_cut)));
-  if (!flags.tails_on)
-    Ep_max = (proton_mass * proton_mass + 2.0 * proton_mass * E_beam - W2_cut) /
-             (2.0 * proton_mass + 4.0 * E_beam * sin2_half_theta);
+  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
   const double Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   int n_max_level = 0;
@@ -438,14 +397,9 @@ double ExternalRC::sigma_external_old(double t_before, double t_after) {
 
   // I3: E integrated
   const double E_max = E_beam - soft_cut;
-  double E_min = E_prime / (1.0 - (2.0 * E_prime / proton_mass) * sin2_half_theta) + elastic_margin;
-  W2_cut = proton_mass * proton_mass + (1.0 / x_cut - 1.0) * (4.0 * E_prime * E_prime * sin2_half_theta) /
-                                           (1.0 - 2.0 * E_prime * sin2_half_theta / (proton_mass * x_cut));
-  if (!flags.tails_on)
-    E_min = (W2_cut - proton_mass * proton_mass + 2.0 * proton_mass * E_prime) /
-            (2.0 * proton_mass - 4.0 * E_prime * sin2_half_theta);
+  const double E_min = E_lower_limit(E_prime, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
   double I3 = 0.0;
-  if (E_max > E_min && prob_soft_after > 0.001)  // integrated downwards "for improved accuracy"
+  if (E_max > E_min && prob_soft_after > external::min_soft_probability)  // integrated downwards "for improved accuracy"
     I3 = runge_kutta_.integrate([this](double x) { return old_integrand_E(x); }, I3, E_max, E_min, tolerance,
                                 first_step, min_step);
   I3 = -(I3 * prob_soft_after);
@@ -454,9 +408,7 @@ double ExternalRC::sigma_external_old(double t_before, double t_after) {
   double W2_min = proton_mass * proton_mass + elastic_margin;
   const double W2_max = proton_mass * proton_mass + 2.0 * proton_mass * ((E_beam - soft_cut) - (E_prime + soft_cut)) -
                         4.0 * (E_beam - soft_cut) * (E_prime + soft_cut) * sin2_half_theta;
-  W2_cut = proton_mass * proton_mass + (1.0 / x_cut - 1.0) * (4.0 * E_prime * E_prime * sin2_half_theta) /
-                                           (1.0 - 2.0 * E_prime * sin2_half_theta / (proton_mass * x_cut));
-  if (!flags.tails_on) W2_min = W2_cut;
+  if (!flags.tails_on) W2_min = W2_cut_at_Ep(E_prime, sin2_half_theta, x_cut);
   double I4 = 0.0, I4_high = 0.0;
   if (flags.external_peaking) {
     I4 = I2 * I3 / I1;  // peaking estimate
@@ -486,16 +438,11 @@ double ExternalRC::integrand_Ep(double Ep) {
 // E integrand in the direct variable: I(E_s, E, t_b) sigma_int(E, E_p) (x beam
 // polarization factor)  (EXTERNI3).
 double ExternalRC::old_integrand_E(double E) {
-  const auto& flags = ctx_.flags;
   kin.E_vertex = E;
   const double sigma_internal = internal_.sigma_radiated(kin.E_vertex, kin.E_prime, kin.theta_deg);
   const double brems =
       energy_loss_probability(kin.E_beam, kin.E_vertex, state.t_before, kin.Z_eff, false, brems_constants);
-  const double depol = bremsstrahlung_depolarization(kin.E_beam, kin.E_vertex, kin.Z_eff);
-  const double beam_pol_factor = 1.0 - depol;
-  double result = brems * sigma_internal;
-  if (flags.do_polarized && flags.beam_depolarization) result = result * beam_pol_factor;
-  return result;
+  return apply_beam_depolarization(brems * sigma_internal);
 }
 
 // Outer integrand of I4 over the vertex W^2: inner integral over Q^2 (EXTERNI4).
@@ -504,7 +451,7 @@ double ExternalRC::old_integrand_W2(double W2_value) {
   constexpr double tolerance_inner = 5.0e-5, tiny = 1.0e-14;
   state.W2 = W2_value;
   const double W2 = state.W2;
-  const double sin2_half_theta = square(std::sin(kin.theta_deg * pi_local / 360.0));
+  const double sin2_half_theta = sin2_half_angle(kin.theta_deg);
   const double E_vertex_max = kin.E_beam - state.soft_cut;
   const double Ep_vertex_min = kin.E_prime + state.soft_cut;
   // Q^2 range allowed at this W^2 for E <= E_s - Delta and E' >= E_p + Delta
@@ -527,10 +474,9 @@ double ExternalRC::old_integrand_W2(double W2_value) {
 // Inner integrand of I4 over the vertex Q^2 at fixed W^2: solves for the vertex (E, E')
 // and returns I(E_s,E,t_b) I(E',E_p,t_a) sigma_int(E,E') / Jacobian  (EXTERNI5).
 double ExternalRC::old_integrand_Q2(double Q2_value) {
-  const auto& flags = ctx_.flags;
   const double Q2 = Q2_value;
   const double W2 = state.W2;
-  const double sin2_half_theta = square(std::sin(kin.theta_deg * pi_local / 360.0));
+  const double sin2_half_theta = sin2_half_angle(kin.theta_deg);
   // E - E' = nu = (W^2 + Q^2 - M^2)/(2M) and E E' = Q^2/(4 sin^2(theta/2))
   const double b_coef = (W2 + Q2 - proton_mass * proton_mass) / (2.0 * proton_mass);
   const double c_coef = Q2 / (4.0 * sin2_half_theta);
@@ -543,9 +489,20 @@ double ExternalRC::old_integrand_Q2(double Q2_value) {
       energy_loss_probability(kin.E_beam, kin.E_vertex, state.t_before, kin.Z_eff, false, brems_constants);
   const double brems_after =
       energy_loss_probability(Ep_vertex, kin.E_prime, state.t_after, kin.Z_eff, false, brems_constants);
+  return apply_beam_depolarization(brems_before * brems_after * sigma_internal / jacobian);
+}
+
+double ExternalRC::begin_convolution(double t_before, double t_after) {
+  state.t_before = t_before;
+  state.t_after = t_after;
+  state.soft_cut = soft_cut_from_flags(ctx_.flags);
+  return state.soft_cut;
+}
+
+double ExternalRC::apply_beam_depolarization(double result) const {
+  const auto& flags = ctx_.flags;
   const double depol = bremsstrahlung_depolarization(kin.E_beam, kin.E_vertex, kin.Z_eff);
   const double beam_pol_factor = 1.0 - depol;
-  double result = brems_before * brems_after * sigma_internal / jacobian;
   if (flags.do_polarized && flags.beam_depolarization) result = result * beam_pol_factor;
   return result;
 }

@@ -17,7 +17,7 @@ cell), heat shields and cryostat windows, and on the outgoing side the windows, 
 bags and air up to the spectrometer. The path of the scattered electron depends on the
 vertex, on the scattering angle and on whether it leaves through the end cap or the side
 wall; this is solved geometrically (straight line from the vertex to each cylinder or
-plane). All constants are named at the top of each \code{radiation\_lengths()} function.
+plane). All constants are named, with their Fortran names, in the namespaces \code{materials}, \code{e143}, \code{e155} and \code{eg1} at the top of \file{target/radiators.py}.
 
 \RC computes the internal correction exactly, so $t_b$ and $t_a$ are the real material
 only; the ``equivalent radiator'' of Mo and Tsai~\cite{MoTsai:1969}, which represents the

@@ -13,10 +13,13 @@ lengths for a vertex and the direction of the scattered electron, by following t
 through every material: target cell walls, target material (with its packing fraction),
 cryostat windows and shields, then exit windows, helium bags and air up to the detectors.
 The existing models are in \file{include\slash rcslacpol\slash target\slash radiator\_models.hpp} and
-\file{radiator\_e143/e155/eg1.cpp}; they keep every dimension and material constant as a named
-local at the top of \code{radiation\_lengths()}, which is the place a user edits to update a
-target description. Follow the same style: one named constant per dimension, its unit in
-the name or the comment, the radiation length of each material with its source.
+\file{radiator\_e143/e155/eg1.cpp}; every dimension and material constant is a named
+\code{inline constexpr} of \file{radiator\_models.hpp}, with its Fortran name: namespace
+\code{materials} for the values common to the three experiments, \code{e143}, \code{e155},
+\code{eg1} for the rest (section~\ref{sec:constants}). That header is the place a user edits
+to update a target description. Follow the same style: a namespace for the new target, one
+named constant per dimension, its unit in the name or the comment, the radiation length of
+each material with its source.
 
 \paragraph{2. The target integration} A subclass of \code{target::TargetIntegration}
 (\file{include\slash rcslacpol\slash target\slash target\_integration.hpp}) whose \code{integrate()} computes the fully radiated

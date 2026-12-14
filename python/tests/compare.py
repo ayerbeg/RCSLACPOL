@@ -16,6 +16,7 @@ variables (Translation guide, "Numerical conventions").
 """
 import math
 import os
+import struct
 import time
 
 
@@ -38,9 +39,17 @@ class Stat:
         self.n = self.n_exact = self.n_nonzero = self.n_gt6 = self.n_gt4 = 0
         self.max_rel = self.max_abs = self.max_ref = 0.0
         self.worst = None
+        # Hash of the exact bits of every Python value, in order (FNV-1a, as in the C++
+        # tests/compare.hpp).  Printed when the environment variable RCSLACPOL_FINGERPRINT is
+        # set: two versions whose fingerprints agree computed bit-identical values.
+        self.fingerprint = 1469598103934665603
 
     def add(self, ref, val, where=""):
         self.n += 1
+        h = self.fingerprint
+        for byte in struct.pack("<d", float(val)):
+            h = ((h ^ byte) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+        self.fingerprint = h
         if ref != 0.0:
             self.n_nonzero += 1
         if math.isfinite(ref):
@@ -81,6 +90,8 @@ class Stat:
 def summary(title, stats, out=None):
     """Prints the table of ``stats``; returns the names of the failing quantities."""
     lines = [title] + [s.report() for s in stats]
+    if os.environ.get("RCSLACPOL_FINGERPRINT"):
+        lines += [f"FINGERPRINT {s.name:<28s} n={s.n} {s.fingerprint:016x}" for s in stats]
     bad = [s.name for s in stats if not s.ok()]
     lines.append("RESULT: FAIL" if bad else "RESULT: PASS")
     text = "\n".join(lines)

@@ -51,6 +51,22 @@
 
 namespace rcslacpol::target {
 
+/// Fixed radiators of the targets without a vertex grid (rcslacpol.f) [radiation lengths].
+namespace fixed_radiators {
+inline constexpr double e80_t_before = 0.04294;  ///< [TB = 0.04294D0] E80/E130
+inline constexpr double e80_t_after = 0.04414;   ///< [TA = 0.04414D0] E80/E130
+/// E142 (INTE142): t_after and length [cm] of the four segments of the 3He cell
+inline constexpr double e142_t_after_4p5deg[4] = {0.29, 0.16, 0.085, 0.001};        ///< [TA4]
+inline constexpr double e142_segment_length_4p5deg[4] = {0.645, 2.055, 16.35, 10.95};  ///< [TLEN4]
+inline constexpr double e142_t_after_7deg[4] = {0.40, 0.27, 0.055, 0.001};          ///< [TA7]
+inline constexpr double e142_segment_length_7deg[4] = {2.85, 5.61, 14.52, 7.02};      ///< [TLEN7]
+/// E154 (INTE154): REAL*8 DATA initialised with REAL*4 constants (no D exponent; double here)
+inline constexpr double e154_t_before_15deg = 0.0064, e154_t_after_15deg = 0.0485;    ///< [TB15, TA15] "for Shapiro"
+inline constexpr double e154_t_before_18deg = 0.0064, e154_t_after_18deg = 0.0430;    ///< [TB18, TA18]
+inline constexpr double e154_t_before_35deg = 0.00773, e154_t_after_35deg = 0.04436;  ///< [TB35, TA35] "for A_1 target"
+inline constexpr double e154_t_before_45deg = 0.00758, e154_t_after_45deg = 0.03541;  ///< [TB45, TA45]
+}  // namespace fixed_radiators
+
 /// Base class: one target configuration (see the file header).
 class TargetIntegration {
  public:
@@ -83,6 +99,8 @@ class TargetIntegration {
   /// Common first step: internal RC at the point (row point_index); afterwards the
   /// external-RC calls write to the scratch row 500.
   void internal_at_point(int point_index, double& Q2_out);
+  /// Writes the radiated cross sections of point `point_index` to the results table.
+  void store_results(int point_index, double unpol, double unpol_no_tails, double pol);
   /// Factor applied to t_before, t_after: 0.95 / 1.05 with radiators_minus/plus_5pct,
   /// otherwise flags.radiator_scale (1 = nominal).
   double radiator_multiplier() const;
@@ -155,11 +173,37 @@ class VertexGridTarget : public TargetIntegration {
   /// fully_radiated() or a cached result if (t_before, t_after) agree within 1e-5
   /// with one of the first n_cached entries.
   void fully_radiated_cached(int& n_cached);
+
+  // --- the vertex sampling shared by INTE143, INTE155, INTEG1/1B (vertex_mode 1, 2, >= 3).
+  // radiate(...) sets t_before_, t_after_ from the radiator model for one vertex.
+  /// Sums of the fully radiated cross sections over the vertices.
+  struct RadiatedSums {
+    double unpol = 0.0, unpol_no_tails = 0.0, pol = 0.0;
+  };
+  void add_last_result(RadiatedSums& sums) const;
+  /// Stores the last fully_radiated() result in the cache (entry n_cached + 1, at most 50).
+  void cache_last_result(int& n_cached);
+  /// vertex_mode 1: radiate() at one vertex, fully_radiated(), results of the point.
+  template <class Radiate>
+  void integrate_single_vertex(int point_index, Radiate&& radiate);
+  /// vertex_mode 2: radiate(z) at n_z_steps_ vertices on the axis, z = z_start + (i - 1/2) dz,
+  /// dz = length / n_z_steps_; equal-weight average.
+  template <class Radiate>
+  void integrate_along_axis(int point_index, double z_start, double length, Radiate&& radiate);
+  /// vertex_mode >= 3: at each z (one z for mode 3), rings of radius 0..r_max with
+  /// points_per_ring x (ring index) points; radiate(r, z, phi) returns false to skip a vertex.
+  /// fully_radiated_cached() per vertex; equal-weight average over the vertices used.
+  /// Prints "<cache_label>= n" (number of cached results) per z, as the Fortran.
+  template <class Radiate>
+  void integrate_over_rings(int point_index, double z_start, double length, double r_max, const char* cache_label,
+                            Radiate&& radiate);
 };
 
 /// [INTE143] E143 target with RadiatorE143 (aluminium holder); r_max = 1.2 cm.
 class TargetE143 : public VertexGridTarget {
  public:
+  static constexpr double r_max = 1.2;  ///< [RMAX] outer ring radius [cm]
+  static constexpr double t_after_default = 0.044, t_after_4p5deg = 0.047, t_after_7deg = 0.040;  ///< [0.044, TA4, TA7]
   TargetE143(Context& ctx, rc::InternalRC& internal, rc::ExternalRC& external, int vertex_mode)
       : VertexGridTarget(ctx, internal, external, vertex_mode) {}
   void integrate(int point_index, double& Q2_out) override;
@@ -169,6 +213,9 @@ class TargetE143 : public VertexGridTarget {
 /// for the 10.5 deg spectrometer.
 class TargetE155 : public VertexGridTarget {
  public:
+  static constexpr double r_max = 1.2;  ///< [RMAX] outer ring radius [cm]
+  static constexpr double t_after_default = 0.044, t_after_2p75deg = 0.047, t_after_other = 0.040;  ///< [0.044, TA2, TA5]
+  static constexpr double raster_half_x = 0.8, raster_half_y = 1.2;  ///< 10.5 deg: elliptical raster cut [cm]
   TargetE155(Context& ctx, rc::InternalRC& internal, rc::ExternalRC& external, int vertex_mode)
       : VertexGridTarget(ctx, internal, external, vertex_mode) {}
   void integrate(int point_index, double& Q2_out) override;
@@ -181,6 +228,7 @@ class TargetE155 : public VertexGridTarget {
 /// angle passed to the radiator model is never set in the Fortran (0, defect B38).
 class TargetEG1 : public VertexGridTarget {
  public:
+  static constexpr double r_max = 0.7;  ///< [RMAX] raster radius [cm] (cell radius 0.73 cm)
   TargetEG1(Context& ctx, rc::InternalRC& internal, rc::ExternalRC& external, int vertex_mode, bool eg1b)
       : VertexGridTarget(ctx, internal, external, vertex_mode), radiator_(eg1b) {}
   void integrate(int point_index, double& Q2_out) override;

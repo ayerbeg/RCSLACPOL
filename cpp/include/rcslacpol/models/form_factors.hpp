@@ -21,7 +21,17 @@
  */
 #pragma once
 
+#include "rcslacpol/models/model_constants.hpp"
+
 namespace rcslacpol::models {
+
+/// Constants of the form factors of newSFs.f [Fortran name in brackets].
+namespace ff2012 {
+inline constexpr double nucleon_mass2 = 0.88172;  ///< [0.88172] M^2 in tau of NewFORM [GeV^2] (= 0.939^2, rounded)
+inline constexpr double he3_mass = 2.80833;  ///< [MHE3 in FFHE3new] 3He mass [GeV] (2.80841 in radcon.inc)
+inline constexpr double he3_magnetic_moment = -3.2;  ///< [MUHE3] 3He magnetic moment [nuclear magnetons]
+inline constexpr double hbarc2_GeV2_fm2 = 0.0389379;  ///< [HBARC2] (hbar c)^2 [GeV^2 fm^2]: Q^2 to fm^-2
+}  // namespace ff2012
 
 /// Sachs form factors of proton and neutron (G_M in nuclear magnetons, G_M(0) = mu).
 struct NucleonFormFactors {

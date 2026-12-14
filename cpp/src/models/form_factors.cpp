@@ -20,8 +20,8 @@
 namespace rcslacpol::models {
 
 NucleonFormFactors nucleon_form_factors(int model, double Q2) {
-  constexpr double nucleon_mass2_fit = 0.88172;
-  constexpr double mu_p = 2.792782, mu_n = -1.913148;
+  constexpr double nucleon_mass2_fit = ff2012::nucleon_mass2;
+  constexpr double mu_p = proton_magnetic_moment, mu_n = neutron_magnetic_moment;
   NucleonFormFactors ff;
   const double tau = Q2 / (4.0 * nucleon_mass2_fit);
   if (model == 21) {
@@ -39,7 +39,7 @@ NucleonFormFactors nucleon_form_factors(int model, double Q2) {
     return ff;
   }
   ff.GMn = mu_n / (1.0 + 3.26 * Q2 / (1 - 0.272 * Q2 / (1 + 0.0123 * Q2 / (1 - 2.52 * Q2 / (1 + 2.55 * Q2)))));
-  const double t = 1.0 + Q2 / .71;
+  const double t = 1.0 + Q2 / dipole_mass2;
   const double G_dipole = 1.0 / (t * t);
   ff.GEn = 0.888 * (-mu_n) * tau * G_dipole / (1.0 + 3.21 * tau);
   return ff;
@@ -65,7 +65,8 @@ void deuteron_form_factors(double Q2, double& GE, double& GM) {
 }
 
 void he3_form_factors(double Q2, double& GE, double& GM) {
-  constexpr double mu_he3 = -3.2, he3_mass = 2.80833, hbarc2_GeV_fm = 0.0389379;  // (GeV fm)^2
+  constexpr double mu_he3 = ff2012::he3_magnetic_moment, he3_mass = ff2012::he3_mass;
+  constexpr double hbarc2_GeV_fm = ff2012::hbarc2_GeV2_fm2;
   constexpr double AFC = 0.675, BFC = 0.366, CFC = 0.836, DFC = -0.00678, PFC = 0.9, Q0FC = 3.98;
   constexpr double AFM = 0.654, BFM = 0.456, CFM = 0.821;
   constexpr double AA = 0.034, BA = 2.72;

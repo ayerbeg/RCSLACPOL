@@ -104,31 +104,32 @@ void TargetIntegration::fully_radiated(double t_before, double t_after, double& 
 // Fixed radiators, E142, E154 (INTSIMPLE, INTE142, INTE154 of rcslacpol.f)
 // ---------------------------------------------------------------------------------------
 
+void TargetIntegration::store_results(int point_index, double unpol, double unpol_no_tails, double pol) {
+  internal_.results.radiated_unpol[point_index] = unpol;
+  internal_.results.radiated_unpol_no_tails[point_index] = unpol_no_tails;
+  internal_.results.radiated_pol[point_index] = pol;
+}
+
 void FixedRadiators::integrate(int point_index, double& Q2_out) {
   internal_at_point(point_index, Q2_out);
   fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-  internal_.results.radiated_unpol[point_index] = sig_unpol_;
-  internal_.results.radiated_unpol_no_tails[point_index] = sig_unpol_no_tails_;
-  internal_.results.radiated_pol[point_index] = sig_pol_;
+  store_results(point_index, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
 }
 
 void TargetE142::integrate(int point_index, double& Q2_out) {
   // radiator segments (t_a [X0], length [cm]) for the 4.5 and 7 degree spectrometers
-  static constexpr double t_after_4p5deg[4] = {0.29, 0.16, 0.085, 0.001};
-  static constexpr double segment_length_4p5deg[4] = {0.645, 2.055, 16.35, 10.95};
-  static constexpr double t_after_7deg[4] = {0.40, 0.27, 0.055, 0.001};
-  static constexpr double segment_length_7deg[4] = {2.85, 5.61, 14.52, 7.02};
+  using namespace fixed_radiators;
   const double t_before = 0.0;
   double total_length = 0.0, sum_unpol = 0.0, sum_unpol_no_tails = 0.0, sum_pol = 0.0;
   internal_at_point(point_index, Q2_out);
   const double theta_deg = internal_.point.theta_deg;
   for (int iz = 0; iz < 4; ++iz) {
     if (theta_deg < 5.5) {
-      t_after_ = t_after_4p5deg[iz];
-      segment_length_ = segment_length_4p5deg[iz];
+      t_after_ = e142_t_after_4p5deg[iz];
+      segment_length_ = e142_segment_length_4p5deg[iz];
     } else if (theta_deg > 5.5 && theta_deg < 8.5) {
-      t_after_ = t_after_7deg[iz];
-      segment_length_ = segment_length_7deg[iz];
+      t_after_ = e142_t_after_7deg[iz];
+      segment_length_ = e142_segment_length_7deg[iz];
     }
     total_length = total_length + segment_length_;
     fully_radiated(t_before, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
@@ -136,39 +137,33 @@ void TargetE142::integrate(int point_index, double& Q2_out) {
     sum_unpol_no_tails = sum_unpol_no_tails + sig_unpol_no_tails_ * segment_length_;
     sum_pol = sum_pol + sig_pol_ * segment_length_;
   }
-  internal_.results.radiated_unpol[point_index] = sum_unpol / total_length;
-  internal_.results.radiated_unpol_no_tails[point_index] = sum_unpol_no_tails / total_length;
-  internal_.results.radiated_pol[point_index] = sum_pol / total_length;
+  store_results(point_index, sum_unpol / total_length, sum_unpol_no_tails / total_length, sum_pol / total_length);
 }
 
 void TargetE154::integrate(int point_index, double& Q2_out) {
-  // REAL*8 DATA initialised with REAL*4 constants (no D exponent)
-  const double t_before_15deg = 0.0064, t_before_18deg = 0.0064, t_after_15deg = 0.0485, t_after_18deg = 0.0430;
-  const double t_before_35deg = 0.00773, t_before_45deg = 0.00758, t_after_35deg = 0.04436, t_after_45deg = 0.03541;
+  using namespace fixed_radiators;
   internal_at_point(point_index, Q2_out);
   const double theta_deg = internal_.point.theta_deg;
   double t_before, t_after;
   if (theta_deg > 15.0 && theta_deg < 16.0) {
-    t_before = t_before_15deg;
-    t_after = t_after_15deg;
+    t_before = e154_t_before_15deg;
+    t_after = e154_t_after_15deg;
   } else if (theta_deg > 18.0 && theta_deg < 19.0) {
-    t_before = t_before_18deg;
-    t_after = t_after_18deg;
+    t_before = e154_t_before_18deg;
+    t_after = e154_t_after_18deg;
   } else if (theta_deg > 34.5 && theta_deg < 35.5) {
-    t_before = t_before_35deg;
-    t_after = t_after_35deg;
+    t_before = e154_t_before_35deg;
+    t_after = e154_t_after_35deg;
   } else if (theta_deg > 44.5 && theta_deg < 45.5) {
-    t_before = t_before_45deg;
-    t_after = t_after_45deg;
+    t_before = e154_t_before_45deg;
+    t_after = e154_t_after_45deg;
   } else {
     t_before = 0;
     t_after = 0;
     std::printf(" rcslacpol: bad scattering angle in INTE154\n");
   }
   fully_radiated(t_before, t_after, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-  internal_.results.radiated_unpol[point_index] = sig_unpol_;
-  internal_.results.radiated_unpol_no_tails[point_index] = sig_unpol_no_tails_;
-  internal_.results.radiated_pol[point_index] = sig_pol_;
+  store_results(point_index, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -192,99 +187,118 @@ void VertexGridTarget::fully_radiated_cached(int& n_cached) {
   fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
 }
 
+void VertexGridTarget::add_last_result(RadiatedSums& sums) const {
+  sums.unpol = sums.unpol + sig_unpol_;
+  sums.unpol_no_tails = sums.unpol_no_tails + sig_unpol_no_tails_;
+  sums.pol = sums.pol + sig_pol_;
+}
+
+void VertexGridTarget::cache_last_result(int& n_cached) {
+  if (n_cached < 50) n_cached = n_cached + 1;
+  cache_t_before_[n_cached] = t_before_;
+  cache_t_after_[n_cached] = t_after_;
+  cache_sig_unpol_[n_cached] = sig_unpol_;
+  cache_sig_unpol_no_tails_[n_cached] = sig_unpol_no_tails_;
+  cache_sig_pol_[n_cached] = sig_pol_;
+}
+
+template <class Radiate>
+void VertexGridTarget::integrate_single_vertex(int point_index, Radiate&& radiate) {
+  radiate();
+  fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
+  store_results(point_index, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
+}
+
+template <class Radiate>
+void VertexGridTarget::integrate_along_axis(int point_index, double z_start, double length, Radiate&& radiate) {
+  RadiatedSums sums;
+  const double dz = length / static_cast<double>(n_z_steps_);
+  for (int iz = 1; iz <= n_z_steps_; ++iz) {
+    const double z_vertex = z_start + dz / 2.0 + static_cast<double>(iz - 1) * dz;
+    radiate(z_vertex);
+    fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
+    add_last_result(sums);
+  }
+  const double n = static_cast<double>(n_z_steps_);
+  store_results(point_index, sums.unpol / n, sums.unpol_no_tails / n, sums.pol / n);
+}
+
+template <class Radiate>
+void VertexGridTarget::integrate_over_rings(int point_index, double z_start, double length, double r_max,
+                                            const char* cache_label, Radiate&& radiate) {
+  RadiatedSums sums;
+  if (vertex_mode_ == 3) n_z_steps_ = 1;
+  const double dz = length / static_cast<double>(n_z_steps_);
+  int n_points_total = 0;  // (INTE143 computes it as NZSTEP (1 + IDEN NRSTEP (NRSTEP-1)/2): the same number)
+  for (int iz = 1; iz <= n_z_steps_; ++iz) {
+    const double z_vertex = z_start + dz / 2.0 + static_cast<double>(iz - 1) * dz;
+    int n_cached = 0;
+    const double dr = r_max / static_cast<double>(n_r_steps - 1);
+    for (int ir = 1; ir <= n_r_steps; ++ir) {
+      const double r_vertex = static_cast<double>(ir - 1) * dr;
+      int n_points_ring = 1;
+      if (ir > 1) n_points_ring = points_per_ring * (ir - 1);
+      for (int ipt = 1; ipt <= n_points_ring; ++ipt) {
+        const double phi_vertex = 2.0 * pi * static_cast<double>(ipt - 1) / static_cast<double>(n_points_ring);
+        if (!radiate(r_vertex, z_vertex, phi_vertex)) continue;  // vertex outside the raster
+        n_points_total = n_points_total + 1;
+        fully_radiated_cached(n_cached);
+        add_last_result(sums);
+        if (store_result_) cache_last_result(n_cached);
+      }
+    }
+    std::printf(" %s= %3d\n", cache_label, n_cached);
+  }
+  const double n = static_cast<double>(n_points_total);
+  store_results(point_index, sums.unpol / n, sums.unpol_no_tails / n, sums.pol / n);
+}
+
 void TargetE143::integrate(int point_index, double& Q2_out) {
-  double sum_unpol = 0.0, sum_unpol_no_tails = 0.0, sum_pol = 0.0;
   internal_at_point(point_index, Q2_out);
   const double theta_deg = internal_.point.theta_deg, theta_rad = internal_.point.theta_rad;
-  t_after_ = 0.044;
+  t_after_ = t_after_default;
   if (theta_deg > 4.0 && theta_deg < 5.0) {
     spectrometer_ = 1;
     theta_h_ = theta_rad;
-    t_after_ = 0.047;  // TA4
+    t_after_ = t_after_4p5deg;
   } else if (theta_deg > 6.5 && theta_deg < 7.5) {
     spectrometer_ = 2;
     theta_h_ = -theta_rad;
-    t_after_ = 0.040;  // TA7
+    t_after_ = t_after_7deg;
   }
   int material = 2;
   if (internal_.point.target == "ND3") material = 1;
-
+  auto radiate = [&](double r_vertex, double z_vertex, double phi_vertex) {
+    RadiatorE143::radiation_lengths(t_after_, t_before_, r_vertex, z_vertex, phi_vertex, theta_h_, 0.0, material, spectrometer_, 'A');
+    return true;
+  };
+  const double cell_length = e143::cell_length;
   if (vertex_mode_ == 1) {
-    RadiatorE143::radiation_lengths(t_after_, t_before_, 0.0, 1.5, 0.0, theta_h_, 0.0, material, spectrometer_, 'A');
-    fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-    internal_.results.radiated_unpol[point_index] = sig_unpol_;
-    internal_.results.radiated_unpol_no_tails[point_index] = sig_unpol_no_tails_;
-    internal_.results.radiated_pol[point_index] = sig_pol_;
+    integrate_single_vertex(point_index, [&] { radiate(0.0, cell_length / 2, 0.0); });
   } else if (vertex_mode_ == 2) {
-    const double dz = 3.0 / static_cast<double>(n_z_steps_);
-    for (int iz = 1; iz <= n_z_steps_; ++iz) {
-      const double z_vertex = dz / 2.0 + static_cast<double>(iz - 1) * dz;
-      RadiatorE143::radiation_lengths(t_after_, t_before_, 0.0, z_vertex, 0.0, theta_h_, 0.0, material, spectrometer_, 'A');
-      fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-      sum_unpol = sum_unpol + sig_unpol_;
-      sum_unpol_no_tails = sum_unpol_no_tails + sig_unpol_no_tails_;
-      sum_pol = sum_pol + sig_pol_;
-    }
-    internal_.results.radiated_unpol[point_index] = sum_unpol / static_cast<double>(n_z_steps_);
-    internal_.results.radiated_unpol_no_tails[point_index] = sum_unpol_no_tails / static_cast<double>(n_z_steps_);
-    internal_.results.radiated_pol[point_index] = sum_pol / static_cast<double>(n_z_steps_);
+    integrate_along_axis(point_index, 0.0, cell_length, [&](double z_vertex) { radiate(0.0, z_vertex, 0.0); });
   } else if (vertex_mode_ >= 3) {
-    const double r_max = 1.2;
-    if (vertex_mode_ == 3) n_z_steps_ = 1;
-    const double dz = 3.0 / static_cast<double>(n_z_steps_);
-    int n_points_total = 0;
-    for (int iz = 1; iz <= n_z_steps_; ++iz) {
-      const double z_vertex = dz / 2.0 + static_cast<double>(iz - 1) * dz;
-      int n_cached = 0;
-      const double dr = r_max / static_cast<double>(n_r_steps - 1);
-      n_points_total = 1 + points_per_ring * ((n_r_steps - 1) * n_r_steps) / 2;
-      for (int ir = 1; ir <= n_r_steps; ++ir) {
-        const double r_vertex = static_cast<double>(ir - 1) * dr;
-        int n_points_ring = 1;
-        if (ir > 1) n_points_ring = points_per_ring * (ir - 1);
-        for (int ipt = 1; ipt <= n_points_ring; ++ipt) {
-          const double phi_vertex = 2.0 * pi * static_cast<double>(ipt - 1) / static_cast<double>(n_points_ring);
-          RadiatorE143::radiation_lengths(t_after_, t_before_, r_vertex, z_vertex, phi_vertex, theta_h_, 0.0, material, spectrometer_, 'A');
-          fully_radiated_cached(n_cached);
-          sum_unpol = sum_unpol + sig_unpol_;
-          sum_unpol_no_tails = sum_unpol_no_tails + sig_unpol_no_tails_;
-          sum_pol = sum_pol + sig_pol_;
-          if (store_result_) {
-            if (n_cached < 50) n_cached = n_cached + 1;
-            cache_t_before_[n_cached] = t_before_;
-            cache_t_after_[n_cached] = t_after_;
-            cache_sig_unpol_[n_cached] = sig_unpol_;
-            cache_sig_unpol_no_tails_[n_cached] = sig_unpol_no_tails_;
-            cache_sig_pol_[n_cached] = sig_pol_;
-          }
-        }
-      }
-      std::printf(" KSAVE= %3d\n", n_cached);
-    }
-    internal_.results.radiated_unpol[point_index] = sum_unpol / static_cast<double>(n_points_total * n_z_steps_);
-    internal_.results.radiated_unpol_no_tails[point_index] = sum_unpol_no_tails / static_cast<double>(n_points_total * n_z_steps_);
-    internal_.results.radiated_pol[point_index] = sum_pol / static_cast<double>(n_points_total * n_z_steps_);
+    integrate_over_rings(point_index, 0.0, cell_length, r_max, "KSAVE", radiate);
   }
 }
 
 void TargetE155::integrate(int point_index, double& Q2_out) {
   const double x_beam_offset = 0.0, y_beam_offset = 0.0;
-  double sum_unpol = 0.0, sum_unpol_no_tails = 0.0, sum_pol = 0.0;
   internal_at_point(point_index, Q2_out);
   const double theta_deg = internal_.point.theta_deg, theta_rad = internal_.point.theta_rad;
-  t_after_ = 0.044;
+  t_after_ = t_after_default;
   if (theta_deg > 2.0 && theta_deg < 3.5) {  // 2.75 deg spectrometer
     spectrometer_ = 1;
     theta_h_ = -theta_rad;
-    t_after_ = 0.047;  // TA2
+    t_after_ = t_after_2p75deg;  // TA2
   } else if (theta_deg > 4.5 && theta_deg < 6.5) {  // 5.5 deg
     spectrometer_ = 2;
     theta_h_ = theta_rad;
-    t_after_ = 0.040;  // TA5
+    t_after_ = t_after_other;  // TA5
   } else if (theta_deg > 7.5 && theta_deg < 13.5) {  // 10.5 deg
     spectrometer_ = 3;
     theta_h_ = -theta_rad;
-    t_after_ = 0.040;  // TA5
+    t_after_ = t_after_other;  // TA5
   }
   int material = 2;
   if (internal_.point.target == "ND3" || internal_.point.target == "LID") material = 1;
@@ -292,138 +306,53 @@ void TargetE155::integrate(int point_index, double& Q2_out) {
   // PHIA: the Fortran passes the REAL*4 constant `0.` to a REAL*8 dummy (defect B20);
   // the 2012 build and the rebuild both read 0 there.
   const double phi_out = 0.0;
-
+  auto radiate = [&](double r_vertex, double z_vertex, double phi_vertex) {
+    radiator_.radiation_lengths(t_after_, t_before_, r_vertex, z_vertex, phi_vertex, theta_h_, phi_out, x_beam_offset, y_beam_offset,
+                                material, spectrometer_, tail_piece_window, proton_coil_set, deuteron_coil_set);
+  };
+  const double cell_length = e155::cell_length;
   if (vertex_mode_ == 1) {
-    radiator_.radiation_lengths(t_after_, t_before_, 0.0, 1.5, 0.0, theta_h_, phi_out, x_beam_offset, y_beam_offset, material, spectrometer_, tail_piece_window, proton_coil_set, deuteron_coil_set);
-    fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-    internal_.results.radiated_unpol[point_index] = sig_unpol_;
-    internal_.results.radiated_unpol_no_tails[point_index] = sig_unpol_no_tails_;
-    internal_.results.radiated_pol[point_index] = sig_pol_;
+    integrate_single_vertex(point_index, [&] { radiate(0.0, cell_length / 2, 0.0); });
   } else if (vertex_mode_ == 2) {
-    const double dz = 3.0 / static_cast<double>(n_z_steps_);
-    for (int iz = 1; iz <= n_z_steps_; ++iz) {
-      const double z_vertex = dz / 2.0 + static_cast<double>(iz - 1) * dz;
-      radiator_.radiation_lengths(t_after_, t_before_, 0.0, z_vertex, 0.0, theta_h_, phi_out, x_beam_offset, y_beam_offset, material, spectrometer_, tail_piece_window, proton_coil_set, deuteron_coil_set);
-      fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-      sum_unpol = sum_unpol + sig_unpol_;
-      sum_unpol_no_tails = sum_unpol_no_tails + sig_unpol_no_tails_;
-      sum_pol = sum_pol + sig_pol_;
-    }
-    internal_.results.radiated_unpol[point_index] = sum_unpol / static_cast<double>(n_z_steps_);
-    internal_.results.radiated_unpol_no_tails[point_index] = sum_unpol_no_tails / static_cast<double>(n_z_steps_);
-    internal_.results.radiated_pol[point_index] = sum_pol / static_cast<double>(n_z_steps_);
+    integrate_along_axis(point_index, 0.0, cell_length, [&](double z_vertex) { radiate(0.0, z_vertex, 0.0); });
   } else if (vertex_mode_ >= 3) {
-    const double r_max = 1.2;
-    if (vertex_mode_ == 3) n_z_steps_ = 1;
-    const double dz = 3.0 / static_cast<double>(n_z_steps_);
-    int n_points_total = 0;
-    for (int iz = 1; iz <= n_z_steps_; ++iz) {
-      const double z_vertex = dz / 2.0 + static_cast<double>(iz - 1) * dz;
-      int n_cached = 0;
-      const double dr = r_max / static_cast<double>(n_r_steps - 1);
-      for (int ir = 1; ir <= n_r_steps; ++ir) {
-        const double r_vertex = static_cast<double>(ir - 1) * dr;
-        int n_points_ring = 1;
-        if (ir > 1) n_points_ring = points_per_ring * (ir - 1);
-        for (int ipt = 1; ipt <= n_points_ring; ++ipt) {
-          const double phi_vertex = 2.0 * pi * static_cast<double>(ipt - 1) / static_cast<double>(n_points_ring);
-          const double x_vertex = r_vertex * std::cos(phi_vertex);
-          const double y_vertex = r_vertex * std::sin(phi_vertex);
-          if (spectrometer_ == 3) {  // 10.5 deg: elliptical cut on the beam raster
-            const double raster_ellipse = (x_vertex / 0.8) * (x_vertex / 0.8) + (y_vertex / 1.2) * (y_vertex / 1.2);
-            if (x_vertex < 0.0 && raster_ellipse >= 1.0) continue;  // GO TO 55
-          }
-          radiator_.radiation_lengths(t_after_, t_before_, r_vertex, z_vertex, phi_vertex, theta_h_, phi_out, x_beam_offset, y_beam_offset, material, spectrometer_, tail_piece_window, proton_coil_set, deuteron_coil_set);
-          n_points_total = n_points_total + 1;
-          fully_radiated_cached(n_cached);
-          sum_unpol = sum_unpol + sig_unpol_;
-          sum_unpol_no_tails = sum_unpol_no_tails + sig_unpol_no_tails_;
-          sum_pol = sum_pol + sig_pol_;
-          if (store_result_) {
-            if (n_cached < 50) n_cached = n_cached + 1;
-            cache_t_before_[n_cached] = t_before_;
-            cache_t_after_[n_cached] = t_after_;
-            cache_sig_unpol_[n_cached] = sig_unpol_;
-            cache_sig_unpol_no_tails_[n_cached] = sig_unpol_no_tails_;
-            cache_sig_pol_[n_cached] = sig_pol_;
-          }
-        }
+    integrate_over_rings(point_index, 0.0, cell_length, r_max, "LSAVE", [&](double r_vertex, double z_vertex, double phi_vertex) {
+      const double x_vertex = r_vertex * std::cos(phi_vertex);
+      const double y_vertex = r_vertex * std::sin(phi_vertex);
+      if (spectrometer_ == 3) {  // 10.5 deg: elliptical cut on the beam raster
+        const double raster_ellipse =
+            (x_vertex / raster_half_x) * (x_vertex / raster_half_x) + (y_vertex / raster_half_y) * (y_vertex / raster_half_y);
+        if (x_vertex < 0.0 && raster_ellipse >= 1.0) return false;  // GO TO 55
       }
-      std::printf(" LSAVE= %3d\n", n_cached);
-    }
-    internal_.results.radiated_unpol[point_index] = sum_unpol / static_cast<double>(n_points_total);
-    internal_.results.radiated_unpol_no_tails[point_index] = sum_unpol_no_tails / static_cast<double>(n_points_total);
-    internal_.results.radiated_pol[point_index] = sum_pol / static_cast<double>(n_points_total);
+      radiate(r_vertex, z_vertex, phi_vertex);
+      return true;
+    });
   }
 }
 
 void TargetEG1::integrate(int point_index, double& Q2_out) {
-  double sum_unpol = 0.0, sum_unpol_no_tails = 0.0, sum_pol = 0.0;
   internal_at_point(point_index, Q2_out);
-  const double cell_length = 1.0, z_cell_center = -55.0;
+  const double cell_length = eg1::cell_length, z_cell_center = eg1::cell_center_z;
   // NOTE (defect B38): THET is never assigned in INTEG1/INTEG1B: the radiator model is
   // always evaluated for a track along the beam axis (THA = 0).  Reproduced (thet_ = 0).
   if (ctx_.fixes.b38_eg1_exit_angle) theta_h_ = internal_.point.theta_rad;  // fix: real exit angle
   int material = 2;
   if (internal_.point.target == "ND3") material = 1;
-
+  auto radiate = [&](double x_vertex, double y_vertex, double z_vertex) {
+    radiator_.radiation_lengths(t_after_, t_before_, x_vertex, y_vertex, z_vertex, theta_h_, 0.0, material);
+  };
+  const double z_start = z_cell_center - cell_length / 2.0;
   if (vertex_mode_ == 1) {
-    radiator_.radiation_lengths(t_after_, t_before_, 0.0, 0.0, z_cell_center, theta_h_, 0.0, material);
-    fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-    internal_.results.radiated_unpol[point_index] = sig_unpol_;
-    internal_.results.radiated_unpol_no_tails[point_index] = sig_unpol_no_tails_;
-    internal_.results.radiated_pol[point_index] = sig_pol_;
+    integrate_single_vertex(point_index, [&] { radiate(0.0, 0.0, z_cell_center); });
   } else if (vertex_mode_ == 2) {
-    const double dz = cell_length / static_cast<double>(n_z_steps_);
-    for (int iz = 1; iz <= n_z_steps_; ++iz) {
-      const double z_vertex = z_cell_center - cell_length / 2.0 + dz / 2.0 + static_cast<double>(iz - 1) * dz;
-      radiator_.radiation_lengths(t_after_, t_before_, 0.0, 0.0, z_vertex, theta_h_, 0.0, material);
-      fully_radiated(t_before_, t_after_, sig_unpol_, sig_unpol_no_tails_, sig_pol_);
-      sum_unpol = sum_unpol + sig_unpol_;
-      sum_unpol_no_tails = sum_unpol_no_tails + sig_unpol_no_tails_;
-      sum_pol = sum_pol + sig_pol_;
-    }
-    internal_.results.radiated_unpol[point_index] = sum_unpol / static_cast<double>(n_z_steps_);
-    internal_.results.radiated_unpol_no_tails[point_index] = sum_unpol_no_tails / static_cast<double>(n_z_steps_);
-    internal_.results.radiated_pol[point_index] = sum_pol / static_cast<double>(n_z_steps_);
+    integrate_along_axis(point_index, z_start, cell_length, [&](double z_vertex) { radiate(0.0, 0.0, z_vertex); });
   } else if (vertex_mode_ >= 3) {
-    const double r_max = 0.7;
-    if (vertex_mode_ == 3) n_z_steps_ = 1;
-    const double dz = cell_length / static_cast<double>(n_z_steps_);
-    int n_points_total = 0;
-    for (int iz = 1; iz <= n_z_steps_; ++iz) {
-      const double z_vertex = z_cell_center - cell_length / 2.0 + dz / 2.0 + static_cast<double>(iz - 1) * dz;
-      int n_cached = 0;
-      const double dr = r_max / static_cast<double>(n_r_steps - 1);
-      for (int ir = 1; ir <= n_r_steps; ++ir) {
-        const double r_vertex = static_cast<double>(ir - 1) * dr;
-        int n_points_ring = 1;
-        if (ir > 1) n_points_ring = points_per_ring * (ir - 1);
-        for (int ipt = 1; ipt <= n_points_ring; ++ipt) {
-          const double phi_vertex = 2.0 * pi * static_cast<double>(ipt - 1) / static_cast<double>(n_points_ring);
-          const double x_vertex = r_vertex * std::cos(phi_vertex);
-          const double y_vertex = r_vertex * std::sin(phi_vertex);
-          radiator_.radiation_lengths(t_after_, t_before_, x_vertex, y_vertex, z_vertex, theta_h_, 0.0, material);
-          n_points_total = n_points_total + 1;
-          fully_radiated_cached(n_cached);
-          sum_unpol = sum_unpol + sig_unpol_;
-          sum_unpol_no_tails = sum_unpol_no_tails + sig_unpol_no_tails_;
-          sum_pol = sum_pol + sig_pol_;
-          if (store_result_) {
-            if (n_cached < 50) n_cached = n_cached + 1;
-            cache_t_before_[n_cached] = t_before_;
-            cache_t_after_[n_cached] = t_after_;
-            cache_sig_unpol_[n_cached] = sig_unpol_;
-            cache_sig_unpol_no_tails_[n_cached] = sig_unpol_no_tails_;
-            cache_sig_pol_[n_cached] = sig_pol_;
-          }
-        }
-      }
-      std::printf(" LSAVE= %3d\n", n_cached);
-    }
-    internal_.results.radiated_unpol[point_index] = sum_unpol / static_cast<double>(n_points_total);
-    internal_.results.radiated_unpol_no_tails[point_index] = sum_unpol_no_tails / static_cast<double>(n_points_total);
-    internal_.results.radiated_pol[point_index] = sum_pol / static_cast<double>(n_points_total);
+    integrate_over_rings(point_index, z_start, cell_length, r_max, "LSAVE", [&](double r_vertex, double z_vertex, double phi_vertex) {
+      const double x_vertex = r_vertex * std::cos(phi_vertex);
+      const double y_vertex = r_vertex * std::sin(phi_vertex);
+      radiate(x_vertex, y_vertex, z_vertex);
+      return true;
+    });
   }
 }
 
@@ -436,7 +365,7 @@ std::unique_ptr<TargetIntegration> make_target_integration(Context& ctx, rc::Int
   if (Z_test) Z_eff = 1.0;
   if (experiment == "E80 " || experiment == "E130") {
     if (!Z_test) Z_eff = 7.0;
-    return std::make_unique<FixedRadiators>(ctx, internal, external, 0.04294, 0.04414);
+    return std::make_unique<FixedRadiators>(ctx, internal, external, fixed_radiators::e80_t_before, fixed_radiators::e80_t_after);
   } else if (experiment == "E142") {
     if (!Z_test) Z_eff = 14.0;
     return std::make_unique<TargetE142>(ctx, internal, external);

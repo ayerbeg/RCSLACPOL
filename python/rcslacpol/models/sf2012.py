@@ -82,14 +82,80 @@ from .. import constants
 from ..fmath import sqrt, pow, log, fint, sq, ipow3, ipow4
 from ..io.list_directed import ListDirectedReader
 from .allm07 import Allm07
-from .christy_bosted09 import ChristyBosted09, STANDARD, DR
+from .christy_bosted09 import ChristyBosted09, STANDARD, DR, W2_MIN
 from .form_factors import nucleon_form_factors, deuteron_form_factors, he3_form_factors
 from .r1998 import r1998
 from .structure_function_model import StructureFunctionModel
 
-nucleon_mass = constants.nucleon_mass
+nucleon_mass = constants.nucleon_mass      # 0.938272 (radcon.inc): F1F2new, kinematics
 nucleon_mass2 = constants.nucleon_mass2
 _LOG10 = _log(10.0)
+
+# ---- constants of newSFs.f, Yoni.f, DSFs.f and sek_me.f [Fortran value or name].  Some
+# ---- masses differ from radcon.inc and from each other: kept, see defect B54.
+MODEL_NUCLEON_MASS = 0.939          # [0.939] A1new, G1G2DIS, G1G2new, Yoni.f, DSFs.f [GeV]
+SEKME_PROTON_MASS = 0.93827         # [0.93827] sek_me.f (defect B29) [GeV]
+SEKME_TWO_PROTON_MASS = 1.87654     # [1.87654] 2 x 0.93827 as written in sek_me.f [GeV]
+AMU_MEV = 931.5                     # [931.5] atomic mass unit, Van Orden model [MeV]
+HE3_NEUTRON_POLARIZATION = 0.87     # [0.87] effective P_n in 3He: G1G2new, sek_me
+HE3_PROTON_POLARIZATION = 0.027     # [0.027] |P_p| in 3He (enters with a minus sign)
+HE3_ELASTIC_NEUTRON_POLARIZATION = 0.86     # [0.86] P_n in ELASnew (defect B51)
+HE3_ELASTIC_PROTON_POLARIZATION = -0.028    # [-0.028] P_p in ELASnew (defects B51, B52)
+DEUTERON_POLARIZATION_FACTOR = 0.925        # [0.925] 1 - 1.5 w_D, w_D = 0.05: G1G2new
+DEUTERON_D_STATE_PROBABILITY = 0.05         # [0.05] w_D in sek_me
+ASYM_TABLE_Q2_MIN = 0.0100786       # [0.0100786] lowest Q^2 of the resa?? tables [GeV^2]
+R_TABLE_Q2_ORIGIN = 0.0084427       # [0.0084427] Q^2 origin of the resaR binning [GeV^2]
+R_TABLE_Q2_FIRST = 0.01008          # [0.01008] first Q^2 node of the resaR table [GeV^2]
+TABLE_BINS_PER_DECADE = 13.0        # [13.0] log10(Q^2) bins per decade of the tables
+VAN_ORDEN_MU_P2 = 7.784             # [7.784] mu_p^2 in the Van Orden model
+VAN_ORDEN_MU_N2 = 3.648             # [3.648] mu_n^2 in the Van Orden model
+VAN_ORDEN_DIPOLE_MEV = 855.0        # [855.0] dipole mass of the Van Orden model [MeV]
+STEIN_HBARC = .197328               # [.197328] hbar c in the Stein Pauli suppression [GeV fm]
+
+
+# ---- building blocks written out several times in newSFs.f (same order of operations) ----
+def _interpolate(t, iQ2, iW, w_lo, w_hi, q_lo, q_hi):
+    """Bilinear interpolation in a (Q^2 bin, W bin) table column t[iq2][iw] [F1F2new, G1G2new]."""
+    return (w_lo * q_lo * t[iQ2][iW] + w_hi * q_lo * t[iQ2][iW + 1]
+            + w_lo * q_hi * t[iQ2 + 1][iW] + w_hi * q_hi * t[iQ2 + 1][iW + 1])
+
+
+def _interpolate_top(t, iQ2, iW, w_lo, w_hi, q_lo, q_hi, above):
+    """The same in the last Q^2 bin, where the upper neighbour is the DIS value ``above``."""
+    return w_lo * q_lo * t[iQ2][iW] + w_hi * q_lo * t[iQ2][iW + 1] + q_hi * above
+
+
+def _he3_asymmetry(A_n, A_p, F1n, F1p):
+    """3He asymmetry from the nucleon ones: (P_n F1n A_n + 2 P_p F1p A_p)/(F1n + 2 F1p),
+    P_n = 0.87, P_p = -0.027 [G1G2new]."""
+    return (HE3_NEUTRON_POLARIZATION * A_n * F1n - 2.0 * HE3_PROTON_POLARIZATION * A_p * F1p) / (2.0 * F1p + F1n)
+
+
+def _deuteron_asymmetry(A_p, A_n, F1p, F1n):
+    """Deuteron asymmetry: 0.925 (F1p A_p + F1n A_n)/(F1p + F1n) [G1G2new]."""
+    return DEUTERON_POLARIZATION_FACTOR * (F1p * A_p + F1n * A_n) / (F1p + F1n)
+
+
+def _F1_from_F2(x, Q2, F2, R):
+    """F1 = (1 + 4 M^2 x^2/Q^2) F2 / (2x (1 + R)) [F1F2new]."""
+    return (4.0 * nucleon_mass * nucleon_mass * x * x / Q2 + 1.0) * F2 / 2.0 / x / (1 + R)
+
+
+def _shift_R_by_error(sf_choice, R, dR):
+    """SFchoice 13, 16, 19: R moved by its error, away from zero [F1F2new]."""
+    if sf_choice in (13, 16, 19):
+        return R + dR if R < dR else R - dR
+    return R
+
+
+def _elastic_G1(GE, GM, tau, M):
+    """Elastic G1 of one nucleon (or nucleus) from G_E, G_M [ELASnew]."""
+    return GM * (GE + tau * GM) / (M * (1.0 + tau))
+
+
+def _elastic_G2(GE, GM, tau, M):
+    """Elastic G2 of one nucleon (or nucleus) from G_E, G_M [ELASnew]."""
+    return GM * (GE - GM) / (2.0 * M * (1.0 + tau))
 
 
 def _new_table(n_q2=40, n_w=203):
@@ -192,7 +258,7 @@ class StructureFunctions2012(StructureFunctionModel):
         A1_model = self.ctx.flags.dis_A1_model_code
         A1 = 0.0
         if 4 <= A1_model <= 6 and x > 0.0:
-            W2 = 0.939 * 0.939 + Q2 * (1.0 / x - 1.0)
+            W2 = MODEL_NUCLEON_MASS * MODEL_NUCLEON_MASS + Q2 * (1.0 / x - 1.0)
             sigma_n_over_p, A1, A1_error = self.dis_A1_fit(W2, Q2, target, sigma_n_over_p)
             if A1_model == 5:
                 A1 = A1 + A1_error
@@ -240,23 +306,16 @@ class StructureFunctions2012(StructureFunctionModel):
                                   + tau * (ff.GMp * ff.GMp * Z + ff.GMn * ff.GMn * N)) / (1.0 + tau)
             form_factor_model = 21
             ff = nucleon_form_factors(form_factor_model, Q2)
-            GEp, GEn, GMp, GMn = ff.GEp, ff.GEn, ff.GMp, ff.GMn
-            if target == "HE3":   # effective nucleon polarizations in 3He
-                Z, N = -0.028, 0.86
-            if Z < 0:
-                GMp = GMp * sqrt((-Z) * sW2)
-                GEp = GEp * sqrt((-Z) * sW2)
-            else:
-                GMp = GMp * sqrt(Z * sW2)
-                GEp = GEp * sqrt(Z * sW2)
-            if N < 0:
-                GMn = GMn * sqrt((-N) * sW2)
-                GEn = GEn * sqrt((-N) * sW2)
-            else:
-                GMn = GMn * sqrt(N * sW2)
-                GEn = GEn * sqrt(N * sW2)
-            G1 = GMp * (GEp + tau * GMp) / (M * (1.0 + tau)) + GMn * (GEn + tau * GMn) / (M * (1.0 + tau))
-            G2 = GMp * (GEp - GMp) / (2.0 * M * (1.0 + tau)) + GMn * (GEn - GMn) / (2.0 * M * (1.0 + tau))
+            if target == "HE3":   # effective nucleon polarizations in 3He (B51)
+                Z, N = HE3_ELASTIC_PROTON_POLARIZATION, HE3_ELASTIC_NEUTRON_POLARIZATION
+            # form factors scaled by sqrt(|P| x suppression): the sign of a negative
+            # polarization is lost here (defect B52)
+            scale_p = sqrt((-Z if Z < 0 else Z) * sW2)
+            scale_n = sqrt((-N if N < 0 else N) * sW2)
+            GMp, GEp = ff.GMp * scale_p, ff.GEp * scale_p
+            GMn, GEn = ff.GMn * scale_n, ff.GEn * scale_n
+            G1 = _elastic_G1(GEp, GMp, tau, M) + _elastic_G1(GEn, GMn, tau, M)
+            G2 = _elastic_G2(GEp, GMp, tau, M) + _elastic_G2(GEn, GMn, tau, M)
 
         if tail_type == 1:   # elastic nuclear (not proton)
             GE = GM = 0.0
@@ -266,8 +325,8 @@ class StructureFunctions2012(StructureFunctionModel):
                 GE, GM = deuteron_form_factors(Q2)
             W1 = 2.0 * M * tau * GM * GM
             W2 = 2.0 * M * (GE * GE + tau * GM * GM) / (1.0 + tau)
-            G1 = GM * (GE + tau * GM) / (M * (1.0 + tau))
-            G2 = GM * (GE - GM) / (2.0 * M * (1.0 + tau))
+            G1 = _elastic_G1(GE, GM, tau, M)
+            G2 = _elastic_G2(GE, GM, tau, M)
         return form_factor_model, W1, W2, G1, G2
 
     # ------------------------------------------------------------------------------------
@@ -348,7 +407,7 @@ class StructureFunctions2012(StructureFunctionModel):
         F1_res = F2_res = 0.0
 
         if do_resonance:
-            if W2 <= 1.155 and A_nucleus < 1.5:
+            if W2 <= W2_MIN and A_nucleus < 1.5:
                 return F1, F2, sigma_n_over_p
             cb = self.christy_bosted if sf_choice < 17 else self.christy_bosted_dr
             F1, F2, R = cb.inelastic_F1F2(Z_nucleus, A_nucleus, Q2, W2, R)
@@ -362,7 +421,7 @@ class StructureFunctions2012(StructureFunctionModel):
                 dR = 0.0
                 frac_W_hi = W * 1.0e2 - 0.5 - iW
                 frac_W_lo = 1.0 - frac_W_hi
-                frac_Q2_hi = (_log(Q2 / 0.0084427) / _LOG10) * 13.0
+                frac_Q2_hi = (_log(Q2 / R_TABLE_Q2_ORIGIN) / _LOG10) * TABLE_BINS_PER_DECADE
                 frac_Q2_lo = 0.0
                 iQ2 = 0
                 done = False
@@ -375,24 +434,21 @@ class StructureFunctions2012(StructureFunctionModel):
                         R, dR = r.R, r.dR
                         done = True
                 else:
-                    R = (frac_W_lo * tR[1][iW] + frac_W_hi * tR[1][iW + 1]) * Q2 / 0.01008
-                    dR = (frac_W_lo * tdR[1][iW] + frac_W_hi * tdR[1][iW + 1]) * Q2 / 0.01008
+                    R = (frac_W_lo * tR[1][iW] + frac_W_hi * tR[1][iW + 1]) * Q2 / R_TABLE_Q2_FIRST
+                    dR = (frac_W_lo * tdR[1][iW] + frac_W_hi * tdR[1][iW + 1]) * Q2 / R_TABLE_Q2_FIRST
                     dR = fabs(R - dR) + 0.1 * fabs(R) + 0.02
                     done = True
                 if not done:
-                    R = (frac_W_lo * frac_Q2_lo * tR[iQ2][iW] + frac_W_hi * frac_Q2_lo * tR[iQ2][iW + 1]
-                         + frac_W_lo * frac_Q2_hi * tR[iQ2 + 1][iW] + frac_W_hi * frac_Q2_hi * tR[iQ2 + 1][iW + 1])
-                    dR = (frac_W_lo * frac_Q2_lo * tdR[iQ2][iW] + frac_W_hi * frac_Q2_lo * tdR[iQ2][iW + 1]
-                          + frac_W_lo * frac_Q2_hi * tdR[iQ2 + 1][iW] + frac_W_hi * frac_Q2_hi * tdR[iQ2 + 1][iW + 1])
+                    R = _interpolate(tR, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi)
+                    dR = _interpolate(tdR, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi)
                     dR = 0.5 * fabs(R - dR) + 0.1 * fabs(R) + 0.02
             # label 444
             if R < 0.0:
                 R = 0.0
             if R < 0.02 and R < Q2:   # minimum R to avoid A2(Soffer) = 0
                 R = Q2 if Q2 < 0.02 else 0.02
-            if sf_choice in (13, 16, 19):
-                R = R + dR if R < dR else R - dR
-            F1 = (4.0 * nucleon_mass * nucleon_mass * x * x / Q2 + 1.0) * F2 / 2.0 / x / (1 + R)
+            R = _shift_R_by_error(sf_choice, R, dR)
+            F1 = _F1_from_F2(x, Q2, F2, R)
             if A_nucleus > 1.5:
                 F1qe, F2qe = cb.quasielastic_F1F2(Z_nucleus, A_nucleus, Q2, W2)
                 if F1qe > 0.0:
@@ -445,10 +501,9 @@ class StructureFunctions2012(StructureFunctionModel):
                     F2 = F2 * (2.0 + sigma_n_over_p)
             r = r1998(x, Q2)
             R, dR = r.R, r.dR
-            if sf_choice in (13, 16, 19):
-                R = R + dR if R < dR else R - dR
+            R = _shift_R_by_error(sf_choice, R, dR)
             self.last_R = R
-            F1 = (4.0 * nucleon_mass * nucleon_mass * x * x / Q2 + 1.0) * F2 / 2.0 / x / (1 + R)
+            F1 = _F1_from_F2(x, Q2, F2, R)
             if do_resonance:
                 blend_angle = 0.0
                 if Q2 > 4.0:
@@ -474,7 +529,7 @@ class StructureFunctions2012(StructureFunctionModel):
         """
         flags = self.ctx.flags
         g2_model = flags.g2_model_code
-        M = 0.939
+        M = MODEL_NUCLEON_MASS
         suppress = False
         integral = self.g2_integral
         g1 = g2 = g1_over_F1 = integral_at_x = 0.0
@@ -614,10 +669,10 @@ class StructureFunctions2012(StructureFunctionModel):
         """[G1G2new] g1, g2, A1, A2 everywhere: resonance tables on a (log Q2, W) grid for
         W < 2.005 GeV, dis_g1g2 above 2.035 GeV, linear blending in between.
         Returns (g1, g2, A1, A2)."""
-        M = 0.939
+        M = MODEL_NUCLEON_MASS
         proton, neutron = 'P', 'N'
         suppress = False
-        F1 = F2 = F1p = F1n = dummy = 0.0
+        F2 = F1p = F1n = dummy = 0.0
         flags = self.ctx.flags
         flags.polarized_resonance_code = 1   # "I dont know why I have to say this here explicitely"
         asym_choice = flags.resonance_asymmetry_choice
@@ -646,7 +701,7 @@ class StructureFunctions2012(StructureFunctionModel):
             return g1, g2, A1, A2
         frac_W_hi = W * 1.0e2 - 0.5 - iW
         frac_W_lo = 1.0 - frac_W_hi
-        frac_Q2_hi = (_log(Q2 / 0.0100786) / _LOG10) * 13.0
+        frac_Q2_hi = (_log(Q2 / ASYM_TABLE_Q2_MIN) / _LOG10) * TABLE_BINS_PER_DECADE
         below_Q2_grid = frac_Q2_hi < 0.0
         if below_Q2_grid:
             iQ2 = 1
@@ -666,18 +721,14 @@ class StructureFunctions2012(StructureFunctionModel):
             w_lo = w_hi = 0.5
             if iQ2 > 39:
                 A2 = 0.0
-                A2p_edge = (w_lo * frac_Q2_lo * tA2p[iQ2][iW_edge] + w_hi * frac_Q2_lo * tA2p[iQ2][iW_edge + 1]
-                            + frac_Q2_hi * A2)
-                A2n_edge = (w_lo * frac_Q2_lo * tA2n[iQ2][iW_edge] + w_hi * frac_Q2_lo * tA2n[iQ2][iW_edge + 1]
-                            + frac_Q2_hi * A2)
+                A2p_edge = _interpolate_top(tA2p, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi, A2)
+                A2n_edge = _interpolate_top(tA2n, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi, A2)
             else:
-                A2p_edge = (w_lo * frac_Q2_lo * tA2p[iQ2][iW_edge] + w_hi * frac_Q2_lo * tA2p[iQ2][iW_edge + 1]
-                            + w_lo * frac_Q2_hi * tA2p[iQ2 + 1][iW_edge] + w_hi * frac_Q2_hi * tA2p[iQ2 + 1][iW_edge + 1])
-                A2n_edge = (w_lo * frac_Q2_lo * tA2n[iQ2][iW_edge] + w_hi * frac_Q2_lo * tA2n[iQ2][iW_edge + 1]
-                            + w_lo * frac_Q2_hi * tA2n[iQ2 + 1][iW_edge] + w_hi * frac_Q2_hi * tA2n[iQ2 + 1][iW_edge + 1])
+                A2p_edge = _interpolate(tA2p, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi)
+                A2n_edge = _interpolate(tA2n, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi)
                 if below_Q2_grid:
-                    A2p_edge = A2p_edge * _sqrt(Q2 / 0.0100786)
-                    A2n_edge = A2n_edge * _sqrt(Q2 / 0.0100786)
+                    A2p_edge = A2p_edge * _sqrt(Q2 / ASYM_TABLE_Q2_MIN)
+                    A2n_edge = A2n_edge * _sqrt(Q2 / ASYM_TABLE_Q2_MIN)
             x_max = Q2 / (4.0 - M * M + Q2)   # limit of W = 2
             F1p, F2, dummy = self.unpolarized_F1F2(x_max, Q2, proton, suppress)
             F1n, F2, dummy = self.unpolarized_F1F2(x_max, Q2, neutron, suppress)
@@ -686,9 +737,9 @@ class StructureFunctions2012(StructureFunctionModel):
             elif target == 'N':
                 A2 = A2n_edge
             elif target == '3':
-                A2 = (0.87 * A2n_edge * F1n - 2.0 * 0.027 * A2p_edge * F1p) / (2.0 * F1p + F1n)
+                A2 = _he3_asymmetry(A2n_edge, A2p_edge, F1n, F1p)
             else:
-                A2 = 0.925 * (F1p * A2p_edge + F1n * A2n_edge) / (F1p + F1n)
+                A2 = _deuteron_asymmetry(A2p_edge, A2n_edge, F1p, F1n)
             # A2 at W=2 is the boundary condition of the g2^WW integral in dis_g1g2
             g1, g2, self.last_A1p, self.last_A2p, _, dummy = self.dis_g1g2(x, Q2, theta_deg, proton,
                                                                            self.last_A1p, A2p_edge)
@@ -705,41 +756,34 @@ class StructureFunctions2012(StructureFunctionModel):
             elif target == 'N':
                 A2, A1 = A2n, A1n
             elif target == '3':
-                A2 = (0.87 * A2n * F1n - 2.0 * 0.027 * A2p * F1p) / (2.0 * F1p + F1n)
-                A1 = (0.87 * A1n * F1n - 2.0 * 0.027 * A1p * F1p) / (2.0 * F1p + F1n)
+                A2 = _he3_asymmetry(A2n, A2p, F1n, F1p)
+                A1 = _he3_asymmetry(A1n, A1p, F1n, F1p)
             else:
-                A2 = 0.925 * (F1p * A2p + F1n * A2n) / (F1p + F1n)
-                A1 = 0.925 * (F1p * A1p + F1n * A1n) / (F1p + F1n)
-            nu = Q2 / (2.0 * M * x)
-            gamma2 = Q2 / (nu * nu)
-            gamma = _sqrt(gamma2)
-            one_plus_gamma2 = 1.0 + gamma2
-            F1, F2, dummy = self.unpolarized_F1F2(x, Q2, target, suppress)
-            g1 = F1 * (A1 + gamma * A2) / one_plus_gamma2
-            g2 = F1 * (A2 / gamma - A1) / one_plus_gamma2
+                A2 = _deuteron_asymmetry(A2p, A2n, F1p, F1n)
+                A1 = _deuteron_asymmetry(A1p, A1n, F1p, F1n)
+            g1, g2 = self._g1g2_from_asymmetries(x, Q2, target, A1, A2)
             return g1, g2, A1, A2
 
         A2 = 0.0
         if iQ2 > 39:
             g1, g2, A1, A2, _, dummy = self.dis_g1g2(x, Q2, theta_deg, proton, A1, A2)
-            A1p_res = frac_W_lo * frac_Q2_lo * tA1p[iQ2][iW] + frac_W_hi * frac_Q2_lo * tA1p[iQ2][iW + 1] + frac_Q2_hi * A1
-            A2p_res = frac_W_lo * frac_Q2_lo * tA2p[iQ2][iW] + frac_W_hi * frac_Q2_lo * tA2p[iQ2][iW + 1] + frac_Q2_hi * A2
+            A1p_res = _interpolate_top(tA1p, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A1)
+            A2p_res = _interpolate_top(tA2p, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A2)
             A2 = 0.0
             g1, g2, A1, A2, _, dummy = self.dis_g1g2(x, Q2, theta_deg, neutron, A1, A2)
-            A1n_res = frac_W_lo * frac_Q2_lo * tA1n[iQ2][iW] + frac_W_hi * frac_Q2_lo * tA1n[iQ2][iW + 1] + frac_Q2_hi * A1
-            A2n_res = frac_W_lo * frac_Q2_lo * tA2n[iQ2][iW] + frac_W_hi * frac_Q2_lo * tA2n[iQ2][iW + 1] + frac_Q2_hi * A2
+            A1n_res = _interpolate_top(tA1n, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A1)
+            A2n_res = _interpolate_top(tA2n, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A2)
         else:
-            a, b, c, d = (frac_W_lo * frac_Q2_lo, frac_W_hi * frac_Q2_lo, frac_W_lo * frac_Q2_hi, frac_W_hi * frac_Q2_hi)
-            A1p_res = a * tA1p[iQ2][iW] + b * tA1p[iQ2][iW + 1] + c * tA1p[iQ2 + 1][iW] + d * tA1p[iQ2 + 1][iW + 1]
-            A2p_res = a * tA2p[iQ2][iW] + b * tA2p[iQ2][iW + 1] + c * tA2p[iQ2 + 1][iW] + d * tA2p[iQ2 + 1][iW + 1]
-            A1n_res = a * tA1n[iQ2][iW] + b * tA1n[iQ2][iW + 1] + c * tA1n[iQ2 + 1][iW] + d * tA1n[iQ2 + 1][iW + 1]
-            A2n_res = a * tA2n[iQ2][iW] + b * tA2n[iQ2][iW + 1] + c * tA2n[iQ2 + 1][iW] + d * tA2n[iQ2 + 1][iW + 1]
+            A1p_res = _interpolate(tA1p, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi)
+            A2p_res = _interpolate(tA2p, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi)
+            A1n_res = _interpolate(tA1n, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi)
+            A2n_res = _interpolate(tA2n, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi)
         if below_Q2_grid:
-            A2p_res = A2p_res * _sqrt(Q2 / 0.0100786)
+            A2p_res = A2p_res * _sqrt(Q2 / ASYM_TABLE_Q2_MIN)
             if self.ctx.fixes.b02_a2n_lowq2_scaling:
-                A2n_res = A2n_res * _sqrt(Q2 / 0.0100786)
+                A2n_res = A2n_res * _sqrt(Q2 / ASYM_TABLE_Q2_MIN)
             else:
-                A2p_res = A2p_res * _sqrt(Q2 / 0.0100786)   # defect B02
+                A2p_res = A2p_res * _sqrt(Q2 / ASYM_TABLE_Q2_MIN)   # defect B02
 
         if iW > 199:   # linear blending RR -> DIS over 2.005 < W < 2.035
             w_hi = (W - 2.005) / 0.030
@@ -766,24 +810,31 @@ class StructureFunctions2012(StructureFunctionModel):
                 # Below the pion threshold F1p = F1n = 0 (then g1 = g2 = 0): avoid 0/0.
                 weight_sum = 2.0 * F1p + F1n
                 if weight_sum > 0.0:
-                    A2 = (0.87 * A2n * F1n - 2.0 * 0.027 * A2p * F1p) / weight_sum
-                    A1 = (0.87 * A1n * F1n - 2.0 * 0.027 * A1p * F1p) / weight_sum
+                    A2 = _he3_asymmetry(A2n, A2p, F1n, F1p)
+                    A1 = _he3_asymmetry(A1n, A1p, F1n, F1p)
                 else:
                     A2 = A1 = 0.0
             else:   # defect B18: `dummy` = whatever the last call left there instead of F1n/F1p
-                A2 = (0.87 * A2n * dummy - 2.0 * 0.027 * A2p) / (2.0 + dummy)
-                A1 = (0.87 * A1n * dummy - 2.0 * 0.027 * A1p) / (2.0 + dummy)
+                Pn, Pp = HE3_NEUTRON_POLARIZATION, HE3_PROTON_POLARIZATION
+                A2 = (Pn * A2n * dummy - 2.0 * Pp * A2p) / (2.0 + dummy)
+                A1 = (Pn * A1n * dummy - 2.0 * Pp * A1p) / (2.0 + dummy)
         else:
-            A2 = 0.925 * (F1p * A2p + F1n * A2n) / (F1p + F1n)
-            A1 = 0.925 * (F1p * A1p + F1n * A1n) / (F1p + F1n)
-        nu = Q2 / (2.0 * M * x)
+            A2 = _deuteron_asymmetry(A2p, A2n, F1p, F1n)
+            A1 = _deuteron_asymmetry(A1p, A1n, F1p, F1n)
+        g1, g2 = self._g1g2_from_asymmetries(x, Q2, target, A1, A2)
+        return g1, g2, A1, A2
+
+    def _g1g2_from_asymmetries(self, x, Q2, target, A1, A2):
+        """g1 = F1 (A1 + gamma A2)/(1 + gamma^2), g2 = F1 (A2/gamma - A1)/(1 + gamma^2), with
+        F1 of unpolarized_F1F2 at (x, Q2) [end of G1G2new].  Returns (g1, g2)."""
+        nu = Q2 / (2.0 * MODEL_NUCLEON_MASS * x)
         gamma2 = Q2 / (nu * nu)
         gamma = _sqrt(gamma2)
         one_plus_gamma2 = 1.0 + gamma2
-        F1, F2, dummy = self.unpolarized_F1F2(x, Q2, target, suppress)
+        F1, F2, dummy = self.unpolarized_F1F2(x, Q2, target, False)
         g1 = F1 * (A1 + gamma * A2) / one_plus_gamma2
         g2 = F1 * (A2 / gamma - A1) / one_plus_gamma2
-        return g1, g2, A1, A2
+        return g1, g2
 
     # ------------------------------------------------------------------------------------
     # g2_twist3 [G2TW3new] (lines 1061-1093)
@@ -857,7 +908,7 @@ class StructureFunctions2012(StructureFunctionModel):
         if pauli_model == 1:   # Stein
             form_factor = 0.0
             if A == 2 and Q2 <= 8.:
-                q_fm = _sqrt(Q2 / (.197328 * .197328))
+                q_fm = _sqrt(Q2 / (STEIN_HBARC * STEIN_HBARC))
                 form_factor = 1.58 / q_fm * (atan(q_fm / 0.93) - 2.0 * atan(q_fm / 3.19) + atan(q_fm / 5.45))
                 if form_factor <= 0.:
                     form_factor = 0.0
@@ -898,20 +949,25 @@ class StructureFunctions2012(StructureFunctionModel):
         vo.k_fermi3 = ipow3(vo.k_fermi)
         vo.option = option
         vo.alpha_over_pi = constants.alpha / constants.pi
-        amu_MeV = 931.5
-        vo.target_mass_MeV = vo.A * amu_MeV
+        vo.target_mass_MeV = vo.A * AMU_MEV
         vo.factor = 4.0 * constants.pi / vo.target_mass_MeV * 1.0e33
         vo.N = vo.A - vo.Z
         proton_mass_MeV = nucleon_mass * 1000.0
         vo.proton_mass2 = proton_mass_MeV * proton_mass_MeV
-        vo.target_mass_ZN_MeV = 931.5 * (vo.Z + vo.N)
+        vo.target_mass_ZN_MeV = AMU_MEV * (vo.Z + vo.N)
         vo.E_fermi = _sqrt(vo.k_fermi * vo.k_fermi + vo.proton_mass2)
         vo.target_mass_over_4pi = vo.target_mass_ZN_MeV / 4.0 / constants.pi
 
     def van_orden_suppression(self, Q2_elastic_GeV2, E_beam_GeV):
         """[Q_E_VANORDENnew] Van Orden Fermi-gas suppression (slow numerical integration)."""
         vo = self.van_orden
-        mu_p2, mu_n2, binding_energy, omega_step = 7.784, 3.648, 1.0, 2.0
+        mu_p2, mu_n2 = VAN_ORDEN_MU_P2, VAN_ORDEN_MU_N2
+        binding_energy, omega_step = 1.0, 2.0   # [MeV]
+
+        def dipole2(Q2_MeV2):
+            """Squared dipole form factor G_D^2 = (1 + Q^2/0.855^2)^-4, Q^2 in MeV^2."""
+            d = 1.0 + Q2_MeV2 / (VAN_ORDEN_DIPOLE_MEV * VAN_ORDEN_DIPOLE_MEV)
+            return 1.0 / ipow4(d)
         E_beam_MeV = 1000.0 * E_beam_GeV
         Q2_elastic = 1.0e6 * Q2_elastic_GeV2
         proton_mass_MeV = nucleon_mass * 1000.0
@@ -958,8 +1014,7 @@ class StructureFunctions2012(StructureFunctionModel):
                     omega = omega + omega_step
                     continue
                 ratio = Q2 / (Q2 + omega2)
-                d = 1.0 + Q2 / (855.0 * 855.0)
-                G_dipole2 = 1.0 / ipow4(d)
+                G_dipole2 = dipole2(Q2)
                 tau_p = Q2 / (4.0 * proton_mass2)
                 one_plus_tau_p = 1.0 + tau_p
                 T1 = G_dipole2 * Q2 / 2.0 * (mu_p2 + N / Z * mu_n2)
@@ -987,8 +1042,7 @@ class StructureFunctions2012(StructureFunctionModel):
                 if vo.option == 1:
                     integral = integral + sigma * omega_step
             omega = omega + omega_step   # label 18
-        d = 1.0 + Q2_elastic / (855.0 * 855.0)
-        G_dipole2 = 1.0 / ipow4(d)
+        G_dipole2 = dipole2(Q2_elastic)
         tau_p = Q2_elastic / (4.0 * proton_mass2)
         one_plus_tau_p = 1.0 + tau_p
         sigma_elastic = vo.mott_factor * G_dipole2 * 1.0e33 * (
@@ -1136,7 +1190,7 @@ class StructureFunctions2012(StructureFunctionModel):
         On an initialisation error the Fortran returns at once (outputs not set) and never
         retries; this port raises RuntimeError instead (a broken data directory).
         """
-        M = 0.939
+        M = MODEL_NUCLEON_MASS
         if self._smearing is None:
             self._smearing = _SmearingTables()
         t = self._smearing
@@ -1182,7 +1236,7 @@ class StructureFunctions2012(StructureFunctionModel):
             x_star_el = x / y_elastic
             if x_star_el < 0.01:
                 break
-            M_star2 = 0.939 * 0.939 + (1.0 - 1.0 / x_star_el) * Q2
+            M_star2 = M * M + (1.0 - 1.0 / x_star_el) * Q2
             if M_star2 < 0.1:
                 break
             tau_el = Q2 / 4.0 / M_star2 / x_star_el / x_star_el
@@ -1291,7 +1345,7 @@ class StructureFunctions2012(StructureFunctionModel):
         g2 = g2p + g2n
         if F1 > 0. and Q2 > 0.:
             # Q_over_nu holds gamma^2 = (Q/nu)^2 = 4 M^2 x^2/Q^2 first, then Q/nu
-            Q_over_nu = 4.0 * 0.939 * 0.939 * x * x / Q2
+            Q_over_nu = 4.0 * MODEL_NUCLEON_MASS * MODEL_NUCLEON_MASS * x * x / Q2
             R = F2 / F1 / 2.0 / x * (1 + Q_over_nu) - 1.0
             A1 = (g1 - Q_over_nu * g2) / F1
             Q_over_nu = _sqrt(Q_over_nu)
@@ -1361,15 +1415,15 @@ class StructureFunctions2012(StructureFunctionModel):
         disa1{p,n}_fit_{param,error}.dat.  Deuteron = F1-weighted average times (1 - 1.5 w_D)
         with w_D = 0.05; 3He with effective polarizations 0.87, -0.027.
         Returns (sigma_n_over_p, A1, A1_error)."""
-        pi_local = 3.141592654
-        D_state_probability, nucleon_mass2_local = 0.05, 0.880354345984
-        d_state_factor = 1.0 - 1.5 * D_state_probability   # F1F2 puts F1d, F2d as per nucleUS!
+        pi_local = constants.pi   # 3.141592654 written out in sek_me
+        d_state_factor = 1.0 - 1.5 * DEUTERON_D_STATE_PROBABILITY   # F1F2 puts F1d, F2d as per nucleUS!
         A1, A1_error = 0.0, 1.0
         photon_point_Q2 = 0.27150   # extrapolates smoothly to the photon point
-        nu = (W2 - 0.93827 * 0.93827 + Q2) / 1.87654
+        Mp = SEKME_PROTON_MASS   # differs from 0.939 of A1new (defect B29)
+        nu = (W2 - Mp * Mp + Q2) / SEKME_TWO_PROTON_MASS
         if nu > 0.0 and Q2 >= 0.0:
-            xi = (Q2 + photon_point_Q2) / 0.93827 / (nu + _sqrt(nu * nu + Q2))
-            x = Q2 / 2.0 / 0.93827 / nu
+            xi = (Q2 + photon_point_Q2) / Mp / (nu + _sqrt(nu * nu + Q2))
+            x = Q2 / 2.0 / Mp / nu
         else:
             print(f" Bad nu, Wsq or Qsq! {nu:25.16E} {W2:25.16E} {Q2:25.16E}")
             return sigma_n_over_p, A1, A1_error
@@ -1417,7 +1471,7 @@ class StructureFunctions2012(StructureFunctionModel):
         elif target == 'N':
             A1, A1_error = A1n, sqrt(var_n)
         elif target == 'D':
-            suppress = (nucleon_mass2_local - Q2 + Q2 / x) < 4.0   # sek_me only called for DIS
+            suppress = (nucleon_mass2 - Q2 + Q2 / x) < 4.0   # sek_me only called for DIS (0.938272^2 written out)
             F1p, _, _ = self.unpolarized_F1F2(x, Q2, 'P', suppress)
             F1n, _, _ = self.unpolarized_F1F2(x, Q2, 'N', suppress)
             if F1p == 0.0 and F1n == 0.0:
@@ -1434,11 +1488,12 @@ class StructureFunctions2012(StructureFunctionModel):
                 F1p, _, _ = self.unpolarized_F1F2(x, Q2, 'P', False)
                 F1n, _, _ = self.unpolarized_F1F2(x, Q2, 'N', False)
                 sigma_n_over_p = F1n / F1p if F1p > 0.0 else 0.0
-            A1 = (0.87 * A1n * sigma_n_over_p - 2.0 * 0.027 * A1p) / (sigma_n_over_p + 2.0)
+            Pn, Pp = HE3_NEUTRON_POLARIZATION, HE3_PROTON_POLARIZATION
+            A1 = (Pn * A1n * sigma_n_over_p - 2.0 * Pp * A1p) / (sigma_n_over_p + 2.0)
             if fixes.b22_b23_sekme_errors:
-                A1_error = sqrt(sq(0.87 * sigma_n_over_p) * var_n + sq(2.0 * 0.027) * var_p) / (sigma_n_over_p + 2.0)
+                A1_error = sqrt(sq(Pn * sigma_n_over_p) * var_n + sq(2.0 * Pp) * var_p) / (sigma_n_over_p + 2.0)
             else:   # defect B23
-                A1_error = 0.87 * var_n * sigma_n_over_p / (sigma_n_over_p + 2.0)
+                A1_error = Pn * var_n * sigma_n_over_p / (sigma_n_over_p + 2.0)
         else:
             print(f"%%%%%% illegal Target in SEK_ME: >{target}< !!!")
         return sigma_n_over_p, A1, A1_error

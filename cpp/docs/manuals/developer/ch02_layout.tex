@@ -73,6 +73,31 @@ given in parentheses.
 \bottomrule
 \end{longtable}}
 
+\section{Where the constants are}
+\label{sec:constants}
+Every number of the Fortran that is a physical constant, a model parameter or a piece of
+target geometry is a named \code{inline constexpr} in the header of its module, documented
+with its Fortran name in brackets, its meaning and its unit:
+\begin{itemize}
+\item \file{core\slash constants.hpp}: the constants of \file{radcon.inc}, used everywhere;
+\item \file{models\slash model\_constants.hpp} (nucleon magnetic moments, dipole mass), and the
+  namespaces \code{cb09}, \code{allm07}, \code{ff2012}, \code{sf2012} in the model headers;
+\item \file{rc\slash external\_rc.hpp} (\code{external}), \file{rc\slash internal\_rc.hpp}
+  (\code{internal}: hadronic vacuum polarization), \file{rc\slash eloss.hpp} (\code{eloss});
+\item \file{target\slash radiator\_models.hpp} (\code{materials}, \code{e143}, \code{e155},
+  \code{eg1}) and \file{target\slash target\_integration.hpp} (\code{fixed\_radiators}).
+\end{itemize}
+A value of \file{core\slash constants.hpp} is used in a module only when the Fortran routine has
+exactly that value. The Fortran routines disagree on some of them (proton mass 0.938272,
+0.9382723, 0.9382727, 0.93828, 0.9383, 0.93827, 0.939~GeV; several values of $\pi$ and $\alpha$):
+all are kept, each under its own name, and listed in defect \bugref{B54}, so that a developer who
+wants one common value changes it in one place (and then validates the change as a physics change,
+section~\ref{sec:bitid}). Procedures that the Fortran writes out several times in a module (the
+elastic limits of the external convolutions, the table interpolations of \file{newSFs.f}, the
+vertex grids of the targets, the unpolarized/polarized integrand pairs of \file{sigmarNEW.f}) are
+single helper functions, written with the Fortran's order of operations, so that the results
+are bit-identical.
+
 \section{The rest of the distribution}
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}lX@{}}

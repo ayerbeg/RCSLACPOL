@@ -52,7 +52,81 @@ from .christy_bosted09_tables import (XVALD0, FYP99, XXP99, FYD200, AVP2_200, PA
 from .r1998 import rdcorr
 from ..fmath import sqrt, pow, exp, log, div, fint, sq as _sq, ipow3 as _ipow3, ipow4 as _ipow4, ipow5 as _ipow5
 
+from .model_constants import PROTON_MAGNETIC_MOMENT, NEUTRON_MAGNETIC_MOMENT, DIPOLE_MASS2
+
 STANDARD, DR = "standard", "dr"
+
+# ---- constants of F1F209.f / f1f209_dr.f [Fortran name]; the values are the Fortran's,
+# ---- which differ from the other models (defect B54)
+PROTON_MASS = 0.9382727             # [mp] christy507, RESMOD507, RESMODD [GeV]
+PROTON_MASS2 = PROTON_MASS * PROTON_MASS   # [mp2]
+PION_MASS = 0.135                   # [mpi] pion mass (rounded pi0 mass): pi N channel
+ETA_MASS = 0.547                    # [meta] eta mass: eta N channel
+NUCLEON_MASS_SMEARING = 0.9383      # [am] pind, resd, mec, MEC2009
+DEUTERON_MASS = 1.8756              # [amd] pind, resd, F1F2QE09
+PROTON_MASS_F1F2 = 0.93828          # [PM, amp] F1F2IN09 (REAL*4 there), F1F2QE09
+PI = 3.141593                       # [pi] RESMODD, christy507 (6 digits)
+ALPHA = 1. / 137.036                # [alpha] fine-structure constant
+HBARC2_MICROBARN = 0.3894e3         # (hbar c)^2 [GeV^2 microbarn]: sigma -> F1
+HEIGHT_Q2_SCALE = 0.91              # Q^2 scale of the resonance heights [GeV^2]
+LAMBDA_QCD = 0.330                  # scale of the log-log Q^2 variable t [GeV]
+W2_MIN = 1.155                      # smallest W^2 of the nucleon fits [GeV^2]
+W2_MIN_NUCLEAR = 1.159              # the same in the A > 2 smearing loop [GeV^2]
+
+
+def _resonance_kinematics(m, m2):
+    """Kinematics of the decay channels at mass (or W) m, m2 = its square as the caller has it.
+
+    Returns (k_lab, k_cm, p_pi, p_2pi, p_eta) [kr/k, kcmr/kcm, ppicm, ppi2cm, petacm], as
+    written in RESMODD and RESMOD507.
+    """
+    mp2, mpi, meta = PROTON_MASS2, PION_MASS, ETA_MASS
+    k_lab = (m2 - mp2) / 2. / PROTON_MASS
+    k_cm = (m2 - mp2) / 2. / m
+    epicm = (m2 + mpi * mpi - mp2) / 2. / m
+    p_pi = _sqrt(_max0(epicm * epicm - mpi * mpi))
+    epi2cm = (m2 + _sq(2. * mpi) - mp2) / 2. / m
+    p_2pi = _sqrt(_max0(epi2cm * epi2cm - _sq(2. * mpi)))
+    eetacm = (m2 + meta * meta - mp2) / 2. / m
+    p_eta = _sqrt(_max0(eetacm * eetacm - meta * meta))
+    return k_lab, k_cm, p_pi, p_2pi, p_eta
+
+
+def _f1_from_sigma_t(sigma_t, w2):
+    """F1 from the transverse cross section [microbarn]: sigma (W^2-M^2)/(8 pi^2 alpha hbarc^2)."""
+    return sigma_t * (w2 - PROTON_MASS2) / 8. / PI / PI / ALPHA / HBARC2_MICROBARN
+
+
+def _energy_transfer(w2, q2, M):
+    """nu = (W^2 - M^2 + Q^2)/(2M) for nucleon mass M [GeV]."""
+    return (w2 - M * M + q2) / 2. / M
+
+
+def _fermi_parameters(A):
+    """Fermi momentum kf and separation energy Es [GeV] of nucleus A (the IF chain of
+    F1F2IN09 and F1F2QE09; A = 2 is used only by F1F2QE09).  (0, 0) for A = 1."""
+    kf = Es = 0.
+    if A == 2:
+        kf, Es = 0.085, 0.0022
+    if A == 3:
+        kf, Es = 0.115, 0.001
+    if A > 3:
+        kf, Es = 0.19, 0.017
+    if A > 7:
+        kf, Es = 0.228, 0.0165
+    if A > 16:
+        kf, Es = 0.230, 0.025
+    if A > 25:
+        kf, Es = 0.236, 0.018
+    if A > 38:
+        kf, Es = 0.241, 0.028
+    if A > 55:
+        kf, Es = 0.241, 0.023
+    if A > 60:
+        kf, Es = 0.245, 0.028
+    if A > 55:
+        Es = 0.018
+    return kf, Es
 
 
 def _xvald0(i):
@@ -83,10 +157,6 @@ def _powi(x, m):
 class ChristyBosted09:
     """The Christy-Bosted 2009 fits, in the variant ``"standard"`` (F1F209.f) or ``"dr"`` (f1f209_dr.f)."""
 
-    mp = 0.9382727
-    mpi = 0.135
-    meta = 0.547
-
     def __init__(self, variant=STANDARD):
         if variant not in (STANDARD, DR):
             raise ValueError(f"unknown Christy-Bosted variant {variant!r}")
@@ -109,8 +179,6 @@ class ChristyBosted09:
     # RESMODD first-call block (lines 970-1129): sigr(iw,i) for W = 0.001*(iw+0.5)
     # ------------------------------------------------------------------------------------
     def _init_resmodd_table(self):
-        mp, mpi, meta = self.mp, self.mpi, self.meta
-        mp2 = mp * mp
         br1 = (0, 1.0, 0.5, 0.65, 0.65, 0.4, 0.65, 0.6)
         ang = (0, 1., 0., 2., 3., 0., 1., 3.)
         br = [[0.0, br1[i], 1. - br1[i]] for i in range(8)]
@@ -121,27 +189,13 @@ class ChristyBosted09:
         res = []
         for i in range(1, 8):
             m = mass[i]
-            kr = (m * m - mp2) / 2. / mp
-            kcmr = (m * m - mp2) / 2. / m
-            epicmr = (m * m + mpi * mpi - mp2) / 2. / m
-            ppicmr = _sqrt(_max0(epicmr * epicmr - mpi * mpi))
-            epi2cmr = (m * m + _sq(2. * mpi) - mp2) / 2. / m
-            ppi2cmr = _sqrt(_max0(epi2cmr * epi2cmr - _sq(2. * mpi)))
-            eetacmr = (m * m + meta * meta - mp2) / 2. / m
-            petacmr = _sqrt(_max0(eetacmr * eetacmr - meta * meta))
+            kr, kcmr, ppicmr, ppi2cmr, petacmr = _resonance_kinematics(m, m * m)
             res.append((i, m, intwidth[i], kr, kcmr, ppicmr, ppi2cmr, petacmr, x0[i], ang[i], br[i][1], br[i][2]))
         table = [None] * 5001
         for iw in range(1073, 5001):
             w = 0.001 * (iw + 0.5)
             w2 = w * w
-            k = (w2 - mp2) / 2. / mp
-            kcm = (w2 - mp2) / 2. / w
-            epicm = (w2 + mpi * mpi - mp2) / 2. / w
-            ppicm = _sqrt(_max0(epicm * epicm - mpi * mpi))
-            epi2cm = (w2 + _sq(2. * mpi) - mp2) / 2. / w
-            ppi2cm = _sqrt(_max0(epi2cm * epi2cm - _sq(2. * mpi)))
-            eetacm = (w2 + meta * meta - mp2) / 2. / w
-            petacm = _sqrt(_max0(eetacm * eetacm - meta * meta))
+            k, kcm, ppicm, ppi2cm, petacm = _resonance_kinematics(w, w2)
             row = [0.0] * 8
             for (i, m, iw_i, kr, kcmr, ppicmr, ppi2cmr, petacmr, x0i, angi, b1, b2) in res:
                 x02 = x0i * x0i
@@ -167,20 +221,17 @@ class ChristyBosted09:
 
     def resmodd(self, w2, q2):
         """RESMODD (lines 932-1226): F1 of the average free nucleon (deuteron fit XVALD0)."""
-        mp, mpi = self.mp, self.mpi
-        mp2 = mp * mp
-        pi = 3.141593
-        alpha = 1. / 137.036
+        mp, mpi = PROTON_MASS, PION_MASS
         if w2 < 1.07327 * 1.07327 or w2 > 25 or q2 < 0.0 or q2 > 11.0:
             print(f" error, q2 or w2 out of range{w2:8.3f}{q2:8.3f}")
             return 0.0
         rescoef, nr_coef = self._rescoef_d, self._nr_coef_d
-        base = 1. + q2 / 0.91
+        base = 1. + q2 / HEIGHT_Q2_SCALE
         height = [0.0] * 8
         for i in range(1, 7):
             rc = rescoef[i]
             height[i] = rc[1] * (1. + rc[2] * q2 / (1. + rc[3] * q2)) / pow(base, rc[4])
-        dip = 1. / _sq(1. + q2 / 0.91)
+        dip = 1. / _sq(1. + q2 / HEIGHT_Q2_SCALE)
         height[7] = _xvald0(49) * dip
         iw = int(1000. * _sqrt(w2))
         sigr = self._sigr[iw]
@@ -199,7 +250,7 @@ class ChristyBosted09:
                 pow(q2 + nc[2], nc[3] + nc[4] * q2 + _xvald0(44 + i) * (q2 * q2))
         sig_nr = sig_nr * xpr
         sig = sig_res + sig_nr
-        F1 = sig * (w2 - mp2) / 8. / pi / pi / alpha / 0.3894e3
+        F1 = _f1_from_sigma_t(sig, w2)
         if self.variant == DR:
             F1 = F1 * (1. + 0.0009 * w2 * w2 * _sqrt(w2))
         return F1
@@ -224,13 +275,9 @@ class ChristyBosted09:
 
     def _christy507(self, w2, q2):
         """The calculation of christy507 (without the memory of the last results)."""
-        mp = .9382727
-        mp2 = mp * mp
-        pi = 3.141593
-        alpha = 1. / 137.036
         sigt = self.resmod507(1, w2, q2, self._xval1)
         sigl = self.resmod507(2, w2, q2, self._xvalL)
-        F1 = sigt * (w2 - mp2) / 8. / pi / pi / alpha / 0.3894e3
+        F1 = _f1_from_sigma_t(sigt, w2)
         R = sigl / sigt
         return F1, R, sigt, sigl
 
@@ -240,8 +287,6 @@ class ChristyBosted09:
         p = self._prep.get(key)
         if p is not None and p[0] is xval:
             return p[1]
-        mp, mpi, meta = self.mp, self.mpi, self.meta
-        mp2 = mp * mp
         br1 = (0, 1.0, 0.45, 0.65, 0.65, 0.4, 0.65, 0.50)
         br3 = (0, 0.0, 0.45, 0.0, 0.0, 0.1, 0.0, 0.0)
         ang = (0, 1., 0., 2., 3., 0., 1., 3.)
@@ -258,14 +303,7 @@ class ChristyBosted09:
         res = []
         for i in range(1, 8):
             m = mass[i]
-            kr = (m * m - mp2) / 2. / mp
-            kcmr = (m * m - mp2) / 2. / m
-            epicmr = (m * m + mpi * mpi - mp2) / 2. / m
-            ppicmr = _sqrt(_max0(epicmr * epicmr - mpi * mpi))
-            epi2cmr = (m * m + _sq(2. * mpi) - mp2) / 2. / m
-            ppi2cmr = _sqrt(_max0(epi2cmr * epi2cmr - _sq(2. * mpi)))
-            eetacmr = (m * m + meta * meta - mp2) / 2. / m
-            petacmr = _sqrt(_max0(eetacmr * eetacmr - meta * meta))
+            kr, kcmr, ppicmr, ppi2cmr, petacmr = _resonance_kinematics(m, m * m)
             # the parts of the width and photon factors that depend only on the parameters
             # (same expressions as in _resmod507, evaluated once)
             x02 = x0[i] * x0[i]
@@ -307,36 +345,28 @@ class ChristyBosted09:
     def _resmod507(self, sf, w2, q2, xval, pow, exp, log):
         """The calculation of resmod507 with the given pow, exp and log functions."""
         res, rescoef, nr_coef, m0 = self._prepare507(sf, xval)
-        mp, mpi, meta = self.mp, self.mpi, self.meta
-        mp2 = mp * mp
+        mp, mpi, mp2 = PROTON_MASS, PION_MASS, PROTON_MASS2
         w = _sqrt(w2)
         wdif1 = w - (mp + mpi)
         q20 = 0.05 if sf == 1 else 0.125
         xb = q2 / (q2 + w2 - mp2)
         xpr1 = 1. + (w2 - _sq(mp + mpi)) / (q2 + q20)
         xpr1 = 1. / xpr1
-        t = log(log((q2 + m0) / (0.330 * 0.330)) / log(m0 / (0.330 * 0.330)))
-        k = (w2 - mp2) / 2. / mp
-        kcm = (w2 - mp2) / 2. / w
-        epicm = (w2 + mpi * mpi - mp2) / 2. / w
-        ppicm = _sqrt(_max0(epicm * epicm - mpi * mpi))
-        epi2cm = (w2 + _sq(2. * mpi) - mp2) / 2. / w
-        ppi2cm = _sqrt(_max0(epi2cm * epi2cm - _sq(2. * mpi)))
-        eetacm = (w2 + meta * meta - mp2) / 2. / w
-        petacm = _sqrt(_max0(eetacm * eetacm - meta * meta))
+        t = log(log((q2 + m0) / (LAMBDA_QCD * LAMBDA_QCD)) / log(m0 / (LAMBDA_QCD * LAMBDA_QCD)))
+        k, kcm, ppicm, ppi2cm, petacm = _resonance_kinematics(w, w2)
         # heights (squared)
         height = [0.0] * 8
         for i in range(1, 7):
             rc = rescoef[i]
             if sf == 1:
-                h = rc[1] * (1. + rc[2] * q2 / (1. + rc[3] * q2)) / pow(1. + q2 / 0.91, rc[4])
+                h = rc[1] * (1. + rc[2] * q2 / (1. + rc[3] * q2)) / pow(1. + q2 / HEIGHT_Q2_SCALE, rc[4])
             else:
                 h = rc[1] * q2 / (1. + rc[2] * q2) * exp(-1. * rc[3] * q2)
             height[i] = h * h
         if sf == 2:
             h = xval[45] * q2 / (1. + xval[46] * q2) * exp(-1. * xval[47] * q2)
         else:
-            h = xval[49] / (1. + q2 / 0.91)
+            h = xval[49] / (1. + q2 / HEIGHT_Q2_SCALE)
         height[7] = h * h
         sig_res = 0.0
         for i, (m, iw_i, kr, kcmr, ppicmr, ppi2cmr, petacmr, x02, angi, e1, e2, angi2,
@@ -371,73 +401,61 @@ class ChristyBosted09:
                 (q2 + q20) * pow(q2 / (q2 + q20), nc[4]) * pow(xpr1, xval[41] + xval[42] * t)
         return sig_res + sig_nr
 
-    def pind(self, w2, q2):
-        """pind (lines 667-771): Fermi-smeared proton in the deuteron, (F1, R, sigma_T, sigma_L)."""
-        am, amd = 0.9383, 1.8756
-        nu = (w2 - am * am + q2) / 2. / am
+    def _deuteron_smearing_points(self, w2, q2):
+        """Fermi smearing of a nucleon in the deuteron (pind, resd): yields (W'^2, f(y), norm)
+        for each smearing point above W'^2 = 1.155; the caller adds value(W'^2) * f / norm.
+        20 coarse points above W^2 = 1.30 (4.0 in the dr variant), 200 fine points below."""
+        am, amd = NUCLEON_MASS_SMEARING, DEUTERON_MASS
+        nu = _energy_transfer(w2, q2, am)
         qv = _sqrt(nu * nu + q2)
-        F1 = R = sigt = sigl = 0.
         thr = 4.0 if self.variant == DR else 1.30
         if w2 > thr:
             for ism in range(20):
                 w2p = _sq(amd + nu - _sqrt(am * am + AVP2_20[ism])) - qv * qv + \
                     2. * qv * AVPZ20[ism] - AVP2_20[ism]
-                if w2p > 1.155:
-                    F1p, Rp, sigtp, siglp = self.christy507(w2p, q2)
-                    sigt = sigt + sigtp * FYD20[ism] / 10.
-                    sigl = sigl + siglp * FYD20[ism] / 10.
-                    F1 = F1 + F1p * FYD20[ism] / 10.
+                if w2p > W2_MIN:
+                    yield w2p, FYD20[ism], 10.
         else:
             for ism in range(1, 201):
                 pz = -1. + 0.01 * (ism - 0.5)
                 w2p = _sq(amd + nu - _sqrt(am * am + AVP2_200[ism - 1])) - qv * qv + \
                     2. * qv * pz - AVP2_200[ism - 1]
-                if w2p > 1.155:
-                    F1p, Rp, sigtp, siglp = self.christy507(w2p, q2)
-                    sigt = sigt + sigtp * FYD200[ism - 1] / 100.
-                    sigl = sigl + siglp * FYD200[ism - 1] / 100.
-                    F1 = F1 + F1p * FYD200[ism - 1] / 100.
+                if w2p > W2_MIN:
+                    yield w2p, FYD200[ism - 1], 100.
+
+    def pind(self, w2, q2):
+        """pind (lines 667-771): Fermi-smeared proton in the deuteron, (F1, R, sigma_T, sigma_L)."""
+        F1 = R = sigt = sigl = 0.
+        for w2p, fy, norm in self._deuteron_smearing_points(w2, q2):
+            F1p, Rp, sigtp, siglp = self.christy507(w2p, q2)
+            sigt = sigt + sigtp * fy / norm
+            sigl = sigl + siglp * fy / norm
+            F1 = F1 + F1p * fy / norm
         if sigt != 0.:
             R = sigl / sigt
         return F1, R, sigt, sigl
 
     def mec_f1(self, q2, w2):
         """mec (lines 1665-1681): deuteron MEC term (only f1 is used)."""
-        am = 0.9383
         w = _sqrt(w2)
-        nu = (w2 - am * am + q2) / 2. / am
+        nu = _energy_transfer(w2, q2, NUCLEON_MASS_SMEARING)
         return _xvald0(1) * exp(-_sq(w - _xvald0(2)) / _xvald0(3)) / \
             pow(1. + max(0.3, q2) / _xvald0(4), _xvald0(5)) * pow(nu, _xvald0(6))
 
     def resd(self, q2, w2):
         """resd (lines 774-880): deuteron F1 per nucleon (smeared resmodd + MEC)."""
-        am, amd = 0.9383, 1.8756
-        nu = (w2 - am * am + q2) / 2. / am
-        qv = _sqrt(nu * nu + q2)
         F1 = 0.
-        thr = 4.0 if self.variant == DR else 1.30
-        if w2 > thr:
-            for ism in range(20):
-                w2p = _sq(amd + nu - _sqrt(am * am + AVP2_20[ism])) - qv * qv + \
-                    2. * qv * AVPZ20[ism] - AVP2_20[ism]
-                if w2p > 1.155:
-                    F1 = F1 + self.resmodd(w2p, q2) * FYD20[ism] / 10.
-        else:
-            for ism in range(1, 201):
-                pz = -1. + 0.01 * (ism - 0.5)
-                w2p = _sq(amd + nu - _sqrt(am * am + AVP2_200[ism - 1])) - qv * qv + \
-                    2. * qv * pz - AVP2_200[ism - 1]
-                if w2p > 1.155:
-                    F1 = F1 + self.resmodd(w2p, q2) * FYD200[ism - 1] / 100.
+        for w2p, fy, norm in self._deuteron_smearing_points(w2, q2):
+            F1 = F1 + self.resmodd(w2p, q2) * fy / norm
         return F1 + self.mec_f1(q2, w2)          # usemec = .true.
 
     def mec2009(self, z, a, q2, w2):
         """MEC2009 (lines 303-351): dip-region term for A > 2."""
-        am = 0.9383
+        am = NUCLEON_MASS_SMEARING
         if w2 <= 0.0:
             return 0.0
         w = _sqrt(w2)
-        nu = (w2 - am * am + q2) / 2. / am
+        nu = _energy_transfer(w2, q2, am)
         x = q2 / (2.0 * am * nu)
         if a < 2.5:
             return 0.0
@@ -488,15 +506,15 @@ class ChristyBosted09:
         ``rc`` (= R) is in/out as in the Fortran: when no branch sets it (A < 2 and
         W^2 <= 1.155) the input value is returned unchanged.  Returns (F1, F2, rc).
         """
-        PM = 0.93828
+        PM = PROTON_MASS_F1F2
         IA = int(A)
-        nu = (wsq - PM * PM + qsq) / 2. / PM
+        nu = _energy_transfer(wsq, qsq, PM)
         qv = _sqrt(nu * nu + qsq)
         W = sqrt(wsq)                       # NaN for wsq < 0, as in the Fortran
         x = div(qsq, 2.0 * PM * nu) if wsq > 0.0 else 0.0
         W1 = W2 = 0.
         fr = rdcorr(wsq, qsq) if self.variant == DR else 0.0
-        if IA < 2 and wsq > 1.155:
+        if IA < 2 and wsq > W2_MIN:
             F1p, rc, sigt, sigl = self.christy507(wsq, qsq)
             if Z < 0.5:
                 F1d = self.resmodd(wsq, qsq)
@@ -519,32 +537,14 @@ class ChristyBosted09:
         if IA > 2:
             P = _P
             sigt = sigl = F1d = F1p = 0.
-            kf = es = 0.
-            if IA == 3:
-                kf, es = 0.115, 0.001
-            if IA > 3:
-                kf, es = 0.19, 0.017
-            if IA > 7:
-                kf, es = 0.228, 0.0165
-            if IA > 16:
-                kf, es = 0.230, 0.025
-            if IA > 25:
-                kf, es = 0.236, 0.018
-            if IA > 38:
-                kf, es = 0.241, 0.028
-            if IA > 55:
-                kf, es = 0.241, 0.023
-            if IA > 60:
-                kf, es = 0.245, 0.028
-            if IA > 55:
-                es = 0.018
+            kf, es = _fermi_parameters(IA)
             pf = 0.5 * kf
             DW2DPF = 2. * qv
             dw2des = 2. * (nu + PM)
             for ism in range(99):
                 fyuse = FYP99[ism] / 100.
                 wsqp = wsq + XXP99[ism] * pf * DW2DPF - es * dw2des
-                if wsqp > 1.159:
+                if wsqp > W2_MIN_NUCLEAR:
                     F1pp, rc, sigtp, siglp = self.christy507(wsqp, qsq)
                     F1dp = self.resmodd(wsqp, qsq)
                     F1d = F1d + F1dp * fyuse
@@ -565,8 +565,8 @@ class ChristyBosted09:
 
     def quasielastic_F1F2(self, Z, A, qsq, wsq):
         """F1F2QE09 (lines 353-646): quasi-elastic F1, F2 per nucleus (zero for A = 1)."""
-        amp, amd = 0.93828, 1.8756
-        RMUP, RMUN = 2.792782, -1.913148
+        amp, amd = PROTON_MASS_F1F2, DEUTERON_MASS
+        RMUP, RMUN = PROTON_MAGNETIC_MOMENT, NEUTRON_MAGNETIC_MOMENT
         dr = self.variant == DR
         fac = 1.10
         IA = int(A)
@@ -574,7 +574,7 @@ class ChristyBosted09:
         if IA == 1:
             return 0., 0.
         wsql = (wsq - amp * amp) * fac + amp * amp
-        nu = (wsq - amp * amp + qsq) / 2. / amp
+        nu = _energy_transfer(wsq, qsq, amp)
         nuloc = (wsql - amp * amp + qsq) / 2. / amp if dr else nu
         if nu <= 0.0 or qsq < 0.:
             return 0., 0.
@@ -587,34 +587,14 @@ class ChristyBosted09:
         GEP = 1. / (1. + 0.14 * Q + 3.01 * qsq + 0.02 * Q3 + 1.20 * Q4 + 0.32 * _ipow5(Q))
         GMP = RMUP * GEP
         GMN = RMUN / (1. - 1.74 * Q + 9.29 * qsq - 7.63 * Q3 + 4.63 * Q4)
-        GEN = 1.25 * RMUN * TAU / (1. + 18.3 * TAU) / _sq(1. + qsq / 0.71)
+        GEN = 1.25 * RMUN * TAU / (1. + 18.3 * TAU) / _sq(1. + qsq / DIPOLE_MASS2)
         if dr:
             GMN = (1. + 0.3321 * qsq * qsq / (qsq * qsq + 0.9937)) * (1. - 0.1038 * qsq) * GMN
             GMP = RMUP / (1. - 0.29940 * Q + 5.65622 * qsq - 5.57350 * Q3 + 6.31574 * Q4
                           - 1.77642 * Q4 * Q + 0.30100 * Q4 * qsq)
             GEP = 1. / (1. - 0.31453 * Q + 7.15389 * qsq - 14.42166 * Q3 + 23.33935 * Q4
                         - 14.67906 * Q4 * Q + 4.03066 * Q4 * qsq)
-        kf = Es = 0.
-        if IA == 2:
-            kf, Es = 0.085, 0.0022
-        if IA == 3:
-            kf, Es = 0.115, 0.001
-        if IA > 3:
-            kf, Es = 0.19, 0.017
-        if IA > 7:
-            kf, Es = 0.228, 0.0165
-        if IA > 16:
-            kf, Es = 0.230, 0.025
-        if IA > 25:
-            kf, Es = 0.236, 0.018
-        if IA > 38:
-            kf, Es = 0.241, 0.028
-        if IA > 55:
-            kf, Es = 0.241, 0.023
-        if IA > 60:
-            kf, Es = 0.245, 0.028
-        if IA > 55:
-            Es = 0.018
+        kf, Es = _fermi_parameters(IA)
         if qv > 2. * kf or IA == 1:
             PAULI_SUP2 = 1.0
         else:

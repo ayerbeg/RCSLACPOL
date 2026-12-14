@@ -50,6 +50,22 @@ from .radiators import RadiatorE143, RadiatorE155, RadiatorEG1
 pi = constants.pi
 
 
+class fixed_radiators:
+    """Radiators of the targets without a geometric model [Fortran names] (a namespace)."""
+    e80_t_before = 0.04294   # [TB = 0.04294D0] E80/E130
+    e80_t_after = 0.04414    # [TA = 0.04414D0] E80/E130
+    # E142 (INTE142): t_after and length [cm] of the four segments of the 3He cell
+    e142_t_after_4p5deg = (0.29, 0.16, 0.085, 0.001)            # [TA4]
+    e142_segment_length_4p5deg = (0.645, 2.055, 16.35, 10.95)   # [TLEN4]
+    e142_t_after_7deg = (0.40, 0.27, 0.055, 0.001)              # [TA7]
+    e142_segment_length_7deg = (2.85, 5.61, 14.52, 7.02)        # [TLEN7]
+    # E154 (INTE154): REAL*8 DATA initialised with REAL*4 constants (no D exponent; double here)
+    e154_t_before_15deg, e154_t_after_15deg = 0.0064, 0.0485     # [TB15, TA15] "for Shapiro"
+    e154_t_before_18deg, e154_t_after_18deg = 0.0064, 0.0430     # [TB18, TA18]
+    e154_t_before_35deg, e154_t_after_35deg = 0.00773, 0.04436   # [TB35, TA35] "for A_1 target"
+    e154_t_before_45deg, e154_t_after_45deg = 0.00758, 0.03541   # [TB45, TA45]
+
+
 class PointDiagnostics:
     """Per-point diagnostics collected for the output record (not in the Fortran; they do
     not influence any computed number)."""
@@ -188,10 +204,10 @@ class FixedRadiators(TargetIntegration):
 class TargetE142(TargetIntegration):
     """[INTE142] E142 3He glass cell: t_before = 0; four segments of the target length with
     their own t_after, averaged with the segment length as weight (4.5 and 7 deg arms)."""
-    t_after_4p5deg = (0.29, 0.16, 0.085, 0.001)
-    segment_length_4p5deg = (0.645, 2.055, 16.35, 10.95)
-    t_after_7deg = (0.40, 0.27, 0.055, 0.001)
-    segment_length_7deg = (2.85, 5.61, 14.52, 7.02)
+    t_after_4p5deg = fixed_radiators.e142_t_after_4p5deg
+    segment_length_4p5deg = fixed_radiators.e142_segment_length_4p5deg
+    t_after_7deg = fixed_radiators.e142_t_after_7deg
+    segment_length_7deg = fixed_radiators.e142_segment_length_7deg
 
     def __init__(self, ctx, internal, external):
         super().__init__(ctx, internal, external)
@@ -222,17 +238,17 @@ class TargetE154(TargetIntegration):
     B44)."""
 
     def integrate(self, point_index):
-        # REAL*8 DATA initialised with REAL*4 constants (no D exponent)
+        F = fixed_radiators
         Q2_out = self.internal_at_point(point_index)
         theta_deg = self.internal.point.theta_deg
         if 15.0 < theta_deg < 16.0:
-            t_before, t_after = 0.0064, 0.0485
+            t_before, t_after = F.e154_t_before_15deg, F.e154_t_after_15deg
         elif 18.0 < theta_deg < 19.0:
-            t_before, t_after = 0.0064, 0.0430
+            t_before, t_after = F.e154_t_before_18deg, F.e154_t_after_18deg
         elif 34.5 < theta_deg < 35.5:
-            t_before, t_after = 0.00773, 0.04436
+            t_before, t_after = F.e154_t_before_35deg, F.e154_t_after_35deg
         elif 44.5 < theta_deg < 45.5:
-            t_before, t_after = 0.00758, 0.03541
+            t_before, t_after = F.e154_t_before_45deg, F.e154_t_after_45deg
         else:
             t_before, t_after = 0.0, 0.0
             print(" rcslacpol: bad scattering angle in INTE154")
@@ -294,12 +310,22 @@ class VertexGridTarget(TargetIntegration):
             self.cache_sig_pol[n_cached] = self.sig_pol
         return n_cached
 
-    def _axis_scan(self, point_index, z_first, dz, radiator_call):
-        """vertex_mode 2: n_z_steps vertices along the axis, equal weights."""
+    # ---- the vertex grids (vertex_mode 1, 2, >= 3), shared by INTE143, INTE155, INTEG1 ----
+    # radiate(...) sets self.t_before, self.t_after from the radiator model for one vertex.
+    def _integrate_single_vertex(self, point_index, radiate):
+        """vertex_mode 1: one vertex."""
+        radiate()
+        self.fully_radiated(self.t_before, self.t_after)
+        self.store_last(point_index)
+
+    def _integrate_along_axis(self, point_index, z_start, length, radiate):
+        """vertex_mode 2: n_z_steps vertices on the axis, at the centres of equal steps of
+        ``length`` from z_start; equal weights.  radiate(z)."""
         sums = [0.0, 0.0, 0.0]
+        dz = length / float(self.n_z_steps)
         for iz in range(1, self.n_z_steps + 1):
-            z_vertex = z_first + float(iz - 1) * dz
-            self.t_after, self.t_before = radiator_call(z_vertex)
+            z_vertex = z_start + dz / 2.0 + float(iz - 1) * dz
+            radiate(z_vertex)
             self.fully_radiated(self.t_before, self.t_after)
             sums[0] = sums[0] + self.sig_unpol
             sums[1] = sums[1] + self.sig_unpol_no_tails
@@ -307,59 +333,73 @@ class VertexGridTarget(TargetIntegration):
         n = float(self.n_z_steps)
         self.store(point_index, sums[0] / n, sums[1] / n, sums[2] / n)
 
+    def _integrate_over_rings(self, point_index, z_start, length, r_max, cache_label, radiate):
+        """vertex_mode >= 3: at each z (one z for mode 3), rings of radius 0..r_max with
+        points_per_ring x (ring index) points, through the cache of fully_radiated();
+        radiate(r, z, phi) returns False for a vertex to skip (raster cut).  Equal weights
+        over the vertices used (INTE143 computes their number as NZSTEP (1 + IDEN NRSTEP
+        (NRSTEP-1)/2): the same number)."""
+        if self.vertex_mode == 3:
+            self.n_z_steps = 1
+        dz = length / float(self.n_z_steps)
+        n_points_total = 0
+        sums = [0.0, 0.0, 0.0]
+        for iz in range(1, self.n_z_steps + 1):
+            z_vertex = z_start + dz / 2.0 + float(iz - 1) * dz
+            n_cached = 0
+            dr = r_max / float(self.n_r_steps - 1)
+            for ir in range(1, self.n_r_steps + 1):
+                r_vertex = float(ir - 1) * dr
+                n_points_ring = self.points_per_ring * (ir - 1) if ir > 1 else 1
+                for ipt in range(1, n_points_ring + 1):
+                    phi_vertex = 2.0 * pi * float(ipt - 1) / float(n_points_ring)
+                    if not radiate(r_vertex, z_vertex, phi_vertex):
+                        continue   # vertex outside the raster (GO TO 55)
+                    n_points_total = n_points_total + 1
+                    n_cached = self._accumulate_cached(n_cached, sums)
+            print(f" {cache_label}= {n_cached:3d}")
+        n = float(n_points_total)
+        self.store(point_index, sums[0] / n, sums[1] / n, sums[2] / n)
+
 
 class TargetE143(VertexGridTarget):
     """[INTE143] E143 target with RadiatorE143 (aluminium holder); r_max = 1.2 cm."""
+    r_max = 1.2                 # [RMAX] outer ring radius [cm]
+    cell_length = 3.0           # [3.] length of the vertex grid [cm]
+    t_after_default, t_after_4p5deg, t_after_7deg = 0.044, 0.047, 0.040   # [0.044, TA4, TA7]
 
     def integrate(self, point_index):
         Q2_out = self.internal_at_point(point_index)
         p = self.internal.point
         theta_deg, theta_rad = p.theta_deg, p.theta_rad
-        self.t_after = 0.044
+        self.t_after = self.t_after_default
         if 4.0 < theta_deg < 5.0:
-            self.spectrometer, self.theta_h, self.t_after = 1, theta_rad, 0.047    # TA4
+            self.spectrometer, self.theta_h, self.t_after = 1, theta_rad, self.t_after_4p5deg
         elif 6.5 < theta_deg < 7.5:
-            self.spectrometer, self.theta_h, self.t_after = 2, -theta_rad, 0.040   # TA7
+            self.spectrometer, self.theta_h, self.t_after = 2, -theta_rad, self.t_after_7deg
         material = 1 if p.target == "ND3" else 2
 
-        def rad(r, z, phi):
-            return RadiatorE143.radiation_lengths(r, z, phi, self.theta_h, 0.0, material, self.spectrometer, 'A')
+        def radiate(r, z, phi):
+            self.t_after, self.t_before = RadiatorE143.radiation_lengths(r, z, phi, self.theta_h, 0.0, material,
+                                                                         self.spectrometer, 'A')
+            return True
 
         if self.vertex_mode == 1:
-            self.t_after, self.t_before = rad(0.0, 1.5, 0.0)
-            self.fully_radiated(self.t_before, self.t_after)
-            self.store_last(point_index)
+            self._integrate_single_vertex(point_index, lambda: radiate(0.0, 1.5, 0.0))
         elif self.vertex_mode == 2:
-            dz = 3.0 / float(self.n_z_steps)
-            self._axis_scan(point_index, dz / 2.0, dz, lambda z: rad(0.0, z, 0.0))
+            self._integrate_along_axis(point_index, 0.0, self.cell_length, lambda z: radiate(0.0, z, 0.0))
         elif self.vertex_mode >= 3:
-            r_max = 1.2
-            if self.vertex_mode == 3:
-                self.n_z_steps = 1
-            dz = 3.0 / float(self.n_z_steps)
-            n_points_total = 0
-            sums = [0.0, 0.0, 0.0]
-            for iz in range(1, self.n_z_steps + 1):
-                z_vertex = dz / 2.0 + float(iz - 1) * dz
-                n_cached = 0
-                dr = r_max / float(self.n_r_steps - 1)
-                n_points_total = 1 + self.points_per_ring * ((self.n_r_steps - 1) * self.n_r_steps) // 2
-                for ir in range(1, self.n_r_steps + 1):
-                    r_vertex = float(ir - 1) * dr
-                    n_points_ring = self.points_per_ring * (ir - 1) if ir > 1 else 1
-                    for ipt in range(1, n_points_ring + 1):
-                        phi_vertex = 2.0 * pi * float(ipt - 1) / float(n_points_ring)
-                        self.t_after, self.t_before = rad(r_vertex, z_vertex, phi_vertex)
-                        n_cached = self._accumulate_cached(n_cached, sums)
-                print(f" KSAVE= {n_cached:3d}")
-            n = float(n_points_total * self.n_z_steps)
-            self.store(point_index, sums[0] / n, sums[1] / n, sums[2] / n)
+            self._integrate_over_rings(point_index, 0.0, self.cell_length, self.r_max, "KSAVE", radiate)
         return Q2_out
 
 
 class TargetE155(VertexGridTarget):
     """[INTE155] E155/E155x target with RadiatorE155; r_max = 1.2 cm, elliptical raster cut
     for the 10.5 deg spectrometer."""
+    r_max = 1.2                 # [RMAX] outer ring radius [cm]
+    cell_length = 3.0           # [3.] length of the vertex grid [cm]
+    t_after_default, t_after_2p75deg, t_after_other = 0.044, 0.047, 0.040   # [0.044, TA2, TA5]
+    raster_half_x, raster_half_y = 0.8, 1.2   # 10.5 deg: elliptical raster cut [cm]
 
     def __init__(self, ctx, internal, external, vertex_mode):
         super().__init__(ctx, internal, external, vertex_mode)
@@ -370,65 +410,50 @@ class TargetE155(VertexGridTarget):
         Q2_out = self.internal_at_point(point_index)
         p = self.internal.point
         theta_deg, theta_rad = p.theta_deg, p.theta_rad
-        self.t_after = 0.044
+        self.t_after = self.t_after_default
         if 2.0 < theta_deg < 3.5:      # 2.75 deg spectrometer
-            self.spectrometer, self.theta_h, self.t_after = 1, -theta_rad, 0.047   # TA2
+            self.spectrometer, self.theta_h, self.t_after = 1, -theta_rad, self.t_after_2p75deg
         elif 4.5 < theta_deg < 6.5:    # 5.5 deg
-            self.spectrometer, self.theta_h, self.t_after = 2, theta_rad, 0.040    # TA5
+            self.spectrometer, self.theta_h, self.t_after = 2, theta_rad, self.t_after_other
         elif 7.5 < theta_deg < 13.5:   # 10.5 deg
-            self.spectrometer, self.theta_h, self.t_after = 3, -theta_rad, 0.040   # TA5
+            self.spectrometer, self.theta_h, self.t_after = 3, -theta_rad, self.t_after_other
         material = 1 if p.target in ("ND3", "LID") else 2
         tail_piece_window = proton_coil_set = deuteron_coil_set = 2
         # PHIA: the Fortran passes the REAL*4 constant `0.` to a REAL*8 dummy (defect B20);
         # the 2012 build and the rebuild both read 0 there.
         phi_out = 0.0
 
-        def rad(r, z, phi):
-            return self.radiator.radiation_lengths(r, z, phi, self.theta_h, phi_out, x_beam_offset, y_beam_offset,
-                                                   material, self.spectrometer, tail_piece_window, proton_coil_set,
-                                                   deuteron_coil_set)
+        def radiate(r, z, phi):
+            self.t_after, self.t_before = self.radiator.radiation_lengths(
+                r, z, phi, self.theta_h, phi_out, x_beam_offset, y_beam_offset, material, self.spectrometer,
+                tail_piece_window, proton_coil_set, deuteron_coil_set)
+            return True
+
+        def radiate_in_raster(r, z, phi):
+            if self.spectrometer == 3:   # 10.5 deg: elliptical cut on the beam raster
+                x_vertex = r * cos(phi)
+                y_vertex = r * sin(phi)
+                raster_ellipse = ((x_vertex / self.raster_half_x) * (x_vertex / self.raster_half_x)
+                                  + (y_vertex / self.raster_half_y) * (y_vertex / self.raster_half_y))
+                if x_vertex < 0.0 and raster_ellipse >= 1.0:
+                    return False
+            return radiate(r, z, phi)
 
         if self.vertex_mode == 1:
-            self.t_after, self.t_before = rad(0.0, 1.5, 0.0)
-            self.fully_radiated(self.t_before, self.t_after)
-            self.store_last(point_index)
+            self._integrate_single_vertex(point_index, lambda: radiate(0.0, 1.5, 0.0))
         elif self.vertex_mode == 2:
-            dz = 3.0 / float(self.n_z_steps)
-            self._axis_scan(point_index, dz / 2.0, dz, lambda z: rad(0.0, z, 0.0))
+            self._integrate_along_axis(point_index, 0.0, self.cell_length, lambda z: radiate(0.0, z, 0.0))
         elif self.vertex_mode >= 3:
-            r_max = 1.2
-            if self.vertex_mode == 3:
-                self.n_z_steps = 1
-            dz = 3.0 / float(self.n_z_steps)
-            n_points_total = 0
-            sums = [0.0, 0.0, 0.0]
-            for iz in range(1, self.n_z_steps + 1):
-                z_vertex = dz / 2.0 + float(iz - 1) * dz
-                n_cached = 0
-                dr = r_max / float(self.n_r_steps - 1)
-                for ir in range(1, self.n_r_steps + 1):
-                    r_vertex = float(ir - 1) * dr
-                    n_points_ring = self.points_per_ring * (ir - 1) if ir > 1 else 1
-                    for ipt in range(1, n_points_ring + 1):
-                        phi_vertex = 2.0 * pi * float(ipt - 1) / float(n_points_ring)
-                        x_vertex = r_vertex * cos(phi_vertex)
-                        y_vertex = r_vertex * sin(phi_vertex)
-                        if self.spectrometer == 3:   # 10.5 deg: elliptical cut on the beam raster
-                            raster_ellipse = (x_vertex / 0.8) * (x_vertex / 0.8) + (y_vertex / 1.2) * (y_vertex / 1.2)
-                            if x_vertex < 0.0 and raster_ellipse >= 1.0:
-                                continue   # GO TO 55
-                        self.t_after, self.t_before = rad(r_vertex, z_vertex, phi_vertex)
-                        n_points_total = n_points_total + 1
-                        n_cached = self._accumulate_cached(n_cached, sums)
-                print(f" LSAVE= {n_cached:3d}")
-            n = float(n_points_total)
-            self.store(point_index, sums[0] / n, sums[1] / n, sums[2] / n)
+            self._integrate_over_rings(point_index, 0.0, self.cell_length, self.r_max, "LSAVE", radiate_in_raster)
         return Q2_out
 
 
 class TargetEG1(VertexGridTarget):
     """[INTEG1 / INTEG1B] CLAS EG1a/EG1b target with RadiatorEG1; r_max = 0.7 cm.  The exit
     angle passed to the radiator model is never set in the Fortran (0, defect B38)."""
+    r_max = 0.7                 # [RMAX] raster radius [cm] (cell radius 0.73 cm)
+    cell_length = 1.0           # [1.] length of the vertex grid [cm]
+    z_cell_center = -55.0       # [-55.] cell centre in the CLAS frame [cm]
 
     def __init__(self, ctx, internal, external, vertex_mode, eg1b):
         super().__init__(ctx, internal, external, vertex_mode)
@@ -437,48 +462,26 @@ class TargetEG1(VertexGridTarget):
     def integrate(self, point_index):
         Q2_out = self.internal_at_point(point_index)
         p = self.internal.point
-        cell_length, z_cell_center = 1.0, -55.0
         # NOTE (defect B38): THET is never assigned in INTEG1/INTEG1B: the radiator model is
         # always evaluated for a track along the beam axis (THA = 0).  Reproduced (theta_h = 0).
         if self.ctx.fixes.b38_eg1_exit_angle:
             self.theta_h = p.theta_rad   # fix: real exit angle
         material = 1 if p.target == "ND3" else 2
 
-        def rad(x, y, z):
-            return self.radiator.radiation_lengths(x, y, z, self.theta_h, 0.0, material)
+        def radiate_xyz(x, y, z):
+            self.t_after, self.t_before = self.radiator.radiation_lengths(x, y, z, self.theta_h, 0.0, material)
 
+        def radiate(r, z, phi):
+            radiate_xyz(r * cos(phi), r * sin(phi), z)
+            return True
+
+        z_start = self.z_cell_center - self.cell_length / 2.0
         if self.vertex_mode == 1:
-            self.t_after, self.t_before = rad(0.0, 0.0, z_cell_center)
-            self.fully_radiated(self.t_before, self.t_after)
-            self.store_last(point_index)
+            self._integrate_single_vertex(point_index, lambda: radiate_xyz(0.0, 0.0, self.z_cell_center))
         elif self.vertex_mode == 2:
-            dz = cell_length / float(self.n_z_steps)
-            self._axis_scan(point_index, z_cell_center - cell_length / 2.0 + dz / 2.0, dz,
-                            lambda z: rad(0.0, 0.0, z))
+            self._integrate_along_axis(point_index, z_start, self.cell_length, lambda z: radiate_xyz(0.0, 0.0, z))
         elif self.vertex_mode >= 3:
-            r_max = 0.7
-            if self.vertex_mode == 3:
-                self.n_z_steps = 1
-            dz = cell_length / float(self.n_z_steps)
-            n_points_total = 0
-            sums = [0.0, 0.0, 0.0]
-            for iz in range(1, self.n_z_steps + 1):
-                z_vertex = z_cell_center - cell_length / 2.0 + dz / 2.0 + float(iz - 1) * dz
-                n_cached = 0
-                dr = r_max / float(self.n_r_steps - 1)
-                for ir in range(1, self.n_r_steps + 1):
-                    r_vertex = float(ir - 1) * dr
-                    n_points_ring = self.points_per_ring * (ir - 1) if ir > 1 else 1
-                    for ipt in range(1, n_points_ring + 1):
-                        phi_vertex = 2.0 * pi * float(ipt - 1) / float(n_points_ring)
-                        x_vertex = r_vertex * cos(phi_vertex)
-                        y_vertex = r_vertex * sin(phi_vertex)
-                        self.t_after, self.t_before = rad(x_vertex, y_vertex, z_vertex)
-                        n_points_total = n_points_total + 1
-                        n_cached = self._accumulate_cached(n_cached, sums)
-                print(f" LSAVE= {n_cached:3d}")
-            n = float(n_points_total)
-            self.store(point_index, sums[0] / n, sums[1] / n, sums[2] / n)
+            self._integrate_over_rings(point_index, z_start, self.cell_length, self.r_max, "LSAVE", radiate)
         return Q2_out
 
 
@@ -494,7 +497,8 @@ def make_target_integration(ctx, internal, external, experiment, vertex_mode, Z_
         return Z_eff if Z_test else value
 
     if experiment in ("E80 ", "E130"):
-        return FixedRadiators(ctx, internal, external, 0.04294, 0.04414), z(7.0)
+        return (FixedRadiators(ctx, internal, external, fixed_radiators.e80_t_before, fixed_radiators.e80_t_after),
+                z(7.0))
     if experiment == "E142":
         return TargetE142(ctx, internal, external), z(14.0)
     if experiment == "E143":

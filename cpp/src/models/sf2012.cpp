@@ -41,6 +41,40 @@ inline std::size_t table_index(int iq2, int iw, int j) {
   return static_cast<std::size_t>((iq2 - 1) + 40 * ((iw - 1) + 203 * (j - 1)));
 }
 inline bool is_one_of(int v, int a, int b, int c) { return v == a || v == b || v == c; }
+
+// ---- building blocks written out several times in newSFs.f (same order of operations) ----
+/// Bilinear interpolation in column @p col of a (Q^2 bin, W bin) table [F1F2new, G1G2new].
+inline double interpolate(const std::vector<double>& t, int col, int iQ2, int iW, double w_lo, double w_hi,
+                          double q_lo, double q_hi) {
+  return w_lo * q_lo * t[table_index(iQ2, iW, col)] + w_hi * q_lo * t[table_index(iQ2, iW + 1, col)] +
+         w_lo * q_hi * t[table_index(iQ2 + 1, iW, col)] + w_hi * q_hi * t[table_index(iQ2 + 1, iW + 1, col)];
+}
+/// The same in the last Q^2 bin of the table, where the upper neighbour is the DIS value @p above.
+inline double interpolate_top(const std::vector<double>& t, int col, int iQ2, int iW, double w_lo, double w_hi,
+                              double q_lo, double q_hi, double above) {
+  return w_lo * q_lo * t[table_index(iQ2, iW, col)] + w_hi * q_lo * t[table_index(iQ2, iW + 1, col)] + q_hi * above;
+}
+/// Asymmetry of 3He from those of the nucleons: (P_n F1n A_n + 2 P_p F1p A_p)/(F1n + 2 F1p),
+/// P_n = 0.87, P_p = -0.027 [G1G2new].
+inline double he3_asymmetry(double A_n, double A_p, double F1n, double F1p) {
+  return (sf2012::he3_neutron_polarization * A_n * F1n - 2.0 * sf2012::he3_proton_polarization * A_p * F1p) /
+         (2.0 * F1p + F1n);
+}
+/// Asymmetry of the deuteron: 0.925 (F1p A_p + F1n A_n)/(F1p + F1n) [G1G2new].
+inline double deuteron_asymmetry(double A_p, double A_n, double F1p, double F1n) {
+  return sf2012::deuteron_polarization_factor * (F1p * A_p + F1n * A_n) / (F1p + F1n);
+}
+/// F1 = (1 + 4 M^2 x^2/Q^2) F2 / (2x (1 + R)) [F1F2new].
+inline double F1_from_F2(double x, double Q2, double F2, double R) {
+  return (4.0 * nucleon_mass * nucleon_mass * x * x / Q2 + 1.0) * F2 / 2.0 / x / (1 + R);
+}
+/// SFchoice 13, 16, 19: R moved by its error, away from zero [F1F2new].
+inline void shift_R_by_error(int sf_choice, double& R, double dR) {
+  if (is_one_of(sf_choice, 13, 16, 19)) R = (R < dR) ? R + dR : R - dR;
+}
+/// Elastic spin structure functions of one nucleon (or nucleus) from G_E, G_M [ELASnew].
+inline double elastic_G1(double GE, double GM, double tau, double M) { return GM * (GE + tau * GM) / (M * (1.0 + tau)); }
+inline double elastic_G2(double GE, double GM, double tau, double M) { return GM * (GE - GM) / (2.0 * M * (1.0 + tau)); }
 }  // namespace
 
 StructureFunctions2012::StructureFunctions2012(Context& ctx, std::string data_dir)
@@ -61,7 +95,7 @@ void StructureFunctions2012::dis_A1(double x, double Q2, char target, double& si
   const int A1_model = ctx_.flags.dis_A1_model_code;
   A1 = 0.0;
   if (A1_model >= 4 && A1_model <= 6 && x > 0.0) {
-    const double W2 = 0.939 * 0.939 + Q2 * (1.0 / x - 1.0);
+    const double W2 = sf2012::nucleon_mass * sf2012::nucleon_mass + Q2 * (1.0 / x - 1.0);
     double A1_error = 0.0;
     dis_A1_fit(W2, Q2, target, sigma_n_over_p, A1, A1_error);
     if (A1_model == 5) A1 = A1 + A1_error;
@@ -107,27 +141,18 @@ void StructureFunctions2012::elastic_structure_functions(int& form_factor_model,
          (1.0 + tau);
     form_factor_model = 21;
     ff = nucleon_form_factors(form_factor_model, Q2);
-    double GEp = ff.GEp, GEn = ff.GEn, GMp = ff.GMp, GMn = ff.GMn;
-    if (target == "HE3") {  // effective nucleon polarizations in 3He
-      Z = -0.028;
-      N = 0.86;
+    if (target == "HE3") {  // effective nucleon polarizations in 3He (B51)
+      Z = sf2012::he3_elastic_proton_polarization;
+      N = sf2012::he3_elastic_neutron_polarization;
     }
-    if (Z < 0) {
-      GMp = GMp * std::sqrt((-Z) * suppression_W2);
-      GEp = GEp * std::sqrt((-Z) * suppression_W2);
-    } else {
-      GMp = GMp * std::sqrt(Z * suppression_W2);
-      GEp = GEp * std::sqrt(Z * suppression_W2);
-    }
-    if (N < 0) {
-      GMn = GMn * std::sqrt((-N) * suppression_W2);
-      GEn = GEn * std::sqrt((-N) * suppression_W2);
-    } else {
-      GMn = GMn * std::sqrt(N * suppression_W2);
-      GEn = GEn * std::sqrt(N * suppression_W2);
-    }
-    G1 = GMp * (GEp + tau * GMp) / (M * (1.0 + tau)) + GMn * (GEn + tau * GMn) / (M * (1.0 + tau));
-    G2 = GMp * (GEp - GMp) / (2.0 * M * (1.0 + tau)) + GMn * (GEn - GMn) / (2.0 * M * (1.0 + tau));
+    // Form factors scaled by sqrt(|P| x suppression): the sign of a negative polarization
+    // is lost here (defect B52).
+    const double scale_p = std::sqrt((Z < 0 ? -Z : Z) * suppression_W2);
+    const double scale_n = std::sqrt((N < 0 ? -N : N) * suppression_W2);
+    const double GMp = ff.GMp * scale_p, GEp = ff.GEp * scale_p;
+    const double GMn = ff.GMn * scale_n, GEn = ff.GEn * scale_n;
+    G1 = elastic_G1(GEp, GMp, tau, M) + elastic_G1(GEn, GMn, tau, M);
+    G2 = elastic_G2(GEp, GMp, tau, M) + elastic_G2(GEn, GMn, tau, M);
   }
 
   if (tail_type == 1) {  // elastic nuclear (not proton)
@@ -138,8 +163,8 @@ void StructureFunctions2012::elastic_structure_functions(int& form_factor_model,
       deuteron_form_factors(Q2, GE, GM);
     W1 = 2.0 * M * tau * GM * GM;
     W2 = 2.0 * M * (GE * GE + tau * GM * GM) / (1.0 + tau);
-    G1 = GM * (GE + tau * GM) / (M * (1.0 + tau));
-    G2 = GM * (GE - GM) / (2.0 * M * (1.0 + tau));
+    G1 = elastic_G1(GE, GM, tau, M);
+    G2 = elastic_G2(GE, GM, tau, M);
   }
 }
 
@@ -204,7 +229,7 @@ void StructureFunctions2012::unpolarized_F1F2(double x, double Q2, char target, 
   double F1_res = 0.0, F2_res = 0.0;
 
   if (do_resonance) {
-    if (W2 <= 1.155 && A_nucleus < 1.5) return;
+    if (W2 <= cb09::w2_min && A_nucleus < 1.5) return;
     if (sf_choice < 17)
       christy_bosted_->inelastic_F1F2(Z_nucleus, A_nucleus, Q2, W2, F1, F2, R);
     else
@@ -218,7 +243,7 @@ void StructureFunctions2012::unpolarized_F1F2(double x, double Q2, char target, 
       dR = 0.0;
       const double frac_W_hi = W * 1.0e2 - 0.5 - iW;
       const double frac_W_lo = 1.0 - frac_W_hi;
-      double frac_Q2_hi = (std::log(Q2 / 0.0084427) / std::log(10.0)) * 13.0;
+      double frac_Q2_hi = (std::log(Q2 / sf2012::R_table_Q2_origin) / std::log(10.0)) * sf2012::table_bins_per_decade;
       double frac_Q2_lo = 0.0;
       int iQ2 = 0;
       bool done = false;
@@ -233,18 +258,14 @@ void StructureFunctions2012::unpolarized_F1F2(double x, double Q2, char target, 
           done = true;
         }
       } else {
-        R = (frac_W_lo * resonance_R_table_[table_index(1, iW, 2)] + frac_W_hi * resonance_R_table_[table_index(1, iW + 1, 2)]) * Q2 / 0.01008;
-        dR = (frac_W_lo * resonance_R_table_[table_index(1, iW, 1)] + frac_W_hi * resonance_R_table_[table_index(1, iW + 1, 1)]) * Q2 / 0.01008;
+        R = (frac_W_lo * resonance_R_table_[table_index(1, iW, 2)] + frac_W_hi * resonance_R_table_[table_index(1, iW + 1, 2)]) * Q2 / sf2012::R_table_Q2_first;
+        dR = (frac_W_lo * resonance_R_table_[table_index(1, iW, 1)] + frac_W_hi * resonance_R_table_[table_index(1, iW + 1, 1)]) * Q2 / sf2012::R_table_Q2_first;
         dR = std::fabs(R - dR) + 0.1 * std::fabs(R) + 0.02;
         done = true;
       }
       if (!done) {
-        R = frac_W_lo * frac_Q2_lo * resonance_R_table_[table_index(iQ2, iW, 2)] + frac_W_hi * frac_Q2_lo * resonance_R_table_[table_index(iQ2, iW + 1, 2)] +
-            frac_W_lo * frac_Q2_hi * resonance_R_table_[table_index(iQ2 + 1, iW, 2)] +
-            frac_W_hi * frac_Q2_hi * resonance_R_table_[table_index(iQ2 + 1, iW + 1, 2)];
-        dR = frac_W_lo * frac_Q2_lo * resonance_R_table_[table_index(iQ2, iW, 1)] + frac_W_hi * frac_Q2_lo * resonance_R_table_[table_index(iQ2, iW + 1, 1)] +
-             frac_W_lo * frac_Q2_hi * resonance_R_table_[table_index(iQ2 + 1, iW, 1)] +
-             frac_W_hi * frac_Q2_hi * resonance_R_table_[table_index(iQ2 + 1, iW + 1, 1)];
+        R = interpolate(resonance_R_table_, 2, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi);
+        dR = interpolate(resonance_R_table_, 1, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi);
         dR = 0.5 * std::fabs(R - dR) + 0.1 * std::fabs(R) + 0.02;
       }
     }
@@ -256,8 +277,8 @@ void StructureFunctions2012::unpolarized_F1F2(double x, double Q2, char target, 
       else
         R = 0.02;
     }
-    if (is_one_of(sf_choice, 13, 16, 19)) R = (R < dR) ? R + dR : R - dR;
-    F1 = (4.0 * nucleon_mass * nucleon_mass * x * x / Q2 + 1.0) * F2 / 2.0 / x / (1 + R);
+    shift_R_by_error(sf_choice, R, dR);
+    F1 = F1_from_F2(x, Q2, F2, R);
     if (A_nucleus > 1.5) {
       double F1qe = 0.0, F2qe = 0.0;
       if (sf_choice < 17)
@@ -311,8 +332,8 @@ void StructureFunctions2012::unpolarized_F1F2(double x, double Q2, char target, 
     const R1998Result r = r1998(x, Q2);
     R = r.R;
     dR = r.dR;
-    if (is_one_of(sf_choice, 13, 16, 19)) R = (R < dR) ? R + dR : R - dR;
-    F1 = (4.0 * nucleon_mass * nucleon_mass * x * x / Q2 + 1.0) * F2 / 2.0 / x / (1 + R);
+    shift_R_by_error(sf_choice, R, dR);
+    F1 = F1_from_F2(x, Q2, F2, R);
     if (do_resonance) {
       double blend_angle = 0.0;
       if (Q2 > 4.0) blend_angle = (Q2 - 4.0) / 6.0;
@@ -334,7 +355,7 @@ void StructureFunctions2012::dis_g1g2(double x, double Q2, double theta_deg, cha
                                      double& A1, double& A2, double& g1_over_F1, double& integral_at_x) {
   const Flags& flags = ctx_.flags;
   const int g2_model = flags.g2_model_code;
-  constexpr double M = 0.939;
+  constexpr double M = sf2012::nucleon_mass;
   const bool suppress = false;
   auto& integral = g2_integral_;
   double F1 = 0.0, F2 = 0.0, sigma_n_over_p = 0.0, R = 0.0, dR = 0.0;
@@ -488,14 +509,14 @@ void StructureFunctions2012::load_resonance_asymmetry_tables() {
 
 void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_deg, char target, double& g1, double& g2,
                                      double& A1, double& A2) {
-  constexpr double M = 0.939;
+  constexpr double M = sf2012::nucleon_mass;
   const char proton = 'P', neutron = 'N';
   const bool suppress = false;
   double& A1p = last_A1p_;
   double& A2p = last_A2p_;
   double& A1n = last_A1n_;
   double& A2n = last_A2n_;
-  double F1 = 0, F2 = 0, F1p = 0, F1n = 0, dummy = 0, g1_over_F1 = 0;
+  double F2 = 0, F1p = 0, F1n = 0, dummy = 0, g1_over_F1 = 0;
 
   ctx_.flags.polarized_resonance_code = 1;  // "I dont know why I have to say this here explicitely"
   const int asym_choice = ctx_.flags.resonance_asymmetry_choice;
@@ -518,10 +539,6 @@ void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_de
     resonance_asym_loaded_ = true;
     load_resonance_asymmetry_tables();
   }
-  auto table_A1p = [&](int q, int w) { return res_A1p_table_[table_index(q, w, column_A1)]; };
-  auto table_A1n = [&](int q, int w) { return res_A1n_table_[table_index(q, w, column_A1)]; };
-  auto table_A2p = [&](int q, int w) { return res_A2p_table_[table_index(q, w, column_A2)]; };
-  auto table_A2n = [&](int q, int w) { return res_A2n_table_[table_index(q, w, column_A2)]; };
 
   const double W2 = M * M + Q2 * (1.0 / x - 1.0);
   const double W = std::sqrt(W2);
@@ -532,7 +549,7 @@ void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_de
   }
   const double frac_W_hi = W * 1.0e2 - 0.5 - iW;
   const double frac_W_lo = 1.0 - frac_W_hi;
-  double frac_Q2_hi = (std::log(Q2 / 0.0100786) / std::log(10.0)) * 13.0;
+  double frac_Q2_hi = (std::log(Q2 / sf2012::asym_table_Q2_min) / std::log(10.0)) * sf2012::table_bins_per_decade;
   double frac_Q2_lo;
   int iQ2;
   const bool below_Q2_grid = (frac_Q2_hi < 0.0);
@@ -557,16 +574,14 @@ void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_de
     double A2p_edge, A2n_edge;
     if (iQ2 > 39) {
       A2 = 0.0;
-      A2p_edge = w_lo * frac_Q2_lo * table_A2p(iQ2, iW_edge) + w_hi * frac_Q2_lo * table_A2p(iQ2, iW_edge + 1) + frac_Q2_hi * A2;
-      A2n_edge = w_lo * frac_Q2_lo * table_A2n(iQ2, iW_edge) + w_hi * frac_Q2_lo * table_A2n(iQ2, iW_edge + 1) + frac_Q2_hi * A2;
+      A2p_edge = interpolate_top(res_A2p_table_, column_A2, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi, A2);
+      A2n_edge = interpolate_top(res_A2n_table_, column_A2, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi, A2);
     } else {
-      A2p_edge = w_lo * frac_Q2_lo * table_A2p(iQ2, iW_edge) + w_hi * frac_Q2_lo * table_A2p(iQ2, iW_edge + 1) +
-               w_lo * frac_Q2_hi * table_A2p(iQ2 + 1, iW_edge) + w_hi * frac_Q2_hi * table_A2p(iQ2 + 1, iW_edge + 1);
-      A2n_edge = w_lo * frac_Q2_lo * table_A2n(iQ2, iW_edge) + w_hi * frac_Q2_lo * table_A2n(iQ2, iW_edge + 1) +
-               w_lo * frac_Q2_hi * table_A2n(iQ2 + 1, iW_edge) + w_hi * frac_Q2_hi * table_A2n(iQ2 + 1, iW_edge + 1);
+      A2p_edge = interpolate(res_A2p_table_, column_A2, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi);
+      A2n_edge = interpolate(res_A2n_table_, column_A2, iQ2, iW_edge, w_lo, w_hi, frac_Q2_lo, frac_Q2_hi);
       if (below_Q2_grid) {
-        A2p_edge = A2p_edge * std::sqrt(Q2 / 0.0100786);
-        A2n_edge = A2n_edge * std::sqrt(Q2 / 0.0100786);
+        A2p_edge = A2p_edge * std::sqrt(Q2 / sf2012::asym_table_Q2_min);
+        A2n_edge = A2n_edge * std::sqrt(Q2 / sf2012::asym_table_Q2_min);
       }
     }
     const double x_max = Q2 / (4.0 - M * M + Q2);  // limit of W = 2
@@ -577,9 +592,9 @@ void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_de
     else if (target == 'N')
       A2 = A2n_edge;
     else if (target == '3')
-      A2 = (0.87 * A2n_edge * F1n - 2.0 * 0.027 * A2p_edge * F1p) / (2.0 * F1p + F1n);
+      A2 = he3_asymmetry(A2n_edge, A2p_edge, F1n, F1p);
     else
-      A2 = 0.925 * (F1p * A2p_edge + F1n * A2n_edge) / (F1p + F1n);
+      A2 = deuteron_asymmetry(A2p_edge, A2n_edge, F1p, F1n);
     A2p = A2p_edge;
     A2n = A2n_edge;
     // A2 at W=2 is the boundary condition of the g2^WW integral in dis_g1g2
@@ -598,19 +613,13 @@ void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_de
       A2 = A2n;
       A1 = A1n;
     } else if (target == '3') {
-      A2 = (0.87 * A2n * F1n - 2.0 * 0.027 * A2p * F1p) / (2.0 * F1p + F1n);
-      A1 = (0.87 * A1n * F1n - 2.0 * 0.027 * A1p * F1p) / (2.0 * F1p + F1n);
+      A2 = he3_asymmetry(A2n, A2p, F1n, F1p);
+      A1 = he3_asymmetry(A1n, A1p, F1n, F1p);
     } else {
-      A2 = 0.925 * (F1p * A2p + F1n * A2n) / (F1p + F1n);
-      A1 = 0.925 * (F1p * A1p + F1n * A1n) / (F1p + F1n);
+      A2 = deuteron_asymmetry(A2p, A2n, F1p, F1n);
+      A1 = deuteron_asymmetry(A1p, A1n, F1p, F1n);
     }
-    const double nu = Q2 / (2.0 * M * x);
-    const double gamma2 = Q2 / (nu * nu);
-    const double gamma = std::sqrt(gamma2);
-    const double one_plus_gamma2 = 1.0 + gamma2;
-    unpolarized_F1F2(x, Q2, target, F1, F2, dummy, suppress);
-    g1 = F1 * (A1 + gamma * A2) / one_plus_gamma2;
-    g2 = F1 * (A2 / gamma - A1) / one_plus_gamma2;
+    g1g2_from_asymmetries(x, Q2, target, A1, A2, g1, g2);
     return;
   }
 
@@ -618,28 +627,24 @@ void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_de
   A2 = 0.0;
   if (iQ2 > 39) {
     dis_g1g2(x, Q2, theta_deg, proton, g1, g2, A1, A2, g1_over_F1, dummy);
-    A1p_res = frac_W_lo * frac_Q2_lo * table_A1p(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A1p(iQ2, iW + 1) + frac_Q2_hi * A1;
-    A2p_res = frac_W_lo * frac_Q2_lo * table_A2p(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A2p(iQ2, iW + 1) + frac_Q2_hi * A2;
+    A1p_res = interpolate_top(res_A1p_table_, column_A1, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A1);
+    A2p_res = interpolate_top(res_A2p_table_, column_A2, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A2);
     A2 = 0.0;
     dis_g1g2(x, Q2, theta_deg, neutron, g1, g2, A1, A2, g1_over_F1, dummy);
-    A1n_res = frac_W_lo * frac_Q2_lo * table_A1n(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A1n(iQ2, iW + 1) + frac_Q2_hi * A1;
-    A2n_res = frac_W_lo * frac_Q2_lo * table_A2n(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A2n(iQ2, iW + 1) + frac_Q2_hi * A2;
+    A1n_res = interpolate_top(res_A1n_table_, column_A1, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A1);
+    A2n_res = interpolate_top(res_A2n_table_, column_A2, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi, A2);
   } else {
-    A1p_res = frac_W_lo * frac_Q2_lo * table_A1p(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A1p(iQ2, iW + 1) +
-                frac_W_lo * frac_Q2_hi * table_A1p(iQ2 + 1, iW) + frac_W_hi * frac_Q2_hi * table_A1p(iQ2 + 1, iW + 1);
-    A2p_res = frac_W_lo * frac_Q2_lo * table_A2p(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A2p(iQ2, iW + 1) +
-                frac_W_lo * frac_Q2_hi * table_A2p(iQ2 + 1, iW) + frac_W_hi * frac_Q2_hi * table_A2p(iQ2 + 1, iW + 1);
-    A1n_res = frac_W_lo * frac_Q2_lo * table_A1n(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A1n(iQ2, iW + 1) +
-                frac_W_lo * frac_Q2_hi * table_A1n(iQ2 + 1, iW) + frac_W_hi * frac_Q2_hi * table_A1n(iQ2 + 1, iW + 1);
-    A2n_res = frac_W_lo * frac_Q2_lo * table_A2n(iQ2, iW) + frac_W_hi * frac_Q2_lo * table_A2n(iQ2, iW + 1) +
-                frac_W_lo * frac_Q2_hi * table_A2n(iQ2 + 1, iW) + frac_W_hi * frac_Q2_hi * table_A2n(iQ2 + 1, iW + 1);
+    A1p_res = interpolate(res_A1p_table_, column_A1, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi);
+    A2p_res = interpolate(res_A2p_table_, column_A2, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi);
+    A1n_res = interpolate(res_A1n_table_, column_A1, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi);
+    A2n_res = interpolate(res_A2n_table_, column_A2, iQ2, iW, frac_W_lo, frac_W_hi, frac_Q2_lo, frac_Q2_hi);
   }
   if (below_Q2_grid) {
-    A2p_res = A2p_res * std::sqrt(Q2 / 0.0100786);
+    A2p_res = A2p_res * std::sqrt(Q2 / sf2012::asym_table_Q2_min);
     if (ctx_.fixes.b02_a2n_lowq2_scaling)
-      A2n_res = A2n_res * std::sqrt(Q2 / 0.0100786);
+      A2n_res = A2n_res * std::sqrt(Q2 / sf2012::asym_table_Q2_min);
     else
-      A2p_res = A2p_res * std::sqrt(Q2 / 0.0100786);  // defect B02
+      A2p_res = A2p_res * std::sqrt(Q2 / sf2012::asym_table_Q2_min);  // defect B02
   }
 
   if (iW > 199) {  // linear blending RR -> DIS over 2.005 < W < 2.035
@@ -670,26 +675,32 @@ void StructureFunctions2012::polarized_g1g2(double x, double Q2, double theta_de
       // Below the pion threshold F1p = F1n = 0 (then g1 = g2 = 0 whatever A1, A2): avoid 0/0.
       const double weight_sum = 2.0 * F1p + F1n;
       if (weight_sum > 0.0) {
-        A2 = (0.87 * A2n * F1n - 2.0 * 0.027 * A2p * F1p) / weight_sum;
-        A1 = (0.87 * A1n * F1n - 2.0 * 0.027 * A1p * F1p) / weight_sum;
+        A2 = he3_asymmetry(A2n, A2p, F1n, F1p);
+        A1 = he3_asymmetry(A1n, A1p, F1n, F1p);
       } else {
         A2 = 0.0;
         A1 = 0.0;
       }
     } else {  // defect B18: `dummy` = sigma_n/sigma_p of the last unpolarized_F1F2('N')
               // call (0 in the resonance region) instead of F1n/F1p
-      A2 = (0.87 * A2n * dummy - 2.0 * 0.027 * A2p) / (2.0 + dummy);
-      A1 = (0.87 * A1n * dummy - 2.0 * 0.027 * A1p) / (2.0 + dummy);
+      A2 = (sf2012::he3_neutron_polarization * A2n * dummy - 2.0 * sf2012::he3_proton_polarization * A2p) / (2.0 + dummy);
+      A1 = (sf2012::he3_neutron_polarization * A1n * dummy - 2.0 * sf2012::he3_proton_polarization * A1p) / (2.0 + dummy);
     }
   } else {
-    A2 = 0.925 * (F1p * A2p + F1n * A2n) / (F1p + F1n);
-    A1 = 0.925 * (F1p * A1p + F1n * A1n) / (F1p + F1n);
+    A2 = deuteron_asymmetry(A2p, A2n, F1p, F1n);
+    A1 = deuteron_asymmetry(A1p, A1n, F1p, F1n);
   }
-  const double nu = Q2 / (2.0 * M * x);
+  g1g2_from_asymmetries(x, Q2, target, A1, A2, g1, g2);
+}
+
+void StructureFunctions2012::g1g2_from_asymmetries(double x, double Q2, char target, double A1, double A2, double& g1,
+                                                   double& g2) {
+  const double nu = Q2 / (2.0 * sf2012::nucleon_mass * x);
   const double gamma2 = Q2 / (nu * nu);
   const double gamma = std::sqrt(gamma2);
   const double one_plus_gamma2 = 1.0 + gamma2;
-  unpolarized_F1F2(x, Q2, target, F1, F2, dummy, suppress);
+  double F1 = 0, F2 = 0, dummy = 0;
+  unpolarized_F1F2(x, Q2, target, F1, F2, dummy, false);
   g1 = F1 * (A1 + gamma * A2) / one_plus_gamma2;
   g2 = F1 * (A2 / gamma - A1) / one_plus_gamma2;
 }
@@ -765,7 +776,7 @@ void StructureFunctions2012::pauli_suppression(int pauli_model, int A, double Q2
   if (pauli_model == 1) {  // Stein
     double form_factor = 0.0;
     if (A == 2 && Q2 <= 8.) {
-      const double q_fm = std::sqrt(Q2 / (.197328 * .197328));
+      const double q_fm = std::sqrt(Q2 / (sf2012::stein_hbarc * sf2012::stein_hbarc));
       form_factor = 1.58 / q_fm * (std::atan(q_fm / 0.93) - 2.0 * std::atan(q_fm / 3.19) + std::atan(q_fm / 5.45));
       if (form_factor <= 0.) form_factor = 0.0;
     }
@@ -814,20 +825,25 @@ void StructureFunctions2012::van_orden_init(double Z_in, double A_in, double k_f
   vo.k_fermi3 = fc::ipow<3>(vo.k_fermi);
   vo.option = option;
   vo.alpha_over_pi = constants::alpha / constants::pi;
-  constexpr double amu_MeV = 931.5;
-  vo.target_mass_MeV = vo.A * amu_MeV;
+  vo.target_mass_MeV = vo.A * sf2012::amu_MeV;
   vo.factor = 4.0 * constants::pi / vo.target_mass_MeV * 1.0e33;
   vo.N = vo.A - vo.Z;
   const double proton_mass_MeV = nucleon_mass * 1000.0;
   vo.proton_mass2 = proton_mass_MeV * proton_mass_MeV;
-  vo.target_mass_ZN_MeV = 931.5 * (vo.Z + vo.N);
+  vo.target_mass_ZN_MeV = sf2012::amu_MeV * (vo.Z + vo.N);
   vo.E_fermi = std::sqrt(vo.k_fermi * vo.k_fermi + vo.proton_mass2);
   vo.target_mass_over_4pi = vo.target_mass_ZN_MeV / 4.0 / constants::pi;
 }
 
 void StructureFunctions2012::van_orden_suppression(double Q2_elastic_GeV2, double E_beam_GeV, double& suppression) {
   VanOrden& vo = van_orden_;
-  constexpr double mu_p2 = 7.784, mu_n2 = 3.648, binding_energy = 1.0, omega_step = 2.0;
+  constexpr double mu_p2 = sf2012::van_orden_mu_p2, mu_n2 = sf2012::van_orden_mu_n2;
+  constexpr double binding_energy = 1.0, omega_step = 2.0;  // [MeV]
+  // squared dipole form factor G_D^2 = (1 + Q^2/0.855^2)^-4, Q^2 in MeV^2
+  auto dipole2 = [](double Q2_MeV2) {
+    const double d = 1.0 + Q2_MeV2 / (sf2012::van_orden_dipole_MeV * sf2012::van_orden_dipole_MeV);
+    return 1.0 / fc::ipow<4>(d);
+  };
   double E_beam_MeV = 1000.0 * E_beam_GeV;
   const double Q2_elastic = 1.0e6 * Q2_elastic_GeV2;
   const double proton_mass_MeV = nucleon_mass * 1000.0;
@@ -877,8 +893,7 @@ void StructureFunctions2012::van_orden_suppression(double Q2_elastic_GeV2, doubl
         continue;
       }
       ratio = Q2 / (Q2 + omega2);
-      const double d = 1.0 + Q2 / (855.0 * 855.0);
-      const double G_dipole2 = 1.0 / fc::ipow<4>(d);
+      const double G_dipole2 = dipole2(Q2);
       const double tau_p = Q2 / (4.0 * proton_mass2);
       const double one_plus_tau_p = 1.0 + tau_p;
       const double T1 = G_dipole2 * Q2 / 2.0 * (mu_p2 + N / Z * mu_n2);
@@ -905,8 +920,7 @@ void StructureFunctions2012::van_orden_suppression(double Q2_elastic_GeV2, doubl
     }
     omega = omega + omega_step;  // label 18
   }
-  const double d = 1.0 + Q2_elastic / (855.0 * 855.0);
-  const double G_dipole2 = 1.0 / fc::ipow<4>(d);
+  const double G_dipole2 = dipole2(Q2_elastic);
   const double tau_p = Q2_elastic / (4.0 * proton_mass2);
   const double one_plus_tau_p = 1.0 + tau_p;
   const double sigma_elastic = vo.mott_factor * G_dipole2 * 1.0e33 *

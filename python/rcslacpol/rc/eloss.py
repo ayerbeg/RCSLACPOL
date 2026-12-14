@@ -29,6 +29,9 @@ import math
 from .. import constants
 from ..fmath import pow, log, div
 
+# Constants of eloss_prob.f
+BREMS_ALPHA = 7.2973515e-3   # [ALPHA] local fine-structure constant of BREMS (not constants.alpha)
+
 
 class BremsstrahlungConstants:
     """Z-dependent constants of the bremsstrahlung spectrum, left behind by
@@ -45,7 +48,7 @@ def bremsstrahlung_spectrum(y, Z):
     Tsai RMP 46, Eq. 3.83, complete screening): (1 - y + 3/4 y^2) + (1 - y) F(Z), y = k/E.
     Uses its own alpha = 7.2973515e-3 (not constants.alpha), as in the Fortran.
     Returns (spectrum, F_Z, b)."""
-    alpha = 7.2973515e-3
+    alpha = BREMS_ALPHA
     # Radiation logarithms: Tsai RMP 46 Table B.2 for Z = 1..4, otherwise the
     # Thomas-Fermi-Moliere expressions (Eqs. 3.67, 3.68).  Z is compared exactly.
     if Z == 1.0:
@@ -71,6 +74,15 @@ def bremsstrahlung_spectrum(y, Z):
     return spectrum, F_Z, b
 
 
+def bremsstrahlung_normalization(bt, F_Z):
+    """Analytic integral over 0 < y < 1 of y^(bt) phi(y) bt/y without the 1/Gamma(1+bt)
+    factor, with phi = bremsstrahlung_spectrum():
+    N = 1 - bt/(1+bt) + 3 bt/(4 (2+bt)) + F(Z) (1 - bt/(1+bt)).
+    Divides the energy-loss densities so that they integrate to 1 (BREMSSTRAHLUNG of
+    eloss_prob.f, NORMCOR of the EXTERNI*NEW integrands of externnew.f)."""
+    return 1.0 - bt / (1.0 + bt) + 3.0 * bt / (4.0 * (2.0 + bt)) + F_Z * (1.0 - bt / (1.0 + bt))
+
+
 def bremsstrahlung_probability(E_before, E_after, thickness, Z, consts):
     """Probability density (per GeV of E_after) that an electron of energy E_before leaves
     ``thickness`` radiation lengths with energy E_after (Fortran BREMSSTRAHLUNG; Tsai
@@ -85,8 +97,7 @@ def bremsstrahlung_probability(E_before, E_after, thickness, Z, consts):
     gamma_factor = 1.0   # 1/Gamma(1+bt): cancels against the normalisation
     probability = pow(y, bt) * spectrum_over_k * thickness * consts.b * gamma_factor
     # analytic integral of y^(bt) phi(y) bt/y over 0 < y < 1 (makes the density integrate to 1)
-    normalization = gamma_factor * (1.0 - bt / (1.0 + bt) + 3.0 * bt / (4.0 * (2.0 + bt))
-                                    + consts.F_Z * (1.0 - bt / (1.0 + bt)))
+    normalization = gamma_factor * bremsstrahlung_normalization(bt, consts.F_Z)
     return probability / normalization
 
 

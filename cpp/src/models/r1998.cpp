@@ -8,8 +8,8 @@
  * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
  *                  with Claude (Anthropic)
  */
-// Port of r1998.f and rdcorr.f.  Single-precision literals of the Fortran are written
-// with an `f` suffix (see fortran_compat.hpp).
+// Port of r1998.f and rdcorr.f.  The single-precision literals of the Fortran are
+// double-precision values here (the Translation guide, numerical conventions).
 #include "rcslacpol/models/r1998.hpp"
 
 #include <cmath>

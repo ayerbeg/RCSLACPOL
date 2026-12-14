@@ -34,6 +34,32 @@ using namespace rcslacpol::constants;
 
 namespace {
 inline double square(double x) { return x * x; }  // Fortran x**2
+/// W^2 at Bjorken x = x_cut for momentum transfer @p Q2 (nucleon mass).
+inline double W2_at_x_cut(double Q2, double x_cut) { return nucleon_mass * nucleon_mass + (1.0 / x_cut - 1.0) * Q2; }
+
+/// Kinematics of the peaking approximation at M_X^2 (RFPEAKA/RFPEAKP): nu = W^2 - M_X^2,
+/// incident (s) and scattered (p) lepton momentum fractions z1, z2 and the p-peak weight.
+struct PeakingKinematics {
+  double nu, nu1, nu2, z1, z2, weight_p;
+};
+inline PeakingKinematics peaking_kinematics(const PointKinematics& kin, double MX2, double alpha_over_pi) {
+  PeakingKinematics p;
+  p.nu = kin.W2 - MX2;
+  p.nu1 = p.nu / (kin.S - kin.Y);
+  p.nu2 = p.nu / (kin.X + kin.Y);
+  p.z1 = 1.0 - p.nu1;
+  p.z2 = 1.0 + p.nu2;
+  p.weight_p = alpha_over_pi * (0.5 * (1.0 + 1.0 / (p.z2 * p.z2)) * kin.log_Q2_over_m2 - 1.0 / p.z2);
+  return p;
+}
+/// With tails off: W^2 of x = x_cut at the s-peak and p-peak kinematics.
+inline void peaking_W2_cuts(const PointKinematics& kin, double& W2_cut_s, double& W2_cut_p) {
+  const double Q2_s_peak = kin.Q2 * kin.E_beam / (kin.E_prime + kin.Q2 / (2.0 * nucleon_mass * kin.x_cut));
+  const double Q2_p_peak = kin.Q2 * kin.E_prime / (kin.E_beam - kin.Q2 / (2.0 * nucleon_mass * kin.x_cut));
+  W2_cut_s = W2_at_x_cut(Q2_s_peak, kin.x_cut);
+  W2_cut_p = W2_at_x_cut(Q2_p_peak, kin.x_cut);
+}
+
 /// One-letter target code passed to the structure-function model; keeps the previous
 /// value for an unknown target, as the SAVEd Fortran variable TGT.
 inline char target_letter(const std::string& target, char prev) {
@@ -184,20 +210,10 @@ void InternalRC::vertex_correction(double& delta_vr, double& delta_inf) {
   // lepton's own loop is in CC1*LITLM): mu loop for electrons, e loop for muons.
   const double other_lepton_mass2 = (kin.lepton == "MUON") ? electron_mass2 : run.muon_mass2;
   // hadronic vacuum polarisation: Burkhardt, TASSO note 192
-  double hvp_a, hvp_b, hvp_c;
-  if (kin.Y < 1.0) {
-    hvp_a = -1.345e-9;
-    hvp_b = -2.302e-3;
-    hvp_c = 4.091;  // REAL*4 literal in the Fortran (double here)
-  } else if (kin.Y < 64.0) {
-    hvp_a = -1.512e-3;
-    hvp_b = -2.822e-3;
-    hvp_c = 1.218;  // REAL*4 literal in the Fortran (double here)
-  } else {
-    hvp_a = -1.1344e-3;
-    hvp_b = -3.0680e-3;
-    hvp_c = 9.9992e-1;
-  }
+  const auto& hvp = (kin.Y < internal::hadronic_vp_Q2_limit[0])   ? internal::hadronic_vp[0]
+                    : (kin.Y < internal::hadronic_vp_Q2_limit[1]) ? internal::hadronic_vp[1]
+                                                                   : internal::hadronic_vp[2];
+  const double hvp_a = hvp.a, hvp_b = hvp.b, hvp_c = hvp.c;
   const double delta_vac_hadronic = ((-2.0) / run.alpha_over_pi) * (hvp_a + hvp_b * std::log(1.0 + hvp_c * kin.Y));
 
   delta_inf = kin.t_r * std::log((kin.nu_max * kin.nu_max) / (kin.S_prime * kin.X_prime));
@@ -480,50 +496,60 @@ void InternalRC::born_cross_section(double MX2, double z1, double z2, double& si
 // inelastic_tail (SIGRF): integral over M_X^2 from the pion threshold to W^2 of the
 // inner t integral (K&S Eq. 14).  The infrared part (F_IR x Born) is subtracted inside the
 // integrand, so the integral is finite.
-void InternalRC::inelastic_tail(double& sig, double& sig_unpol, double& sig_pol) {
+template <class FUnpol, class FPol>
+void InternalRC::integrate_unpol_pol(FUnpol&& f_unpol, FPol&& f_pol, double lo, double hi, double& sig_unpol,
+                                     double& sig_pol) {
   const auto& flags = ctx_.flags;
-  constexpr double tiny = 1.0e-8;
-  const double MX2_min = ctx_.run_constants.pion_threshold_MX2;
-  const double MX2_max = point.W2 - tiny;
   sig_unpol = 0.0;
   sig_pol = 0.0;
   int n_max_level = 0;
-  if (MX2_min < MX2_max) {
+  if (lo < hi) {
     if (flags.do_unpolarized)
-      sig_unpol = numerics::adaptive_simpson([this](double x) { return inelastic_MX2_integrand_unpol(x); }, MX2_min, MX2_max, ctx_.run_constants.integration_tolerance, n_max_level);
+      sig_unpol = numerics::adaptive_simpson(f_unpol, lo, hi, ctx_.run_constants.integration_tolerance, n_max_level);
     if (flags.do_polarized)
-      sig_pol = numerics::adaptive_simpson([this](double x) { return inelastic_MX2_integrand_pol(x); }, MX2_min, MX2_max, ctx_.run_constants.integration_tolerance, n_max_level);
+      sig_pol = numerics::adaptive_simpson(f_pol, lo, hi, ctx_.run_constants.integration_tolerance, n_max_level);
   }
+}
+
+void InternalRC::t_limits(double MX2, double& t_min, double& t_max) const {
+  const auto& kin = point;
+  t_min = ((kin.W2 - MX2) * (kin.Sx - std::sqrt(kin.lambda_Q)) + 2.0 * MX2 * kin.Y) / (2.0 * kin.W2);
+  t_max = ((kin.W2 - MX2) * (kin.Sx + std::sqrt(kin.lambda_Q)) + 2.0 * MX2 * kin.Y) / (2.0 * kin.W2);
+}
+
+void InternalRC::inelastic_tail(double& sig, double& sig_unpol, double& sig_pol) {
+  const double MX2_min = ctx_.run_constants.pion_threshold_MX2;
+  const double MX2_max = point.W2 - internal::MX2_edge;
+  integrate_unpol_pol([this](double x) { return inelastic_MX2_integrand_unpol(x); },
+                      [this](double x) { return inelastic_MX2_integrand_pol(x); }, MX2_min, MX2_max, sig_unpol, sig_pol);
   sig = sig_unpol + sig_pol;
 }
 
 // Outer integrand over M_X^2 (SRFA/SRFP): inner integral over t between the limits t_min,
 // t_max allowed at this M_X^2.  The last (M_X^2, value) is remembered.
 double InternalRC::inelastic_MX2_integrand_unpol(double MX2_value) {
-  const auto& kin = point;
-  iv.MX2 = MX2_value;
-  if (iv.MX2 != 0.0 && iv.MX2 == memo_inelastic_MX2_unpol_.last) return memo_inelastic_MX2_unpol_.result;
-  memo_inelastic_MX2_unpol_.last = iv.MX2;
-  const double t_min = ((kin.W2 - iv.MX2) * (kin.Sx - std::sqrt(kin.lambda_Q)) + 2.0 * iv.MX2 * kin.Y) / (2.0 * kin.W2);
-  const double t_max = ((kin.W2 - iv.MX2) * (kin.Sx + std::sqrt(kin.lambda_Q)) + 2.0 * iv.MX2 * kin.Y) / (2.0 * kin.W2);
-  double result = 0.0;
-  int n_max_level = 0;
-  if (t_min < t_max) result = numerics::adaptive_simpson([this](double t) { return inelastic_t_integrand_unpol(t); }, t_min, t_max, ctx_.run_constants.integration_tolerance, n_max_level);
-  memo_inelastic_MX2_unpol_.result = result;
-  return result;
+  return inelastic_MX2_integrand(MX2_value, memo_inelastic_MX2_unpol_, false);
 }
-
 double InternalRC::inelastic_MX2_integrand_pol(double MX2_value) {
-  const auto& kin = point;
+  return inelastic_MX2_integrand(MX2_value, memo_inelastic_MX2_pol_, true);
+}
+double InternalRC::inelastic_MX2_integrand(double MX2_value, LastValue& memo, bool polarized) {
   iv.MX2 = MX2_value;
-  if (iv.MX2 != 0.0 && iv.MX2 == memo_inelastic_MX2_pol_.last) return memo_inelastic_MX2_pol_.result;
-  memo_inelastic_MX2_pol_.last = iv.MX2;
-  const double t_min = ((kin.W2 - iv.MX2) * (kin.Sx - std::sqrt(kin.lambda_Q)) + 2.0 * iv.MX2 * kin.Y) / (2.0 * kin.W2);
-  const double t_max = ((kin.W2 - iv.MX2) * (kin.Sx + std::sqrt(kin.lambda_Q)) + 2.0 * iv.MX2 * kin.Y) / (2.0 * kin.W2);
+  if (iv.MX2 != 0.0 && iv.MX2 == memo.last) return memo.result;
+  memo.last = iv.MX2;
+  double t_min, t_max;
+  t_limits(iv.MX2, t_min, t_max);
   double result = 0.0;
   int n_max_level = 0;
-  if (t_min < t_max) result = numerics::adaptive_simpson([this](double t) { return inelastic_t_integrand_pol(t); }, t_min, t_max, ctx_.run_constants.integration_tolerance, n_max_level);
-  memo_inelastic_MX2_pol_.result = result;
+  if (t_min < t_max) {
+    if (polarized)
+      result = numerics::adaptive_simpson([this](double t) { return inelastic_t_integrand_pol(t); }, t_min, t_max,
+                                          ctx_.run_constants.integration_tolerance, n_max_level);
+    else
+      result = numerics::adaptive_simpson([this](double t) { return inelastic_t_integrand_unpol(t); }, t_min, t_max,
+                                          ctx_.run_constants.integration_tolerance, n_max_level);
+  }
+  memo.result = result;
   return result;
 }
 
@@ -531,34 +557,26 @@ double InternalRC::inelastic_MX2_integrand_pol(double MX2_value) {
 // alpha/pi F_IR sigma_Born.  With tails off, the region M_X^2 < W2_cut (x > x_cut) keeps
 // only the subtraction.
 double InternalRC::inelastic_t_integrand_unpol(double t_value) {
-  const auto& run = ctx_.run_constants;
-  const auto& kin = point;
-  iv.t = t_value;
-  if (iv.t != 0.0 && iv.t == memo_inelastic_t_unpol_.last) return memo_inelastic_t_unpol_.result;
-  memo_inelastic_t_unpol_.last = iv.t;
-  set_integration_variables();
-  double R_pol, R_unpol, R_total;
-  radiative_kernel(R_pol, R_unpol, R_total, 3);
-  double result = R_unpol * kin.flux_factor * run.alpha_over_pi / (iv.t * iv.t) - run.alpha_over_pi * iv.F_IR * kin.sigma_born_unpol;
-  const double W2_cut = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * iv.t;
-  if (!ctx_.flags.tails_on && iv.MX2 < W2_cut) result = (-run.alpha_over_pi) * iv.F_IR * kin.sigma_born_unpol;
-  memo_inelastic_t_unpol_.result = result;
-  return result;
+  return inelastic_t_integrand(t_value, memo_inelastic_t_unpol_, false);
 }
-
 double InternalRC::inelastic_t_integrand_pol(double t_value) {
+  return inelastic_t_integrand(t_value, memo_inelastic_t_pol_, true);
+}
+double InternalRC::inelastic_t_integrand(double t_value, LastValue& memo, bool polarized) {
   const auto& run = ctx_.run_constants;
   const auto& kin = point;
   iv.t = t_value;
-  if (iv.t != 0.0 && iv.t == memo_inelastic_t_pol_.last) return memo_inelastic_t_pol_.result;
-  memo_inelastic_t_pol_.last = iv.t;
+  if (iv.t != 0.0 && iv.t == memo.last) return memo.result;
+  memo.last = iv.t;
   set_integration_variables();
   double R_pol, R_unpol, R_total;
   radiative_kernel(R_pol, R_unpol, R_total, 3);
-  double result = R_pol * kin.flux_factor * run.alpha_over_pi / (iv.t * iv.t) - run.alpha_over_pi * iv.F_IR * kin.sigma_born_pol;
-  const double W2_cut = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * iv.t;
-  if (!ctx_.flags.tails_on && iv.MX2 < W2_cut) result = (-run.alpha_over_pi) * iv.F_IR * kin.sigma_born_pol;
-  memo_inelastic_t_pol_.result = result;
+  const double R = polarized ? R_pol : R_unpol;
+  const double sigma_born = polarized ? kin.sigma_born_pol : kin.sigma_born_unpol;
+  double result = R * kin.flux_factor * run.alpha_over_pi / (iv.t * iv.t) - run.alpha_over_pi * iv.F_IR * sigma_born;
+  const double W2_cut = W2_at_x_cut(iv.t, kin.x_cut);
+  if (!ctx_.flags.tails_on && iv.MX2 < W2_cut) result = (-run.alpha_over_pi) * iv.F_IR * sigma_born;
+  memo.result = result;
   return result;
 }
 
@@ -567,19 +585,10 @@ double InternalRC::inelastic_t_integrand_pol(double t_value) {
 // (s-peak) or scattered (p-peak) lepton: one integral over M_X^2 of Born cross sections at
 // shifted kinematics.
 void InternalRC::inelastic_tail_peaking(double& sig, double& sig_unpol, double& sig_pol) {
-  const auto& flags = ctx_.flags;
-  constexpr double tiny = 1.0e-8;
   const double MX2_min = ctx_.run_constants.pion_threshold_MX2;
-  const double MX2_max = point.W2 - tiny;
-  sig_unpol = 0.0;
-  sig_pol = 0.0;
-  int n_max_level = 0;
-  if (MX2_min < MX2_max) {
-    if (flags.do_unpolarized)
-      sig_unpol = numerics::adaptive_simpson([this](double x) { return peaking_integrand_unpol(x); }, MX2_min, MX2_max, ctx_.run_constants.integration_tolerance, n_max_level);
-    if (flags.do_polarized)
-      sig_pol = numerics::adaptive_simpson([this](double x) { return peaking_integrand_pol(x); }, MX2_min, MX2_max, ctx_.run_constants.integration_tolerance, n_max_level);
-  }
+  const double MX2_max = point.W2 - internal::MX2_edge;
+  integrate_unpol_pol([this](double x) { return peaking_integrand_unpol(x); },
+                      [this](double x) { return peaking_integrand_pol(x); }, MX2_min, MX2_max, sig_unpol, sig_pol);
   sig = sig_unpol + sig_pol;
 }
 
@@ -592,22 +601,16 @@ double InternalRC::peaking_integrand_unpol(double MX2_value) {
   const double MX2 = MX2_value;  // local in RFPEAKA (not /RADVAR/)
   if (MX2 != 0.0 && MX2 == memo_peaking_unpol_.last) return memo_peaking_unpol_.result;
   memo_peaking_unpol_.last = MX2;
-  const double nu = kin.W2 - MX2;
-  const double nu1 = nu / (kin.S - kin.Y);
-  const double nu2 = nu / (kin.X + kin.Y);
-  const double z1 = 1.0 - nu1;
-  const double z2 = 1.0 + nu2;
+  const PeakingKinematics pk = peaking_kinematics(kin, MX2, run.alpha_over_pi);
+  const double nu = pk.nu, z1 = pk.z1, z2 = pk.z2, weight_p = pk.weight_p;
   const double weight_s = run.alpha_over_pi * (0.5 * (1.0 + z1 * z1) * kin.log_Q2_over_m2 - z1);
-  const double weight_p = run.alpha_over_pi * (0.5 * (1.0 + 1.0 / (z2 * z2)) * kin.log_Q2_over_m2 - 1.0 / z2);
   auto& saved = peaking_saved_unpol_;
   born_cross_section(MX2, z1, 1.0, saved.sig_s, saved.sig_unpol_s, saved.sig_pol_s);
   born_cross_section(MX2, 1.0, z2, saved.sig_p, saved.sig_unpol_p, saved.sig_pol_p);
   double result = (weight_s * saved.sig_unpol_s + z2 * weight_p * saved.sig_unpol_p - 2.0 * kin.t_r * kin.sigma_born_unpol) / nu;
   if (!ctx_.flags.tails_on) {
-    const double Q2_s_peak = kin.Q2 * kin.E_beam / (kin.E_prime + kin.Q2 / (2.0 * nucleon_mass * kin.x_cut));
-    const double Q2_p_peak = kin.Q2 * kin.E_prime / (kin.E_beam - kin.Q2 / (2.0 * nucleon_mass * kin.x_cut));
-    const double W2_cut_s = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * Q2_s_peak;
-    const double W2_cut_p = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * Q2_p_peak;
+    double W2_cut_s, W2_cut_p;
+    peaking_W2_cuts(kin, W2_cut_s, W2_cut_p);
     result = (-2.0) * kin.t_r * kin.sigma_born_unpol / nu;
     if (MX2 > W2_cut_s) result = result + z2 * weight_p * saved.sig_unpol_p / nu;
     if (MX2 > W2_cut_p) result = result + weight_s * saved.sig_unpol_s / nu;
@@ -622,22 +625,16 @@ double InternalRC::peaking_integrand_pol(double MX2_value) {
   const double MX2 = MX2_value;
   if (MX2 != 0.0 && MX2 == memo_peaking_pol_.last) return memo_peaking_pol_.result;
   memo_peaking_pol_.last = MX2;
-  const double nu = kin.W2 - MX2;
-  const double nu1 = nu / (kin.S - kin.Y);
-  const double nu2 = nu / (kin.X + kin.Y);
-  const double z1 = 1.0 - nu1;
-  const double z2 = 1.0 + nu2;
-  const double weight_p = run.alpha_over_pi * (0.5 * (1.0 + 1.0 / (z2 * z2)) * kin.log_Q2_over_m2 - 1.0 / z2);
+  const PeakingKinematics pk = peaking_kinematics(kin, MX2, run.alpha_over_pi);
+  const double nu = pk.nu, nu1 = pk.nu1, z1 = pk.z1, z2 = pk.z2, weight_p = pk.weight_p;
   const double weight_s_pol = run.alpha_over_pi * (0.5 * (1.0 + z1) * kin.log_Q2_over_m2 - 1.0 - nu1 * z1);
   auto& saved = peaking_saved_pol_;
   born_cross_section(MX2, z1, 1.0, saved.sig_s, saved.sig_unpol_s, saved.sig_pol_s);
   born_cross_section(MX2, 1.0, z2, saved.sig_p, saved.sig_unpol_p, saved.sig_pol_p);
   double result = (weight_s_pol * saved.sig_pol_s + z2 * weight_p * saved.sig_pol_p - 2.0 * kin.t_r * kin.sigma_born_pol) / nu;
   if (!ctx_.flags.tails_on) {
-    const double Q2_s_peak = kin.Q2 * kin.E_beam / (kin.E_prime + kin.Q2 / (2.0 * nucleon_mass * kin.x_cut));
-    const double Q2_p_peak = kin.Q2 * kin.E_prime / (kin.E_beam - kin.Q2 / (2.0 * nucleon_mass * kin.x_cut));
-    const double W2_cut_s = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * Q2_s_peak;
-    const double W2_cut_p = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * Q2_p_peak;
+    double W2_cut_s, W2_cut_p;
+    peaking_W2_cuts(kin, W2_cut_s, W2_cut_p);
     result = (-2.0) * kin.t_r * kin.sigma_born_pol / nu;
     // defect B35: the two terms below lack the 1/NU of RFPEAKA (latent: the driver
     // never runs FL_POL with TAIL_ON = .FALSE.).
@@ -658,15 +655,10 @@ void InternalRC::elastic_tail(int tail, double& sig, double& sig_unpol, double& 
   const auto& kin = point;
   tail_type_ = tail;
   iv.MX2 = ctx_.run_constants.target_mass2;
-  const double t_min = ((kin.W2 - iv.MX2) * (kin.Sx - std::sqrt(kin.lambda_Q)) + 2.0 * iv.MX2 * kin.Y) / (2.0 * kin.W2);
-  const double t_max = ((kin.W2 - iv.MX2) * (kin.Sx + std::sqrt(kin.lambda_Q)) + 2.0 * iv.MX2 * kin.Y) / (2.0 * kin.W2);
-  sig_unpol = 0.0;
-  sig_pol = 0.0;
-  int n_max_level = 0;
-  if (t_min < t_max) {
-    if (flags.do_unpolarized) sig_unpol = numerics::adaptive_simpson([this](double t) { return elastic_t_integrand_unpol(t); }, t_min, t_max, ctx_.run_constants.integration_tolerance, n_max_level);
-    if (flags.do_polarized) sig_pol = numerics::adaptive_simpson([this](double t) { return elastic_t_integrand_pol(t); }, t_min, t_max, ctx_.run_constants.integration_tolerance, n_max_level);
-  }
+  double t_min, t_max;
+  t_limits(iv.MX2, t_min, t_max);
+  integrate_unpol_pol([this](double t) { return elastic_t_integrand_unpol(t); },
+                      [this](double t) { return elastic_t_integrand_pol(t); }, t_min, t_max, sig_unpol, sig_pol);
   if (flags.multi_soft_photons) {  // K&S Eq. 41
     const double soft_factor = std::pow(square(kin.W2 - iv.MX2) / (kin.S * kin.X_prime), kin.t_r);
     sig_unpol = sig_unpol * soft_factor;
@@ -677,26 +669,21 @@ void InternalRC::elastic_tail(int tail, double& sig, double& sig_unpol, double& 
 
 // Integrand over t of the elastic tails (RNA/RNP): alpha/pi N R(t)/t^2.
 double InternalRC::elastic_t_integrand_unpol(double t_value) {
-  iv.t = t_value;
-  if (iv.t != 0.0 && iv.t == memo_elastic_t_unpol_.last) return memo_elastic_t_unpol_.result;
-  memo_elastic_t_unpol_.last = iv.t;
-  set_integration_variables();
-  double R_pol, R_unpol, R_total;
-  radiative_kernel(R_pol, R_unpol, R_total, tail_type_);
-  const double result = R_unpol * point.flux_factor * ctx_.run_constants.alpha_over_pi / (iv.t * iv.t);
-  memo_elastic_t_unpol_.result = result;
-  return result;
+  return elastic_t_integrand(t_value, memo_elastic_t_unpol_, false);
 }
-
 double InternalRC::elastic_t_integrand_pol(double t_value) {
+  return elastic_t_integrand(t_value, memo_elastic_t_pol_, true);
+}
+double InternalRC::elastic_t_integrand(double t_value, LastValue& memo, bool polarized) {
   iv.t = t_value;
-  if (iv.t != 0.0 && iv.t == memo_elastic_t_pol_.last) return memo_elastic_t_pol_.result;
-  memo_elastic_t_pol_.last = iv.t;
+  if (iv.t != 0.0 && iv.t == memo.last) return memo.result;
+  memo.last = iv.t;
   set_integration_variables();
   double R_pol, R_unpol, R_total;
   radiative_kernel(R_pol, R_unpol, R_total, tail_type_);
-  const double result = R_pol * point.flux_factor * ctx_.run_constants.alpha_over_pi / (iv.t * iv.t);
-  memo_elastic_t_pol_.result = result;
+  const double R = polarized ? R_pol : R_unpol;
+  const double result = R * point.flux_factor * ctx_.run_constants.alpha_over_pi / (iv.t * iv.t);
+  memo.result = result;
   return result;
 }
 

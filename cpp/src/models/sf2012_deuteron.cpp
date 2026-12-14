@@ -34,6 +34,7 @@
 #include <limits>
 #include <stdexcept>
 
+#include "rcslacpol/core/constants.hpp"
 #include "rcslacpol/io/list_directed.hpp"
 #include "rcslacpol/models/form_factors.hpp"
 #include "rcslacpol/models/sf2012.hpp"
@@ -170,7 +171,7 @@ bool StructureFunctions2012::load_smearing_tables() {
 // ---------------------------------------------------------------------------------
 void StructureFunctions2012::smeared_nucleon(double x, double Q2, char nucleon, int parts, double& F1, double& F2, double& R,
                                   double& g1, double& g2, double& A1, double& A2, bool suppress) {
-  constexpr double M = 0.939;
+  constexpr double M = sf2012::nucleon_mass;
   if (!smearing_) smearing_ = std::make_unique<SmearingTables>();
   SmearingTables& t = *smearing_;
   using Tables = SmearingTables;
@@ -218,7 +219,7 @@ void StructureFunctions2012::smeared_nucleon(double x, double Q2, char nucleon, 
     if (y_elastic < 0.0001) break;
     const double x_star_el = x / y_elastic;
     if (x_star_el < 0.01) break;
-    const double M_star2 = 0.939 * 0.939 + (1.0 - 1.0 / x_star_el) * Q2;
+    const double M_star2 = M * M + (1.0 - 1.0 / x_star_el) * Q2;
     if (M_star2 < 0.1) break;
     const double tau_el = Q2 / 4.0 / M_star2 / x_star_el / x_star_el;
     int iy_el;
@@ -340,7 +341,7 @@ void StructureFunctions2012::deuteron_structure_functions(double x, double Q2, i
   g2 = g2p + g2n;
   if (F1 > 0. && Q2 > 0.) {
     // Q_over_nu holds gamma^2 = (Q/nu)^2 = 4 M^2 x^2/Q^2 first, then Q/nu
-    double Q_over_nu = 4.0 * 0.939 * 0.939 * x * x / Q2;
+    double Q_over_nu = 4.0 * sf2012::nucleon_mass * sf2012::nucleon_mass * x * x / Q2;
     R = F2 / F1 / 2.0 / x * (1 + Q_over_nu) - 1.0;
     A1 = (g1 - Q_over_nu * g2) / F1;
     Q_over_nu = std::sqrt(Q_over_nu);
@@ -402,18 +403,19 @@ void StructureFunctions2012::load_dis_A1_fit(char nucleon) {
 }
 
 void StructureFunctions2012::dis_A1_fit(double W2, double Q2, char target, double& sigma_n_over_p, double& A1, double& A1_error) {
-  const double pi_local = 3.141592654;
-  const double D_state_probability = 0.05, nucleon_mass2_local = 0.880354345984;
-  const double d_state_factor = 1.0 - 1.5 * D_state_probability;  // F1F2 puts F1d, F2d as per nucleUS!
+  using constants::pi;
+  using constants::nucleon_mass2;  // 0.938272^2 (sek_me writes the number out)
+  const double d_state_factor = 1.0 - 1.5 * sf2012::deuteron_D_state_probability;  // F1F2 puts F1d, F2d as per nucleUS!
   A1 = 0.0;
   A1_error = 1.0;
 
   const double photon_point_Q2 = 0.27150;  // extrapolates smoothly to the photon point
-  const double nu = (W2 - 0.93827 * 0.93827 + Q2) / 1.87654;
+  constexpr double Mp = sf2012::sekme_proton_mass;  // differs from 0.939 of A1new (defect B29)
+  const double nu = (W2 - Mp * Mp + Q2) / sf2012::sekme_two_proton_mass;
   double xi, x;
   if (nu > 0.0 && Q2 >= 0.0) {
-    xi = (Q2 + photon_point_Q2) / 0.93827 / (nu + std::sqrt(nu * nu + Q2));
-    x = Q2 / 2.0 / 0.93827 / nu;
+    xi = (Q2 + photon_point_Q2) / Mp / (nu + std::sqrt(nu * nu + Q2));
+    x = Q2 / 2.0 / Mp / nu;
   } else {
     std::printf(" Bad nu, Wsq or Qsq! %25.16E %25.16E %25.16E\n", nu, W2, Q2);
     return;
@@ -424,7 +426,7 @@ void StructureFunctions2012::dis_A1_fit(double W2, double Q2, char target, doubl
                  double& variance) {
     const double exponent = (par[1] + par[2] * std::atan(par[3] * par[3] * Q2));
     const double amplitude = (par[4] + par[5] * std::atan(par[6] * par[6] * Q2));
-    const double sine_term = std::sin(pi_local * std::pow(xi, par[7]));
+    const double sine_term = std::sin(pi * std::pow(xi, par[7]));
     A1_value = std::pow(xi, exponent) * (1.0 + amplitude * sine_term);
     double derivative[8];
     derivative[1] = std::log(xi) * A1_value;
@@ -433,7 +435,7 @@ void StructureFunctions2012::dis_A1_fit(double W2, double Q2, char target, doubl
     derivative[4] = std::pow(xi, exponent) * sine_term;
     derivative[5] = derivative[4] * std::atan(par[6] * par[6] * Q2);
     derivative[6] = derivative[4] * 2 * par[5] * par[6] * Q2 / (par[6] * par[6] * par[6] * par[6] * Q2 * Q2 + 1);
-    derivative[7] = pi_local * std::pow(xi, par[7]) * std::cos(pi_local * std::pow(xi, par[7])) * std::pow(xi, exponent) * amplitude * std::log(xi);
+    derivative[7] = pi * std::pow(xi, par[7]) * std::cos(pi * std::pow(xi, par[7])) * std::pow(xi, exponent) * amplitude * std::log(xi);
     variance = 0.0;
     for (int j = 1; j <= 7; ++j)
       for (int k = 1; k <= 7; ++k) variance = variance + error_matrix[j][k] * derivative[j] * derivative[k];
@@ -463,7 +465,7 @@ void StructureFunctions2012::dis_A1_fit(double W2, double Q2, char target, doubl
     A1_error = std::sqrt(variance_A1n);
   } else if (target == 'D') {
     bool suppress = false;
-    if ((nucleon_mass2_local - Q2 + Q2 / x) < 4.0) suppress = true;  // sek_me only called for DIS
+    if ((nucleon_mass2 - Q2 + Q2 / x) < 4.0) suppress = true;  // sek_me only called for DIS
     double F1p, F1n, dummy1, dummy2;
     unpolarized_F1F2(x, Q2, 'P', F1p, dummy1, dummy2, suppress);
     unpolarized_F1F2(x, Q2, 'N', F1n, dummy1, dummy2, suppress);
@@ -486,11 +488,12 @@ void StructureFunctions2012::dis_A1_fit(double W2, double Q2, char target, doubl
       unpolarized_F1F2(x, Q2, 'N', F1n, dummy1, dummy2, suppress);
       sigma_n_over_p = (F1p > 0.0) ? F1n / F1p : 0.0;
     }
-    A1 = (0.87 * A1n * sigma_n_over_p - 2.0 * 0.027 * A1p) / (sigma_n_over_p + 2.0);
+    constexpr double Pn = sf2012::he3_neutron_polarization, Pp = sf2012::he3_proton_polarization;
+    A1 = (Pn * A1n * sigma_n_over_p - 2.0 * Pp * A1p) / (sigma_n_over_p + 2.0);
     if (ctx_.fixes.b22_b23_sekme_errors)
-      A1_error = std::sqrt((0.87 * sigma_n_over_p) * (0.87 * sigma_n_over_p) * variance_A1n + (2.0 * 0.027) * (2.0 * 0.027) * variance_A1p) / (sigma_n_over_p + 2.0);
+      A1_error = std::sqrt((Pn * sigma_n_over_p) * (Pn * sigma_n_over_p) * variance_A1n + (2.0 * Pp) * (2.0 * Pp) * variance_A1p) / (sigma_n_over_p + 2.0);
     else  // defect B23
-      A1_error = 0.87 * variance_A1n * sigma_n_over_p / (sigma_n_over_p + 2.0);
+      A1_error = Pn * variance_A1n * sigma_n_over_p / (sigma_n_over_p + 2.0);
   } else {
     std::printf("%%%%%% illegal Target in SEK_ME: >%c< !!!\n", target);
   }

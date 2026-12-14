@@ -22,12 +22,12 @@ namespace rcslacpol::models {
 using fc::ipow;
 
 namespace {
-// PARAMETERs: single-precision literals in DOUBLE PRECISION constants.
-const double PI = 3.14159;
-const double MP = 0.9382723;
-const double ALPHA = 0.00729735257;
-const double HBARC = 1.97327E-16;
-const double MPBARN = 1.E-28;
+// The Fortran PARAMETER names, used in the formulas below (values: allm07.hpp).
+constexpr double PI = allm07::pi;
+constexpr double MP = allm07::proton_mass;
+constexpr double ALPHA = allm07::alpha;
+constexpr double HBARC = allm07::hbarc;
+constexpr double MPBARN = allm07::m2_per_barn;
 }  // namespace
 
 Allm07::Allm07(const std::string& dir) {

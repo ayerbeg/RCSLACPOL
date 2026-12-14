@@ -34,6 +34,16 @@
 
 namespace rcslacpol::models {
 
+/// PARAMETERs of f2allm.f [Fortran name in brackets].  They belong to the published fit,
+/// so they keep their values (PI with 6 digits, its own proton mass).
+namespace allm07 {
+inline constexpr double pi = 3.14159;           ///< [PI]
+inline constexpr double proton_mass = 0.9382723;  ///< [MP] proton mass [GeV]
+inline constexpr double alpha = 0.00729735257;  ///< [ALPHA] fine-structure constant
+inline constexpr double hbarc = 1.97327E-16;    ///< [HBARC] hbar c [GeV m]
+inline constexpr double m2_per_barn = 1.E-28;   ///< [MPBARN] m^2 per barn
+}  // namespace allm07
+
 struct AllmResult {
   double sigma_tot = 0, sigma_tot_error = 0;  ///< sigma_tot(gamma* p) and its error [microbarn]
   double F2 = 0, F2_error = 0;                ///< F2 and its error (-999 for Q2 = 0)

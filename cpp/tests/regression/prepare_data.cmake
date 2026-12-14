@@ -7,5 +7,11 @@ file(REMOVE_RECURSE ${data_dir})
 file(MAKE_DIRECTORY ${data_dir})
 file(GLOB tables ${SRC}/data/*)
 file(COPY ${tables} DESTINATION ${data_dir})
+# file(COPY) skips a file whose copy has the same time stamp (as after a git clone, where
+# data/ and tests/data/ may get identical times): remove the originals first.
 file(GLOB overlay ${SRC}/tests/data/*.dat)
+foreach(f ${overlay})
+  get_filename_component(name ${f} NAME)
+  file(REMOVE ${data_dir}/${name})
+endforeach()
 file(COPY ${overlay} DESTINATION ${data_dir})

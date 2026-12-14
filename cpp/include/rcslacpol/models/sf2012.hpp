@@ -88,6 +88,35 @@
 
 namespace rcslacpol::models {
 
+/// Constants of the 2012 model layer (newSFs.f, Yoni.f, DSFs.f, sek_me.f) [Fortran value or
+/// name in brackets].  The Fortran writes them out in each routine; they are collected here
+/// unchanged.  The masses differ between routines (and from core/constants.hpp): see the
+/// defect list (B29, B54) before unifying them.
+namespace sf2012 {
+// --- masses [GeV]
+inline constexpr double nucleon_mass = 0.939;  ///< [0.939] A1new, G1G2DIS, G1G2new, Yoni, DSFs
+inline constexpr double sekme_proton_mass = 0.93827;  ///< [0.93827] sek_me (nu, xi, x)
+inline constexpr double sekme_two_proton_mass = 1.87654;  ///< [1.87654] 2 x 0.93827 in nu of sek_me
+inline constexpr double amu_MeV = 931.5;  ///< [931.5] atomic mass unit in Q_E_VANORDENnew [MeV]
+// --- effective nucleon polarizations in 3He and the deuteron D state
+inline constexpr double he3_neutron_polarization = 0.87;   ///< [0.87] P_n in A(3He): G1G2new, sek_me
+inline constexpr double he3_proton_polarization = 0.027;   ///< [0.027] |P_p| (P_p = -0.027) in A(3He)
+inline constexpr double he3_elastic_neutron_polarization = 0.86;   ///< [N = 0.86] ELASnew (B51)
+inline constexpr double he3_elastic_proton_polarization = -0.028;  ///< [Z = -0.028] ELASnew (B51, B52)
+inline constexpr double deuteron_polarization_factor = 0.925;  ///< [0.925] 1 - 1.5 w_D in G1G2new
+inline constexpr double deuteron_D_state_probability = 0.05;  ///< [w_D = 0.05] sek_me (1 - 1.5 w_D computed there)
+// --- grids of the resonance tables: Q^2 bin i at Q2_min 10^((i-1)/13), W bin j at W = (j+0.5)/100 GeV
+inline constexpr double asym_table_Q2_min = 0.0100786;  ///< [0.0100786] first Q^2 of the A1, A2 tables [GeV^2]
+inline constexpr double R_table_Q2_origin = 0.0084427;  ///< [0.0084427] Q^2 origin of the R table index [GeV^2]
+inline constexpr double R_table_Q2_first = 0.01008;     ///< [0.01008] first Q^2 of the R table (scaling below) [GeV^2]
+inline constexpr double table_bins_per_decade = 13.0;   ///< [13.] Q^2 bins per decade
+// --- Van Orden quasi-elastic model (MeV units)
+inline constexpr double van_orden_mu_p2 = 7.784;  ///< [MUP2] mu_p^2
+inline constexpr double van_orden_mu_n2 = 3.648;  ///< [MUN2] mu_n^2
+inline constexpr double van_orden_dipole_MeV = 855.0;  ///< [855.] dipole mass of G_D [MeV]
+inline constexpr double stein_hbarc = .197328;  ///< [.197328] hbar c [GeV fm] in the Stein suppression
+}  // namespace sf2012
+
 class StructureFunctions2012 : public StructureFunctionModel {
  public:
   /// @param ctx  shared run-time state (flags are read; polarized_g1g2() writes
@@ -204,6 +233,11 @@ class StructureFunctions2012 : public StructureFunctionModel {
   // smearing tables of Yoni.f (sf2012_yoni_tables.hpp)
   struct SmearingTables;
   std::unique_ptr<SmearingTables> smearing_;
+
+  // --- building blocks written out several times in newSFs.f (same order of operations)
+  /// g1 = F1 (A1 + gamma A2)/(1 + gamma^2), g2 = F1 (A2/gamma - A1)/(1 + gamma^2) with
+  /// F1 of @p target from unpolarized_F1F2 (end of G1G2new).
+  void g1g2_from_asymmetries(double x, double Q2, char target, double A1, double A2, double& g1, double& g2);
 };
 
 }  // namespace rcslacpol::models

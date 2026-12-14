@@ -32,12 +32,22 @@
  * Fortran COMMON blocks did, because the nested integrands read it.
  */
 #pragma once
+#include "rcslacpol/core/constants.hpp"
 #include "rcslacpol/core/context.hpp"
 #include "rcslacpol/numerics/runge_kutta.hpp"
 #include "rcslacpol/rc/eloss.hpp"
 #include "rcslacpol/rc/internal_rc.hpp"
 
 namespace rcslacpol::rc {
+
+/// Constants of extern.f and externnew.f [Fortran value or name in brackets].
+namespace external {
+inline constexpr double proton_mass = constants::nucleon_mass;  ///< [DATA MP = 0.938272] elastic kinematics, every target [GeV]
+inline constexpr double pi = constants::pi;                     ///< [DATA PI = 3.141592654]
+inline constexpr double elastic_margin = 1.0e-5;  ///< [1.E-5] distance kept from the elastic peak [GeV] (E, E') or [GeV^2] (W^2)
+inline constexpr double soft_cut_test = 0.05;     ///< [0.05] soft-photon cut Delta with external_cut_test [GeV]
+inline constexpr double min_soft_probability = 0.001;  ///< [0.001] I3 is skipped when P_after is below this
+}  // namespace external
 
 /// Kinematics of the point being corrected (Fortran COMMON /KINLIST/); filled by the driver.
 struct ExternalKinematics {
@@ -96,6 +106,13 @@ class ExternalRC {
   numerics::RungeKuttaQuadrature runge_kutta_;
   double y_ep_never_set_ = 0.0;   ///< EXTERNI5NEW local YEP: never assigned in the Fortran (B32)
   double y_after_current_ = 0.0;  ///< y of the outer I4 integration (used only with the B32/B33 fix)
+
+  /// Sets the radiators and the soft-photon cut of a convolution (start of every
+  /// EXTERN* routine); returns the cut Delta [GeV].
+  double begin_convolution(double t_before, double t_after);
+  /// @p result x (1 - beam depolarization at the current vertex energy) when polarized
+  /// cross sections and beam_depolarization are on, else @p result (EXTERNI3, I5, I3NEW, I5NEW).
+  double apply_beam_depolarization(double result) const;
 };
 
 }  // namespace rcslacpol::rc

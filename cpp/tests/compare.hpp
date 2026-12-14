@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -49,10 +50,17 @@ struct Stat {
   long n_gt6 = 0, n_gt4 = 0;     ///< points with relative difference > 1e-6 and > 1e-4
   double at_ref = 0, at_cpp = 0;
   std::string at_where;
+  /// Hash of the exact bits of every C++ value, in order (FNV-1a).  Printed when the
+  /// environment variable RCSLACPOL_FINGERPRINT is set: two builds whose fingerprints agree
+  /// compute bit-identical values (used to check refactorings that must not change numbers).
+  std::uint64_t fingerprint = 1469598103934665603ULL;
 
   Stat(std::string nm, double t) : name(std::move(nm)), tol(t) {}
 
   void add(double ref, double cpp, const std::string& where = "") {
+    std::uint64_t bits;
+    std::memcpy(&bits, &cpp, sizeof bits);
+    for (int b = 0; b < 8; ++b) { fingerprint ^= (bits >> (8 * b)) & 0xffU; fingerprint *= 1099511628211ULL; }
     ++n;
     if (ref != 0.0) ++n_nonzero;
     if (std::isfinite(ref)) max_ref = std::max(max_ref, std::fabs(ref));
@@ -76,6 +84,9 @@ struct Stat {
                   max_ref > 0 ? max_abs / max_ref : max_abs, n_gt6, n_gt4);
     if (!ok() || max_rel > 0)
       std::printf("      worst: F=%.17g C=%.17g  %s\n", at_ref, at_cpp, at_where.c_str());
+    if (std::getenv("RCSLACPOL_FINGERPRINT"))
+      std::printf("FINGERPRINT %-28s n=%ld %016llx\n", name.c_str(), n,
+                  static_cast<unsigned long long>(fingerprint));
   }
 };
 

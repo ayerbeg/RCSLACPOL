@@ -64,6 +64,35 @@ from ..numerics import adaptive_simpson
 _sin, _cos = math.sin, math.cos
 nucleon_mass = C.nucleon_mass
 
+# ---- constants of sigmarNEW.f [Fortran value]
+MX2_EDGE = 1.0e-8   # [1.D-8] the M_X^2 integrals stop this far below W^2 [GeV^2]
+# Hadronic vacuum polarization (H. Burkhardt, TASSO note 192):
+# delta_vac^had = -2 (A + B ln(1 + C Q^2)) / (alpha/pi), one (A, B, C) per Q^2 range.
+HADRONIC_VP_Q2_LIMIT = (1.0, 64.0)   # range boundaries [GeV^2]
+HADRONIC_VP = (
+    (-1.345e-9, -2.302e-3, 4.091),        # Q^2 < 1 GeV^2 (C is a REAL*4 literal in the Fortran; double here)
+    (-1.512e-3, -2.822e-3, 1.218),        # 1 <= Q^2 < 64 GeV^2 (C as above)
+    (-1.1344e-3, -3.0680e-3, 9.9992e-1),  # Q^2 >= 64 GeV^2
+)
+
+
+def _W2_at_x_cut(Q2, x_cut):
+    """W^2 at Bjorken x = x_cut for momentum transfer Q2 (nucleon mass)."""
+    return nucleon_mass * nucleon_mass + (1.0 / x_cut - 1.0) * Q2
+
+
+def _peaking_kinematics(kin, MX2, alpha_over_pi):
+    """Kinematics of the peaking approximation at M_X^2 (RFPEAKA/RFPEAKP): nu = W^2 - M_X^2,
+    nu1, incident (s) and scattered (p) lepton momentum fractions z1, z2 and the p-peak
+    weight.  Returns (nu, nu1, z1, z2, weight_p)."""
+    nu = kin.W2 - MX2
+    nu1 = nu / (kin.S - kin.Y)
+    nu2 = nu / (kin.X + kin.Y)
+    z1 = 1.0 - nu1
+    z2 = 1.0 + nu2
+    weight_p = alpha_over_pi * (0.5 * (1.0 + 1.0 / (z2 * z2)) * kin.log_Q2_over_m2 - 1.0 / z2)
+    return nu, nu1, z1, z2, weight_p
+
 
 def _target_letter(target, prev):
     """One-letter target code passed to the structure-function model; keeps the previous
@@ -397,12 +426,12 @@ class InternalRC:
         # vacuum-polarisation loop of the *other* light lepton (the incident lepton's own loop
         # is in CC1*LITLM): mu loop for electrons, e loop for muons.
         other_lepton_mass2 = C.electron_mass2 if kin.lepton == "MUON" else run.muon_mass2
-        if kin.Y < 1.0:
-            hvp_a, hvp_b, hvp_c = -1.345e-9, -2.302e-3, 4.091      # (REAL*4 literal hvp_c in the Fortran)
-        elif kin.Y < 64.0:
-            hvp_a, hvp_b, hvp_c = -1.512e-3, -2.822e-3, 1.218      # (REAL*4 literal hvp_c in the Fortran)
+        if kin.Y < HADRONIC_VP_Q2_LIMIT[0]:
+            hvp_a, hvp_b, hvp_c = HADRONIC_VP[0]
+        elif kin.Y < HADRONIC_VP_Q2_LIMIT[1]:
+            hvp_a, hvp_b, hvp_c = HADRONIC_VP[1]
         else:
-            hvp_a, hvp_b, hvp_c = -1.1344e-3, -3.0680e-3, 9.9992e-1
+            hvp_a, hvp_b, hvp_c = HADRONIC_VP[2]
         delta_vac_hadronic = ((-2.0) / run.alpha_over_pi) * (hvp_a + hvp_b * log(1.0 + hvp_c * kin.Y))
         delta_inf = kin.t_r * log((kin.nu_max * kin.nu_max) / (kin.S_prime * kin.X_prime))
         delta_vr = delta_inf + run.alpha_over_pi * (
@@ -658,19 +687,27 @@ class InternalRC:
         """Inelastic radiative tail: integral over M_X^2 from the pion threshold to W^2 of the
         inner t integral (K&S Eq. 14).  The infrared part (F_IR x Born) is subtracted inside
         the integrand, so the integral is finite.  Returns (sig, sig_unpol, sig_pol)."""
-        flags = self.ctx.flags
         MX2_min = self.ctx.run_constants.pion_threshold_MX2
-        MX2_max = self.point.W2 - 1.0e-8
-        sig_unpol = sig_pol = 0.0
-        eps = self.ctx.run_constants.integration_tolerance
-        if MX2_min < MX2_max:
-            if flags.do_unpolarized:
-                sig_unpol, _ = adaptive_simpson(self.inelastic_MX2_integrand_unpol, MX2_min, MX2_max, eps)
-            if flags.do_polarized:
-                sig_pol, _ = adaptive_simpson(self.inelastic_MX2_integrand_pol, MX2_min, MX2_max, eps)
+        MX2_max = self.point.W2 - MX2_EDGE
+        sig_unpol, sig_pol = self._integrate_unpol_pol(self.inelastic_MX2_integrand_unpol,
+                                                       self.inelastic_MX2_integrand_pol, MX2_min, MX2_max)
         return sig_unpol + sig_pol, sig_unpol, sig_pol
 
+    def _integrate_unpol_pol(self, f_unpol, f_pol, lo, hi):
+        """Integrals of f_unpol and f_pol over [lo, hi], each only if its flag do_unpolarized /
+        do_polarized is on (0 otherwise, and both 0 if lo >= hi).  Returns (sig_unpol, sig_pol)."""
+        flags = self.ctx.flags
+        sig_unpol = sig_pol = 0.0
+        eps = self.ctx.run_constants.integration_tolerance
+        if lo < hi:
+            if flags.do_unpolarized:
+                sig_unpol, _ = adaptive_simpson(f_unpol, lo, hi, eps)
+            if flags.do_polarized:
+                sig_pol, _ = adaptive_simpson(f_pol, lo, hi, eps)
+        return sig_unpol, sig_pol
+
     def _t_limits(self):
+        """Limits of t allowed at the current M_X^2 (iv.MX2) for the current point."""
         kin, iv = self.point, self.iv
         r = sqrt(kin.lambda_Q)
         t_min = ((kin.W2 - iv.MX2) * (kin.Sx - r) + 2.0 * iv.MX2 * kin.Y) / (2.0 * kin.W2)
@@ -703,37 +740,27 @@ class InternalRC:
         """[RFA] inner integrand over t: alpha/pi N R(t, M_X^2)/t^2 minus the infrared part
         alpha/pi F_IR sigma_Born.  With tails off, the region M_X^2 < W2_cut (x > x_cut)
         keeps only the subtraction."""
-        run, kin, iv = self.ctx.run_constants, self.point, self.iv
-        memo = self._memo["rfa"]
-        iv.t = t_value
-        if iv.t != 0.0 and iv.t == memo[0]:
-            return memo[1]
-        memo[0] = iv.t
-        self.set_integration_variables()
-        R_pol, R_unpol, R_total = self.radiative_kernel(3)
-        result = R_unpol * kin.flux_factor * run.alpha_over_pi / (iv.t * iv.t) \
-            - run.alpha_over_pi * iv.F_IR * kin.sigma_born_unpol
-        W2_cut = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * iv.t
-        if not self.ctx.flags.tails_on and iv.MX2 < W2_cut:
-            result = (-run.alpha_over_pi) * iv.F_IR * kin.sigma_born_unpol
-        memo[1] = result
-        return result
+        return self._inelastic_t_integrand(t_value, self._memo["rfa"], False)
 
     def inelastic_t_integrand_pol(self, t_value):
         """[RFP] polarized counterpart of inelastic_t_integrand_unpol."""
+        return self._inelastic_t_integrand(t_value, self._memo["rfp"], True)
+
+    def _inelastic_t_integrand(self, t_value, memo, polarized):
+        """Shared body of RFA and RFP (copies of each other in the Fortran); each keeps its memo."""
         run, kin, iv = self.ctx.run_constants, self.point, self.iv
-        memo = self._memo["rfp"]
         iv.t = t_value
         if iv.t != 0.0 and iv.t == memo[0]:
             return memo[1]
         memo[0] = iv.t
         self.set_integration_variables()
         R_pol, R_unpol, R_total = self.radiative_kernel(3)
-        result = R_pol * kin.flux_factor * run.alpha_over_pi / (iv.t * iv.t) \
-            - run.alpha_over_pi * iv.F_IR * kin.sigma_born_pol
-        W2_cut = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * iv.t
+        R = R_pol if polarized else R_unpol
+        sigma_born = kin.sigma_born_pol if polarized else kin.sigma_born_unpol
+        result = R * kin.flux_factor * run.alpha_over_pi / (iv.t * iv.t) - run.alpha_over_pi * iv.F_IR * sigma_born
+        W2_cut = _W2_at_x_cut(iv.t, kin.x_cut)
         if not self.ctx.flags.tails_on and iv.MX2 < W2_cut:
-            result = (-run.alpha_over_pi) * iv.F_IR * kin.sigma_born_pol
+            result = (-run.alpha_over_pi) * iv.F_IR * sigma_born
         memo[1] = result
         return result
 
@@ -744,25 +771,18 @@ class InternalRC:
         """Photons emitted along the incident (s-peak) or scattered (p-peak) lepton: one
         integral over M_X^2 of Born cross sections at shifted kinematics.
         Returns (sig, sig_unpol, sig_pol)."""
-        flags = self.ctx.flags
         MX2_min = self.ctx.run_constants.pion_threshold_MX2
-        MX2_max = self.point.W2 - 1.0e-8
-        sig_unpol = sig_pol = 0.0
-        eps = self.ctx.run_constants.integration_tolerance
-        if MX2_min < MX2_max:
-            if flags.do_unpolarized:
-                sig_unpol, _ = adaptive_simpson(self.peaking_integrand_unpol, MX2_min, MX2_max, eps)
-            if flags.do_polarized:
-                sig_pol, _ = adaptive_simpson(self.peaking_integrand_pol, MX2_min, MX2_max, eps)
+        MX2_max = self.point.W2 - MX2_EDGE
+        sig_unpol, sig_pol = self._integrate_unpol_pol(self.peaking_integrand_unpol,
+                                                       self.peaking_integrand_pol, MX2_min, MX2_max)
         return sig_unpol + sig_pol, sig_unpol, sig_pol
 
     def _peak_cuts(self):
+        """With tails off: W^2 of x = x_cut at the s-peak and p-peak kinematics."""
         kin = self.point
         Q2_s_peak = kin.Q2 * kin.E_beam / (kin.E_prime + kin.Q2 / (2.0 * nucleon_mass * kin.x_cut))
         Q2_p_peak = kin.Q2 * kin.E_prime / (kin.E_beam - kin.Q2 / (2.0 * nucleon_mass * kin.x_cut))
-        W2_cut_s = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * Q2_s_peak
-        W2_cut_p = nucleon_mass * nucleon_mass + (1.0 / kin.x_cut - 1.0) * Q2_p_peak
-        return W2_cut_s, W2_cut_p
+        return _W2_at_x_cut(Q2_s_peak, kin.x_cut), _W2_at_x_cut(Q2_p_peak, kin.x_cut)
 
     def peaking_integrand_unpol(self, MX2_value):
         """[RFPEAKA] s-peak (k1 scaled by z1) and p-peak (k2 scaled by z2) Born cross sections
@@ -774,13 +794,8 @@ class InternalRC:
         if MX2 != 0.0 and MX2 == memo[0]:
             return memo[1]
         memo[0] = MX2
-        nu = kin.W2 - MX2
-        nu1 = nu / (kin.S - kin.Y)
-        nu2 = nu / (kin.X + kin.Y)
-        z1 = 1.0 - nu1
-        z2 = 1.0 + nu2
+        nu, nu1, z1, z2, weight_p = _peaking_kinematics(kin, MX2, run.alpha_over_pi)
         weight_s = run.alpha_over_pi * (0.5 * (1.0 + z1 * z1) * kin.log_Q2_over_m2 - z1)
-        weight_p = run.alpha_over_pi * (0.5 * (1.0 + 1.0 / (z2 * z2)) * kin.log_Q2_over_m2 - 1.0 / z2)
         sv = self._peaking_saved_unpol
         sv[0], sv[1], sv[2] = self.born_cross_section(MX2, z1, 1.0, sv[1], sv[2])
         sv[3], sv[4], sv[5] = self.born_cross_section(MX2, 1.0, z2, sv[4], sv[5])
@@ -803,12 +818,7 @@ class InternalRC:
         if MX2 != 0.0 and MX2 == memo[0]:
             return memo[1]
         memo[0] = MX2
-        nu = kin.W2 - MX2
-        nu1 = nu / (kin.S - kin.Y)
-        nu2 = nu / (kin.X + kin.Y)
-        z1 = 1.0 - nu1
-        z2 = 1.0 + nu2
-        weight_p = run.alpha_over_pi * (0.5 * (1.0 + 1.0 / (z2 * z2)) * kin.log_Q2_over_m2 - 1.0 / z2)
+        nu, nu1, z1, z2, weight_p = _peaking_kinematics(kin, MX2, run.alpha_over_pi)
         weight_s_pol = run.alpha_over_pi * (0.5 * (1.0 + z1) * kin.log_Q2_over_m2 - 1.0 - nu1 * z1)
         sv = self._peaking_saved_pol
         sv[0], sv[1], sv[2] = self.born_cross_section(MX2, z1, 1.0, sv[1], sv[2])
@@ -839,13 +849,8 @@ class InternalRC:
         self.tail_type = tail
         iv.MX2 = self.ctx.run_constants.target_mass2
         t_min, t_max = self._t_limits()
-        sig_unpol = sig_pol = 0.0
-        eps = self.ctx.run_constants.integration_tolerance
-        if t_min < t_max:
-            if flags.do_unpolarized:
-                sig_unpol, _ = adaptive_simpson(self.elastic_t_integrand_unpol, t_min, t_max, eps)
-            if flags.do_polarized:
-                sig_pol, _ = adaptive_simpson(self.elastic_t_integrand_pol, t_min, t_max, eps)
+        sig_unpol, sig_pol = self._integrate_unpol_pol(self.elastic_t_integrand_unpol,
+                                                       self.elastic_t_integrand_pol, t_min, t_max)
         if flags.multi_soft_photons:   # K&S Eq. 41
             soft_factor = pow(sq(kin.W2 - iv.MX2) / (kin.S * kin.X_prime), kin.t_r)
             sig_unpol = sig_unpol * soft_factor
@@ -854,29 +859,23 @@ class InternalRC:
 
     def elastic_t_integrand_unpol(self, t_value):
         """[RNA] alpha/pi N R(t)/t^2."""
-        iv = self.iv
-        memo = self._memo["rna"]
-        iv.t = t_value
-        if iv.t != 0.0 and iv.t == memo[0]:
-            return memo[1]
-        memo[0] = iv.t
-        self.set_integration_variables()
-        R_pol, R_unpol, R_total = self.radiative_kernel(self.tail_type)
-        result = R_unpol * self.point.flux_factor * self.ctx.run_constants.alpha_over_pi / (iv.t * iv.t)
-        memo[1] = result
-        return result
+        return self._elastic_t_integrand(t_value, self._memo["rna"], False)
 
     def elastic_t_integrand_pol(self, t_value):
         """[RNP]"""
+        return self._elastic_t_integrand(t_value, self._memo["rnp"], True)
+
+    def _elastic_t_integrand(self, t_value, memo, polarized):
+        """Shared body of RNA and RNP (copies of each other in the Fortran); each keeps its memo."""
         iv = self.iv
-        memo = self._memo["rnp"]
         iv.t = t_value
         if iv.t != 0.0 and iv.t == memo[0]:
             return memo[1]
         memo[0] = iv.t
         self.set_integration_variables()
         R_pol, R_unpol, R_total = self.radiative_kernel(self.tail_type)
-        result = R_pol * self.point.flux_factor * self.ctx.run_constants.alpha_over_pi / (iv.t * iv.t)
+        R = R_pol if polarized else R_unpol
+        result = R * self.point.flux_factor * self.ctx.run_constants.alpha_over_pi / (iv.t * iv.t)
         memo[1] = result
         return result
 

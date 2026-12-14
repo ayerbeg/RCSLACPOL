@@ -48,7 +48,30 @@
 #include <array>
 #include <vector>
 
+#include "rcslacpol/models/model_constants.hpp"
+
 namespace rcslacpol::models {
+
+/// Constants of the Christy-Bosted code [Fortran name in brackets].  They are part of the
+/// fits (the parameters were obtained with these values), so they are kept exactly as in
+/// F1F209.f, including the different precision with which the Fortran writes the nucleon
+/// mass in different routines.  Masses in GeV.
+namespace cb09 {
+inline constexpr double proton_mass = 0.9382727;  ///< [mp] christy507, RESMOD507, RESMODD
+inline constexpr double proton_mass2 = proton_mass * proton_mass;  ///< [mp2]
+inline constexpr double pion_mass = 0.135;  ///< [mpi] pion mass (rounded pi0 mass): pi N channel
+inline constexpr double eta_mass = 0.547;   ///< [meta] eta mass: eta N channel
+inline constexpr double nucleon_mass_smearing = 0.9383;  ///< [am] pind, resd, mec, MEC2009
+inline constexpr double deuteron_mass = 1.8756;          ///< [amd] pind, resd, F1F2QE09
+inline constexpr double proton_mass_F1F2 = 0.93828;  ///< [PM, amp] F1F2IN09 (REAL*4 there), F1F2QE09
+inline constexpr double pi = 3.141593;               ///< [pi] RESMODD, christy507 (6 digits)
+inline constexpr double alpha = 1. / 137.036;        ///< [alpha] fine-structure constant
+inline constexpr double hbarc2_microbarn = 0.3894e3;  ///< (hbar c)^2 [GeV^2 microbarn]: sigma -> F1
+inline constexpr double height_q2_scale = 0.91;  ///< Q^2 scale of the resonance heights [GeV^2]
+inline constexpr double lambda_qcd = 0.330;      ///< scale of the log-log Q^2 variable t [GeV]
+inline constexpr double w2_min = 1.155;          ///< smallest W^2 of the nucleon fits [GeV^2]
+inline constexpr double w2_min_nuclear = 1.159;  ///< the same in the A > 2 smearing loop [GeV^2]
+}  // namespace cb09
 
 class ChristyBosted09 {
  public:
@@ -87,6 +110,39 @@ class ChristyBosted09 {
   std::vector<std::array<double, 8>> sigr_;  ///< RESMODD table sigr(iw,i), iw=0..5000, i=1..7
   double pzmin_ = 0.0;  ///< local of F1F2QE09 kept between calls (-fno-automatic semantics)
   void init_resmodd_table();
+
+  /// Fermi smearing of the deuteron used by pind and resd: for each bin of the nucleon
+  /// momentum distribution (20 bins above W^2 = thr, 200 below) calls
+  /// add(w2p, weight, norm) with the smeared W'^2 > cb09::w2_min, the bin weight and its
+  /// normalisation (10 or 100); the caller accumulates value * weight / norm.
+  template <class Add>
+  void smear_deuteron(double w2, double q2, Add&& add) const;
 };
+
+namespace cb09 {
+/// Kinematics of the decay channels of a resonance of mass m (or of the final state at
+/// W = m), as written in RESMODD and RESMOD507: photon energy in the lab and in the c.m.,
+/// c.m. momenta of the pion, of the two-pion system and of the eta.
+struct ResonanceKinematics {
+  double k_lab, k_cm;            ///< [k, kcm] equivalent photon energy, lab and c.m. [GeV]
+  double p_pi, p_2pi, p_eta;     ///< [ppicm, ppi2cm, petacm] c.m. momenta [GeV]
+};
+/// @param m the mass (or W), @param m2 its square as the caller computes it.
+ResonanceKinematics resonance_kinematics(double m, double m2);
+
+/// Energy-dependent partial width [pwid]: gamma0 (p/p_r)^power * ((p_r^2+x0^2)/(p^2+x0^2))^damp.
+double partial_width(double gamma0, double p, double p_r, double x0, double power, double damp);
+/// Photon-width factor [pgam / intwidth]: (k/k_r)^2 (k_r^2+x0^2)/(k^2+x0^2).
+double photon_width_factor(double k, double k_r, double x0);
+/// Breit-Wigner [width*pgam/((W^2-m^2)^2+(m width)^2)].
+double breit_wigner(double w2, double m, double width, double pgam);
+/// F1 from the transverse cross section sigma_T [microbarn]: sigma (W^2-M^2)/(8 pi^2 alpha hbarc^2).
+double f1_from_sigma_t(double sigma_t, double w2);
+/// Energy transfer nu = (W^2 - M^2 + Q^2)/(2M) for nucleon mass M [GeV].
+double energy_transfer(double w2, double q2, double M);
+/// Fermi momentum kf and separation energy Es [GeV] of nucleus A (the IF chain of
+/// F1F2IN09 and F1F2QE09; A = 2 only in F1F2QE09).  Zero for A = 1.
+void fermi_parameters(int A, double& kf, double& Es);
+}  // namespace cb09
 
 }  // namespace rcslacpol::models

@@ -13,11 +13,13 @@ lengths for a vertex and the direction of the scattered electron, by following t
 through every material: target cell walls, target material (with its packing fraction),
 cryostat windows and shields, then exit windows, helium bags and air up to the detectors.
 The existing models are the classes \code{RadiatorE143}, \code{RadiatorE155} and
-\code{RadiatorEG1} of \file{target/radiators.py}; they keep every dimension and material
-constant as a named local variable at the top of \code{radiation\_lengths()}, which is the
-place a user edits to update a target description. Follow the same style: one named
-constant per dimension, its unit in the name or the comment, the radiation length of each
-material with its source. Note the order of the returned pair, \code{(t\_after,
+\code{RadiatorEG1} of \file{target/radiators.py}; every dimension and material constant is
+a named attribute, with its Fortran name, of the namespace classes at the top of that file:
+\code{materials} for the values common to the three experiments, \code{e143}, \code{e155},
+\code{eg1} for the rest (section~\ref{sec:constants}). That is the place a user edits to
+update a target description. Follow the same style: a namespace for the new target, one
+named constant per dimension, its unit in the name or the comment, the radiation length of
+each material with its source. Note the order of the returned pair, \code{(t\_after,
 t\_before)}, inherited from the argument order of the Fortran.
 
 \paragraph{2. The target integration} A subclass of \code{TargetIntegration}

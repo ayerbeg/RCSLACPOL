@@ -59,6 +59,22 @@
 
 namespace rcslacpol::rc {
 
+/// Constants of sigmarNEW.f (internal radiative correction) [Fortran value in brackets].
+namespace internal {
+inline constexpr double MX2_edge = 1.0e-8;  ///< [1.D-8] the M_X^2 integrals stop this far below W^2 [GeV^2]
+/// Hadronic vacuum polarization (H. Burkhardt, TASSO note 192):
+/// delta_vac^had = -2 (A + B ln(1 + C Q^2)) / (alpha/pi), one parameter set per Q^2 range.
+struct HadronicVacuumPolarization {
+  double a, b, c;
+};
+inline constexpr double hadronic_vp_Q2_limit[2] = {1.0, 64.0};  ///< range boundaries [GeV^2]
+inline constexpr HadronicVacuumPolarization hadronic_vp[3] = {
+    {-1.345e-9, -2.302e-3, 4.091},       ///< Q^2 < 1 GeV^2 (C is a REAL*4 literal in the Fortran; double here)
+    {-1.512e-3, -2.822e-3, 1.218},       ///< 1 <= Q^2 < 64 GeV^2 (C as above)
+    {-1.1344e-3, -3.0680e-3, 9.9992e-1}  ///< Q^2 >= 64 GeV^2
+};
+}  // namespace internal
+
 /// Kinematics and invariants fixed for one point (Fortran /RADVARFIX2/, /RADVARFIX3/).
 /// Filled by the driver (beam, target, polarizations, x_cut) and by set_kinematics().
 struct PointKinematics {
@@ -246,6 +262,17 @@ class InternalRC {
   };
   LastValue memo_inelastic_MX2_unpol_, memo_inelastic_MX2_pol_, memo_inelastic_t_unpol_, memo_inelastic_t_pol_,
       memo_peaking_unpol_, memo_peaking_pol_, memo_elastic_t_unpol_, memo_elastic_t_pol_;
+  // Shared bodies of the unpolarized/polarized integrand pairs above (SRFA/SRFP, RFA/RFP,
+  // RNA/RNP are copies of each other in the Fortran); each pair keeps its own memo.
+  double inelastic_MX2_integrand(double MX2_value, LastValue& memo, bool polarized);
+  double inelastic_t_integrand(double t_value, LastValue& memo, bool polarized);
+  double elastic_t_integrand(double t_value, LastValue& memo, bool polarized);
+  /// Limits of t allowed at M_X^2 = @p MX2 for the current point.
+  void t_limits(double MX2, double& t_min, double& t_max) const;
+  /// sig_unpol, sig_pol = integrals of @p f_unpol, @p f_pol over [lo, hi] (each only if its
+  /// flag do_unpolarized / do_polarized is on, nothing if lo >= hi).
+  template <class FUnpol, class FPol>
+  void integrate_unpol_pol(FUnpol&& f_unpol, FPol&& f_pol, double lo, double hi, double& sig_unpol, double& sig_pol);
   int tail_type_ = 0;  ///< [/TAIL/ ITL] tail being integrated by elastic_tail()
   // SAVEd locals of the Fortran whose old values can be used again (kept for fidelity)
   struct {

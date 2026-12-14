@@ -29,6 +29,11 @@
 
 namespace rcslacpol::rc {
 
+/// Constants of eloss_prob.f.
+namespace eloss {
+inline constexpr double brems_alpha = 7.2973515e-3;  ///< [ALPHA] local fine-structure constant of BREMS (not constants::alpha)
+}  // namespace eloss
+
 /// Z-dependent constants of the bremsstrahlung spectrum, left behind by
 /// bremsstrahlung_spectrum() for the caller (Fortran COMMON /B_ELOSS/ FZ, BZ).
 struct BremsstrahlungConstants {
@@ -57,6 +62,17 @@ double bremsstrahlung_spectrum(double y, double Z, double& F_Z, double& b);
  */
 double bremsstrahlung_probability(double E_before, double E_after, double thickness, double Z,
                                   BremsstrahlungConstants& constants);
+
+/**
+ * Analytic integral over 0 < y < 1 of y^(bt) phi(y) bt/y without the 1/Gamma(1+bt)
+ * factor, with phi = bremsstrahlung_spectrum():
+ *     N = 1 - bt/(1+bt) + 3 bt/(4 (2+bt)) + F(Z) (1 - bt/(1+bt)).
+ * Divides the energy-loss densities so that they integrate to 1 (BREMSSTRAHLUNG of
+ * eloss_prob.f, NORMCOR of the EXTERNI*NEW integrands of externnew.f).
+ */
+inline double bremsstrahlung_normalization(double bt, double F_Z) {
+  return (1.0 - bt / (1.0 + bt) + 3.0 * bt / (4.0 * (2.0 + bt)) + F_Z * (1.0 - bt / (1.0 + bt)));
+}
 
 /// Fortran ELOSS_PROB: I(E0, E, t) = I_b (the ionisation term was never implemented and
 /// @p include_ionization is ignored, as in the original).
