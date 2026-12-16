@@ -1,0 +1,11 @@
+ WARNING: End of file reading /home/dwupton/clas12/RadCorr/RCSLACPOL/cpp/data/disa1n_fit_param.dat (the DIS A1 fit needs 7 parameters).
+ WARNING: neutron DIS A1 fit unavailable (defect B21); it does not enter proton (NH3) results.
+ --- RCSLACPOL: input e143_nh3.toml (TOML run file) ---
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    9.700    4.500   0.0143   0.1794    1.92939    1.09042  0.57382   0.010008     0.80   (1/6)
+     2    9.700    4.500   0.0339   0.2990    0.78639    0.45301  0.80541   0.008231     0.58   (2/6)
+     3    9.700    4.500   0.0826   0.4186    0.29372    0.10298  0.89043   0.006654     0.38   (3/6)
+     4    9.700    7.000   0.0345   0.4338    1.10272    0.68100  0.73684   0.013353     0.66   (4/6)
+     5    9.700    7.000   0.0820   0.7230    0.40590    0.28437  0.91425   0.007019     0.47   (5/6)
+     6    9.700    7.000   0.1998   1.0122    0.02323   -0.06009  0.96019   0.007258     0.30   (6/6)
+ --- done: 6 points in 3.2 s; files: custom_A1_out/results.txt custom_A1_out/results.csv custom_A1_out/run_info.toml

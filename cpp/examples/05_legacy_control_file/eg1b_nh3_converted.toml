@@ -1,0 +1,62 @@
+# Converted from the legacy control file eg1b_nh3.ctl by rcslacpol_cpp --convert
+# WARNING: IFFMOD=20 has no effect (overwritten by 22/21, B04)
+# The kinematics file keeps its legacy fixed-column format (format = "legacy").
+
+[run]
+title = ""
+output_dir = "."
+output_formats = ["legacy"]
+data_dir = ""
+overwrite = false
+legacy_out_file = "test.out"
+legacy_top_file = "test.top"
+plot_x_axis = "auto"
+
+[target]
+material = "NH3"
+polarization = "longitudinal"
+spin_polar_deg = 0.0
+spin_azimuth_deg = 0.0
+fermi_momentum_GeV = 0.0
+
+[geometry]
+model = "EG1b"
+vertex_sampling = "center"
+t_before_X0 = 0.0
+t_after_X0 = 0.0
+radiator_Z = 7.0
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+external_code = "externnew"
+multi_soft_photons = false
+beam_depolarization = true
+x_cut = 0.99
+
+[models]
+unpolarized = "CB09"
+unpolarized_variation = "nominal"
+suppress_resonances = false
+resonance_asymmetry = "nominal"
+dis_A1 = "sek_me"
+dis_A1_variation = "nominal"
+g2 = "wandzura_wilczek"
+quasielastic_suppression = "tsai"
+
+[systematics]
+radiator_scale = 1.0
+external_soft_cut_GeV = 0.01
+external_Z = 0.0
+
+[numerics]
+integration_tolerance = 0.0001
+ode_first_step = 0.01
+ode_min_step = 1e-30
+
+[fixes]
+enable = []
+
+[kinematics]
+file = "kine.dat"
+format = "legacy"

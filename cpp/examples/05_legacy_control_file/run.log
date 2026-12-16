@@ -1,0 +1,8 @@
+ --- RCSLACPOL: input eg1b_nh3_converted.toml (TOML run file) ---
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    1.700   25.281   0.5531   0.4214    2.13187   11.32796  0.20388  -0.194153     0.04   (1/5)
+     2    1.700   27.563   0.3693   0.4214    0.06099   -0.38900  0.87850  -0.032434     0.05   (2/5)
+     3    1.700   31.094   0.2684   0.4216    0.22616    0.08630  0.84231   0.019984     0.07   (3/5)
+     4    1.700   37.301   0.2053   0.4214    0.30927    0.32148  0.83584  -0.002023     0.09   (4/5)
+     5    1.700   52.042   0.1630   0.4214    0.55957    0.97666  0.73598  -0.039500     0.11   (5/5)
+ --- done: 5 points in 0.4 s; files: legacy_out/results.txt legacy_out/test.out legacy_out/test.top legacy_out/run_info.toml

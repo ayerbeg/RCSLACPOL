@@ -1,0 +1,42 @@
+ --- RCSLACPOL: input rgc_nd3_resonance_smoke.toml (TOML run file) ---
+RG-C target ND3 (cold):
+  bath L = 5.74866 cm, cell 4.90500 cm, bead column 0.42383 - 5.32483 cm
+  PF (bath) = 0.5500 -> bead fraction in the cell f = 0.64513
+  raster 0.600 cm -> mean wall distance R_eff = 0.95270 cm (R = 1.000 cm)
+  vz window [-9.00, 1.00] cm, sigma_vz = 0.400 cm, bath center at vz = -4.000 cm
+  layers: z0 [cm]   z1 [cm]   X0/cm      b X0/cm    label
+      0.00000   0.00300   0.112411   0.153633  bath window (Al)
+      0.00300   0.42183   0.001537   0.002090  LHe (bath)
+      0.42183   0.42383   0.112411   0.153633  cell window (Al)
+      0.42383   0.66888   0.014063   0.019173  ND3 beads + LHe [0]
+      0.66888   0.91393   0.014063   0.019173  ND3 beads + LHe [1]
+      0.91393   1.15898   0.014063   0.019173  ND3 beads + LHe [2]
+      1.15898   1.40403   0.014063   0.019173  ND3 beads + LHe [3]
+      1.40403   1.64908   0.014063   0.019173  ND3 beads + LHe [4]
+      1.64908   1.89413   0.014063   0.019173  ND3 beads + LHe [5]
+      1.89413   2.13918   0.014063   0.019173  ND3 beads + LHe [6]
+      2.13918   2.38423   0.014063   0.019173  ND3 beads + LHe [7]
+      2.38423   2.62928   0.014063   0.019173  ND3 beads + LHe [8]
+      2.62928   2.87433   0.014063   0.019173  ND3 beads + LHe [9]
+      2.87433   3.11938   0.014063   0.019173  ND3 beads + LHe [10]
+      3.11938   3.36443   0.014063   0.019173  ND3 beads + LHe [11]
+      3.36443   3.60948   0.014063   0.019173  ND3 beads + LHe [12]
+      3.60948   3.85453   0.014063   0.019173  ND3 beads + LHe [13]
+      3.85453   4.09958   0.014063   0.019173  ND3 beads + LHe [14]
+      4.09958   4.34463   0.014063   0.019173  ND3 beads + LHe [15]
+      4.34463   4.58968   0.014063   0.019173  ND3 beads + LHe [16]
+      4.58968   4.83473   0.014063   0.019173  ND3 beads + LHe [17]
+      4.83473   5.07978   0.014063   0.019173  ND3 beads + LHe [18]
+      5.07978   5.32483   0.014063   0.019173  ND3 beads + LHe [19]
+      5.32483   5.32683   0.112411   0.153633  cell window (Al)
+      5.32683   5.74566   0.001537   0.002090  LHe (bath)
+      5.74566   5.74866   0.112411   0.153633  bath window (Al)
+  whole bath: t = 0.071334 X0, sum b t = 0.097253 (outside: before 0.00000, after 0.00000 X0, side wall 0.000635 X0)
+  vertex nodes: 60 in the bead column, sum of weights 4.764171e-01 mol/cm^2 (areal 4.764171e-01 mol/cm^2)
+  period summer22: vertex sampling center (1 node), raster sampling mean_wall_distance (1 transverse node),
+  radiator_b per_material (t = sum b_i t_i / b(Z_eff))
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1   10.559    8.000   0.6985   1.8761   -0.37073   -0.50233  0.99660   0.004572    18.60   (1/3)
+     2   10.559    8.000   0.5707   1.8208   -0.34026   -0.41531  0.99898   0.008725    12.26   (2/3)
+     3   10.559    8.000   0.4665   1.7576   -0.28045   -0.28690  0.99912   0.000601    14.25   (3/3)
+ --- done: 3 points in 45.1 s; files: rgc_nd3_smoke_out/results.txt rgc_nd3_smoke_out/results.csv rgc_nd3_smoke_out/run_info.toml

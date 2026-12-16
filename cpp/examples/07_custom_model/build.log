@@ -1,0 +1,51 @@
+-- The CXX compiler identification is GNU 11.5.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- ROOT 6.38.04 found: building the ROOT output
+-- Configuring done (1.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/dwupton/clas12/RadCorr/RCSLACPOL/cpp/examples/07_custom_model/build
+[  2%] Building CXX object rcslacpol/CMakeFiles/compare_results.dir/tests/tools/compare_results.cpp.o
+[  5%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/models/allm07.cpp.o
+[ 11%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/models/christy_bosted09.cpp.o
+[ 11%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/models/form_factors.cpp.o
+[ 22%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/models/sf2012_deuteron.cpp.o
+[ 22%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/models/r1998.cpp.o
+[ 22%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/models/sf2012.cpp.o
+[ 22%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/rc/eloss.cpp.o
+[ 25%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/rc/external_rc.cpp.o
+[ 28%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/rc/internal_rc.cpp.o
+[ 31%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/target/radiator_e143.cpp.o
+[ 34%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/target/radiator_e155.cpp.o
+[ 37%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/target/radiator_eg1.cpp.o
+[ 40%] Linking CXX executable compare_results
+[ 42%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/target/target_integration.cpp.o
+[ 45%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/target/radiator_rgc.cpp.o
+[ 45%] Built target compare_results
+[ 48%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/target/target_rgc.cpp.o
+[ 51%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/io/fortran_format.cpp.o
+[ 54%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/io/list_directed.cpp.o
+[ 57%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/io/run_config.cpp.o
+[ 60%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/io/run_file.cpp.o
+[ 62%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/io/legacy_control_file.cpp.o
+[ 65%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/io/kinematics.cpp.o
+[ 68%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/io/writers.cpp.o
+[ 71%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/driver/engine.cpp.o
+[ 74%] Building CXX object rcslacpol/CMakeFiles/rcslacpol.dir/src/driver/program.cpp.o
+[ 77%] Linking CXX static library librcslacpol.a
+[ 77%] Built target rcslacpol
+[ 80%] Building CXX object rcslacpol/CMakeFiles/rcslacpol_root.dir/src/io/root_writer.cpp.o
+[ 82%] Building CXX object rcslacpol/CMakeFiles/test_rgc_radiator.dir/tests/rgc/test_rgc_radiator.cpp.o
+[ 85%] Linking CXX executable test_rgc_radiator
+[ 85%] Built target test_rgc_radiator
+[ 88%] Linking CXX static library librcslacpol_root.a
+[ 88%] Built target rcslacpol_root
+[ 91%] Building CXX object CMakeFiles/rcslacpol_myA1.dir/custom_A1_model.cpp.o
+[ 94%] Building CXX object rcslacpol/CMakeFiles/rcslacpol_cpp.dir/main.cpp.o
+[ 97%] Linking CXX executable rcslacpol_cpp
+[100%] Linking CXX executable rcslacpol_myA1
+[100%] Built target rcslacpol_cpp
+[100%] Built target rcslacpol_myA1

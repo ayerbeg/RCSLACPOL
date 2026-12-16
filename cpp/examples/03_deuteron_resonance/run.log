@@ -1,0 +1,6 @@
+ --- RCSLACPOL: input nd3_resonance.toml (TOML run file) ---
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1    2.300   20.000   0.4286   0.4744   -0.18528   -0.24234  0.99848  -0.007236    10.65   (1/3)
+     2    2.300   20.000   0.2063   0.3717    0.02891   -0.20916  0.99749   0.016356    20.27   (2/3)
+     3    2.300   20.000   0.1288   0.2970    0.13178    0.10320  0.99278   0.000420    22.56   (3/3)
+ --- done: 3 points in 53.5 s; files: nd3_out/results.txt nd3_out/results.csv nd3_out/run_info.toml

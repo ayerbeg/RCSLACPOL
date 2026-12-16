@@ -1,0 +1,47 @@
+ WARNING: End of file reading /home/dwupton/clas12/RadCorr/RCSLACPOL/cpp/data/disa1n_fit_param.dat (the DIS A1 fit needs 7 parameters).
+ WARNING: neutron DIS A1 fit unavailable (defect B21); it does not enter proton (NH3) results.
+ --- RCSLACPOL: input rgc_nh3_summer22.toml (TOML run file) ---
+RG-C target NH3 (cold):
+  bath L = 5.74866 cm, cell 4.90500 cm, bead column 0.42383 - 5.32483 cm
+  PF (bath) = 0.5500 -> bead fraction in the cell f = 0.64513
+  raster 0.600 cm -> mean wall distance R_eff = 0.95270 cm (R = 1.000 cm)
+  vz window [-9.00, 1.00] cm, sigma_vz = 0.400 cm, bath center at vz = -4.000 cm
+  layers: z0 [cm]   z1 [cm]   X0/cm      b X0/cm    label
+      0.00000   0.00300   0.112411   0.153633  bath window (Al)
+      0.00300   0.42183   0.001537   0.002090  LHe (bath)
+      0.42183   0.42383   0.112411   0.153633  cell window (Al)
+      0.42383   0.66888   0.014231   0.019409  NH3 beads + LHe [0]
+      0.66888   0.91393   0.014231   0.019409  NH3 beads + LHe [1]
+      0.91393   1.15898   0.014231   0.019409  NH3 beads + LHe [2]
+      1.15898   1.40403   0.014231   0.019409  NH3 beads + LHe [3]
+      1.40403   1.64908   0.014231   0.019409  NH3 beads + LHe [4]
+      1.64908   1.89413   0.014231   0.019409  NH3 beads + LHe [5]
+      1.89413   2.13918   0.014231   0.019409  NH3 beads + LHe [6]
+      2.13918   2.38423   0.014231   0.019409  NH3 beads + LHe [7]
+      2.38423   2.62928   0.014231   0.019409  NH3 beads + LHe [8]
+      2.62928   2.87433   0.014231   0.019409  NH3 beads + LHe [9]
+      2.87433   3.11938   0.014231   0.019409  NH3 beads + LHe [10]
+      3.11938   3.36443   0.014231   0.019409  NH3 beads + LHe [11]
+      3.36443   3.60948   0.014231   0.019409  NH3 beads + LHe [12]
+      3.60948   3.85453   0.014231   0.019409  NH3 beads + LHe [13]
+      3.85453   4.09958   0.014231   0.019409  NH3 beads + LHe [14]
+      4.09958   4.34463   0.014231   0.019409  NH3 beads + LHe [15]
+      4.34463   4.58968   0.014231   0.019409  NH3 beads + LHe [16]
+      4.58968   4.83473   0.014231   0.019409  NH3 beads + LHe [17]
+      4.83473   5.07978   0.014231   0.019409  NH3 beads + LHe [18]
+      5.07978   5.32483   0.014231   0.019409  NH3 beads + LHe [19]
+      5.32483   5.32683   0.112411   0.153633  cell window (Al)
+      5.32683   5.74566   0.001537   0.002090  LHe (bath)
+      5.74566   5.74866   0.112411   0.153633  bath window (Al)
+  whole bath: t = 0.072158 X0, sum b t = 0.098410 (outside: before 0.00000, after 0.00000 X0, side wall 0.000635 X0)
+  vertex nodes: 60 in the bead column, sum of weights 4.828692e-01 mol/cm^2 (areal 4.828692e-01 mol/cm^2)
+  period summer22: vertex sampling layers (60 nodes), raster sampling mean_wall_distance (1 transverse node),
+  radiator_b per_material (t = sum b_i t_i / b(Z_eff))
+ point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
+     1   10.559   10.000   0.2000   1.8265    0.12747    0.10637  0.97164   0.002576    19.41   (1/6)
+     2   10.559   10.000   0.4000   2.3734   -0.14968   -0.18644  0.98291   0.006891    10.82   (2/6)
+     3   10.559   10.000   0.6000   2.6365   -0.28657   -0.30751  0.96615   0.004727     5.21   (3/6)
+     4   10.559   25.000   0.2000   3.3311    0.73186    0.56703  0.85673   0.026542    30.81   (4/6)
+     5   10.559   25.000   0.4000   5.7461    0.07932    0.07339  0.97820   0.002393    26.26   (5/6)
+     6   10.559   25.000   0.6000   7.5773   -0.12393   -0.12288  0.99101  -0.000627    16.19   (6/6)
+ --- done: 6 points in 108.7 s; files: rgc_nh3_summer22_out/results.txt rgc_nh3_summer22_out/results.csv rgc_nh3_summer22_out/run_info.toml

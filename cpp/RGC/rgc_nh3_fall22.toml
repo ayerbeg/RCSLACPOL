@@ -1,0 +1,33 @@
+# RG-C NH3, nominal DIS bins, period fall22 -- full calculation in rcslacpol_cpp.
+# Geometry "RGC" (RG-C extension, Phase 1): layered bath, Gauss-Legendre vertex nodes in the bead
+# column weighted by n_H dz a(vz), per-material b, side-wall exit at R_eff; t_after follows each
+# bin's angle inside the code.
+# Run from this directory:   rcslacpol_cpp rgc_nh3_fall22.toml --force
+# Quick look (one vertex):   rcslacpol_cpp rgc_nh3_fall22.toml --force --set geometry.vertex_sampling=center --set run.output_dir=out_fall22_center
+# Plots:                     python3 plot_rgc_rcslacpol.py
+
+[run]
+title          = "RG-C NH3 fall22, nominal DIS bins, PF 0.55"
+output_dir     = "out_fall22"
+output_formats = ["table", "csv"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model            = "RGC"
+vertex_sampling  = "layers"
+period           = "fall22"
+packing_fraction = 0.55
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+x_cut    = 0.99
+
+[models]
+g2 = "wandzura_wilczek"
+
+[kinematics]
+file = "rgc_bins_fall22.dat"

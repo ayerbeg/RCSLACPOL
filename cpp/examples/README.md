@@ -22,6 +22,15 @@ The model tables are found automatically (see `data/README.md`).
 
 Run times are for one core of a 2020s desktop.
 
+To run every example and make diagnostic plots for each (`plot_results.py`; needs Python 3 with
+numpy, pandas and matplotlib):
+
+    bash run_examples.sh              # or e.g.: bash run_examples.sh 01 02 08
+    python3 plot_results.py 02_proton_dis/e143_out          # plots of any run
+    python3 plot_results.py runA_out runB_out --labels A B  # runs overlaid, B - A differences
+
+The plots go to `<output_dir>/plots/diagnostics.pdf` (and one PNG per page).
+
 ## What the examples print
 
 Every run prints one line per kinematic point:
