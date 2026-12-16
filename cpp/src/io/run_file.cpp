@@ -113,6 +113,21 @@ std::string get_bool(const toml::node& n, bool& out) {
   return "expected true or false";
 }
 
+std::string get_int(const toml::node& n, int& out) {
+  if (const auto* i = n.as_integer()) {
+    out = static_cast<int>(i->get());
+    return "";
+  }
+  if (const auto* f = n.as_floating_point()) {  // 3.0 is accepted as 3
+    const double v = f->get();
+    if (v == std::floor(v) && std::fabs(v) < 1.0e9) {
+      out = static_cast<int>(v);
+      return "";
+    }
+  }
+  return "expected an integer";
+}
+
 std::string get_string_list(const toml::node& n, std::vector<std::string>& out) {
   const auto* a = n.as_array();
   if (!a) return "expected a list of strings, e.g. [\"a\", \"b\"]";
@@ -196,6 +211,14 @@ Option opt_double(std::string sec, std::string key, std::string help, std::strin
   Option o{std::move(sec), std::move(key), std::move(help), "", std::move(legacy), active, nullptr, nullptr};
   o.get = [acc](const RunConfig& c) { return fmt_double(acc(c)); };
   o.set = [acc](RunConfig& c, const toml::node& n) { return get_double(n, acc(c)); };
+  return o;
+}
+
+template <class Acc>
+Option opt_int(std::string sec, std::string key, std::string help, std::string legacy, bool active, Acc acc) {
+  Option o{std::move(sec), std::move(key), std::move(help), "", std::move(legacy), active, nullptr, nullptr};
+  o.get = [acc](const RunConfig& c) { return std::to_string(acc(c)); };
+  o.set = [acc](RunConfig& c, const toml::node& n) { return get_int(n, acc(c)); };
   return o;
 }
 
@@ -290,17 +313,20 @@ const std::vector<Option>& options() {
     t.push_back(opt_enum<Geometry>(
         "geometry", "model",
         "target + spectrometer material model giving the radiator thicknesses t_b, t_a;\n"
-        "fixed = use t_before_X0, t_after_X0 below; none = no calculation at all (B43)",
+        "fixed = use t_before_X0, t_after_X0 below; none = no calculation at all (B43);\n"
+        "RGC = CLAS12 RG-C NH3/ND3 target (RG-C extension, C++ only: keys period ... radiator_b below)",
         "EXPERIMENT", true,
         {Geometry::E80, Geometry::E130, Geometry::E142, Geometry::E143, Geometry::E154, Geometry::E155,
-         Geometry::EG1a, Geometry::EG1b, Geometry::Fixed, Geometry::None},
+         Geometry::EG1a, Geometry::EG1b, Geometry::Fixed, Geometry::None, Geometry::RGC},
         [](auto& c) -> auto& { return c.geometry.model; }));
     t.push_back(opt_enum<VertexSampling>(
         "geometry", "vertex_sampling",
         "E143, E155, EG1a, EG1b: vertex at the target centre, 10 steps along z, raster disc,\n"
-        "or z steps x raster (the radiated cross sections are averaged over the vertices)",
+        "or z steps x raster (the radiated cross sections are averaged over the vertices);\n"
+        "RGC: center (one vertex) or layers (Gauss-Legendre nodes per vertex slice, weighted)",
         "EXPERIMENT(6:6)", true,
-        {VertexSampling::Center, VertexSampling::ZScan, VertexSampling::Raster, VertexSampling::ZScanRaster},
+        {VertexSampling::Center, VertexSampling::ZScan, VertexSampling::Raster, VertexSampling::ZScanRaster,
+         VertexSampling::Layers},
         [](auto& c) -> auto& { return c.geometry.vertex_sampling; }));
     t.push_back(opt_double("geometry", "t_before_X0", "model 'fixed': radiator before the vertex [radiation lengths]",
                            "", false, [](auto& c) -> auto& { return c.geometry.t_before_X0; }));
@@ -308,6 +334,80 @@ const std::vector<Option>& options() {
                            "", false, [](auto& c) -> auto& { return c.geometry.t_after_X0; }));
     t.push_back(opt_double("geometry", "radiator_Z", "model 'fixed': Z of the radiator used in the external RC", "",
                            false, [](auto& c) -> auto& { return c.geometry.radiator_Z; }));
+    // geometry RGC (include/rcslacpol/target/radiator_rgc.hpp): written to run_info.toml only for
+    // RGC runs, so that the records of the legacy geometries are unchanged
+    {
+      auto rgc_only = [](Option o) {
+        o.present = [](const RunConfig& c) { return c.geometry.model == Geometry::RGC; };
+        return o;
+      };
+      Option period = opt_string("geometry", "period",
+                                 "model 'RGC': run period (vz window of the DIS analysis, raster radius, bath\n"
+                                 "position in vz)",
+                                 "", false, [](auto& c) -> auto& { return c.geometry.period; });
+      period.allowed = "summer22 | fall22 | spring23";
+      t.push_back(rgc_only(period));
+      t.push_back(rgc_only(opt_double("geometry", "packing_fraction",
+                                      "model 'RGC': bath packing fraction PF of the DF note (l_A = PF L); required",
+                                      "", false, [](auto& c) -> auto& { return c.geometry.packing_fraction; })));
+      t.push_back(rgc_only(opt_bool("geometry", "shrink", "model 'RGC': cold (contracted) bath and cell lengths", "",
+                                    false, [](auto& c) -> auto& { return c.geometry.shrink; })));
+      t.push_back(rgc_only(opt_enum<RasterSampling>(
+          "geometry", "raster_sampling",
+          "model 'RGC': exit through the side wall for the mean distance R_eff of a uniform raster\n"
+          "disk to the wall (as the Python chain), or for raster points x electron azimuths",
+          "", false, {RasterSampling::MeanWallDistance, RasterSampling::UniformDisk},
+          [](auto& c) -> auto& { return c.geometry.raster_sampling; })));
+      t.push_back(rgc_only(opt_double("geometry", "raster_radius_cm",
+                                      "model 'RGC': raster radius [cm]; < 0 = the period's (0.60 FTon, 0.85 FTout)", "",
+                                      false, [](auto& c) -> auto& { return c.geometry.raster_radius_cm; })));
+      {
+        Option o{"geometry", "vz_window_cm",
+                 "model 'RGC': window [vz_min, vz_max] of the reconstructed vertex [cm] for the\n"
+                 "acceptance a(vz); [] = the period's DIS window",
+                 "", "", false, nullptr, nullptr};
+        o.get = [](const RunConfig& c) { return fmt_double_list(c.geometry.vz_window_cm); };
+        o.set = [](RunConfig& c, const toml::node& n) -> std::string {
+          const auto* a = n.as_array();
+          if (!a) return "expected [vz_min, vz_max] or []";
+          std::vector<double> v;
+          for (const auto& el : *a) {
+            double x = 0.0;
+            if (!get_double(el, x).empty()) return "expected numbers [vz_min, vz_max]";
+            v.push_back(x);
+          }
+          if (!v.empty() && v.size() != 2) return "expected two numbers [vz_min, vz_max]";
+          c.geometry.vz_window_cm = v;
+          return "";
+        };
+        t.push_back(rgc_only(o));
+      }
+      t.push_back(rgc_only(opt_double("geometry", "vz_resolution_cm",
+                                      "model 'RGC': vertex resolution sigma_vz [cm] of a(vz); 0 = sharp window", "",
+                                      false, [](auto& c) -> auto& { return c.geometry.vz_resolution_cm; })));
+      t.push_back(rgc_only(opt_double("geometry", "slice_cm",
+                                      "model 'RGC', vertex_sampling 'layers': the bead column is split into vertex\n"
+                                      "slices of about this length [cm]",
+                                      "", false, [](auto& c) -> auto& { return c.geometry.slice_cm; })));
+      t.push_back(rgc_only(opt_int("geometry", "nodes_per_slice",
+                                   "model 'RGC', vertex_sampling 'layers': Gauss-Legendre vertex nodes per slice", "",
+                                   false, [](auto& c) -> auto& { return c.geometry.nodes_per_slice; })));
+      t.push_back(rgc_only(opt_double("geometry", "side_wall_X0",
+                                      "model 'RGC': side wall of the bath [radiation lengths] (placeholder: 0.2 mm PEEK)",
+                                      "", false, [](auto& c) -> auto& { return c.geometry.side_wall_X0; })));
+      t.push_back(rgc_only(opt_double("geometry", "extra_before_X0",
+                                      "model 'RGC': material outside the bath, before the vertex [radiation lengths]",
+                                      "", false, [](auto& c) -> auto& { return c.geometry.extra_before_X0; })));
+      t.push_back(rgc_only(opt_double("geometry", "extra_after_X0",
+                                      "model 'RGC': material outside the bath up to the tracking [radiation lengths]",
+                                      "", false, [](auto& c) -> auto& { return c.geometry.extra_after_X0; })));
+      t.push_back(rgc_only(opt_enum<RadiatorB>(
+          "geometry", "radiator_b",
+          "model 'RGC': thickness given to the external RC (one effective Z):\n"
+          "per_material = sum b_i t_i / b(Z_eff) (DF note Eq. 14, the Python chain), z_eff = sum t_i",
+          "", false, {RadiatorB::PerMaterial, RadiatorB::ZEff},
+          [](auto& c) -> auto& { return c.geometry.radiator_b; })));
+    }
     // ---- [radiative_correction] ----
     t.push_back(opt_enum<InternalMethod>(
         "radiative_correction", "internal",
@@ -395,7 +495,8 @@ const std::vector<Option>& options() {
       Option o{"fixes", "enable",
                "corrections of defects of the original code to switch on (defect ids of the Translation guide:\n"
                "B02 B03 B18 B22 B23 B25 B26 B28 B32 B33 B38, or \"all\"); [] = original behaviour.\n"
-               "On the command line: --fix=ID",
+               "RG-C extension (C++ only, not included in \"all\"): B55 = elastic limits of the external RC\n"
+               "with the target nucleus mass.  On the command line: --fix=ID",
                "", "", false, nullptr, nullptr};
       o.get = [](const RunConfig& c) { return fmt_string_list(c.fixes); };
       o.set = [](RunConfig& c, const toml::node& n) { return get_string_list(n, c.fixes); };

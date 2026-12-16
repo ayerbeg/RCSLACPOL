@@ -24,6 +24,8 @@
 #include <string>
 #include <vector>
 
+#include "rcslacpol/target/radiator_rgc.hpp"  // RG-C constants: defaults of the RGC geometry keys
+
 namespace rcslacpol::config {
 
 /// Polarized target material (legacy TARG).
@@ -33,10 +35,17 @@ enum class Polarization { Longitudinal, Transverse, Arbitrary };
 /// Target/spectrometer geometry used to compute the radiator thicknesses t_b, t_a
 /// (legacy EXPERIMENT, first characters).  Fixed: user-given t_b, t_a.  None: no
 /// external RC and, as in the Fortran, no calculation at all (defect B43).
-enum class Geometry { E80, E130, E142, E143, E154, E155, EG1a, EG1b, Fixed, None };
+/// RGC: CLAS12 RG-C NH3/ND3 target (RG-C extension of the C++ translation; no Fortran
+/// counterpart, not in the Python translation).
+enum class Geometry { E80, E130, E142, E143, E154, E155, EG1a, EG1b, Fixed, None, RGC };
 /// How the scattering vertex is sampled inside the target (legacy EXPERIMENT(6:6) = TMOD),
-/// only for E143, E155, EG1a, EG1b.
-enum class VertexSampling { Center = 1, ZScan = 2, Raster = 3, ZScanRaster = 4 };
+/// for E143, E155, EG1a, EG1b; RGC: Center or Layers (Gauss-Legendre nodes per vertex slice).
+enum class VertexSampling { Center = 1, ZScan = 2, Raster = 3, ZScanRaster = 4, Layers = 5 };
+/// RGC: transverse sampling of the exit path (mean wall distance R_eff, or raster points and
+/// electron azimuths of a uniform raster disk).
+enum class RasterSampling { MeanWallDistance, UniformDisk };
+/// RGC: thickness passed to the external RC (one effective Z): sum b_i t_i / b(Z_eff), or sum t_i.
+enum class RadiatorB { PerMaterial, ZEff };
 /// Internal RC: Kukhto-Shumeiko exact formula (KS83 Eq. 14) or peaking approximation (Eq. 27).
 enum class InternalMethod { Peaking, Exact };
 /// External RC: peaking approximation or full integration over the energy-loss spectra.
@@ -91,6 +100,21 @@ struct GeometrySettings {
   double t_before_X0 = 0.0;  ///< fixed geometry: radiator before the vertex [rad. lengths]
   double t_after_X0 = 0.0;   ///< fixed geometry: radiator after the vertex [rad. lengths]
   double radiator_Z = 7.0;   ///< fixed geometry: Z used in the external RC
+
+  // --- geometry RGC (include/rcslacpol/target/radiator_rgc.hpp; defaults = RGC_Targets.py) ---
+  std::string period = "summer22";  ///< run period: vz window, raster, bath position in vz
+  double packing_fraction = 0.0;    ///< bath packing fraction PF of the DF note (required)
+  bool shrink = true;               ///< cold (contracted) bath and cell lengths
+  RasterSampling raster_sampling = RasterSampling::MeanWallDistance;
+  double raster_radius_cm = -1.0;   ///< < 0: the period's raster radius
+  std::vector<double> vz_window_cm; ///< [vz_min, vz_max] of the reconstructed vertex; [] = the period's
+  double vz_resolution_cm = target::rgc::vz_resolution;  ///< sigma_vz; 0 = sharp window
+  double slice_cm = target::rgc::slice_length;           ///< vertex slices of the bead column
+  int nodes_per_slice = target::rgc::nodes_per_slice;    ///< Gauss-Legendre nodes per slice
+  double side_wall_X0 = target::rgc::side_wall_X0;       ///< side wall of the bath [rad. lengths]
+  double extra_before_X0 = target::rgc::extra_before_X0; ///< outside the bath, before [rad. lengths]
+  double extra_after_X0 = target::rgc::extra_after_X0;   ///< outside the bath, after [rad. lengths]
+  RadiatorB radiator_b = RadiatorB::PerMaterial;
 };
 
 struct RcSettings {
@@ -175,6 +199,8 @@ const char* to_string(TargetMaterial);
 const char* to_string(Polarization);
 const char* to_string(Geometry);
 const char* to_string(VertexSampling);
+const char* to_string(RasterSampling);
+const char* to_string(RadiatorB);
 const char* to_string(InternalMethod);
 const char* to_string(ExternalMethod);
 const char* to_string(ExternalCode);
@@ -191,6 +217,8 @@ bool parse(const std::string& name, TargetMaterial&);
 bool parse(const std::string& name, Polarization&);
 bool parse(const std::string& name, Geometry&);
 bool parse(const std::string& name, VertexSampling&);
+bool parse(const std::string& name, RasterSampling&);
+bool parse(const std::string& name, RadiatorB&);
 bool parse(const std::string& name, InternalMethod&);
 bool parse(const std::string& name, ExternalMethod&);
 bool parse(const std::string& name, ExternalCode&);
@@ -214,5 +242,10 @@ std::string legacy_experiment(const GeometrySettings&);
 /// Consistency checks; returns a list of error messages (empty = valid) and appends
 /// warnings (valid but suspicious settings) to `warnings`.
 std::vector<std::string> validate(const RunConfig&, std::vector<std::string>& warnings);
+
+/// Geometry RGC: the target settings of the run (the period's vz window and raster radius unless
+/// given; the bath centered on the period's window).  Throws std::invalid_argument for an
+/// unknown period.
+target::RGCTargetSettings rgc_target_settings(const RunConfig&);
 
 }  // namespace rcslacpol::config

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace rcslacpol::config {
@@ -71,11 +72,15 @@ const Spelling<Geometry> kGeometry[] = {
     {Geometry::E80, "E80"},   {Geometry::E130, "E130"}, {Geometry::E142, "E142"},
     {Geometry::E143, "E143"}, {Geometry::E154, "E154"}, {Geometry::E155, "E155"},
     {Geometry::EG1a, "EG1a"}, {Geometry::EG1b, "EG1b"}, {Geometry::Fixed, "fixed"},
-    {Geometry::None, "none"}};
+    {Geometry::None, "none"}, {Geometry::RGC, "RGC"}};
 const Spelling<VertexSampling> kSampling[] = {{VertexSampling::Center, "center"},
                                               {VertexSampling::ZScan, "z_scan"},
                                               {VertexSampling::Raster, "raster"},
-                                              {VertexSampling::ZScanRaster, "z_scan_raster"}};
+                                              {VertexSampling::ZScanRaster, "z_scan_raster"},
+                                              {VertexSampling::Layers, "layers"}};
+const Spelling<RasterSampling> kRaster[] = {{RasterSampling::MeanWallDistance, "mean_wall_distance"},
+                                            {RasterSampling::UniformDisk, "uniform_disk"}};
+const Spelling<RadiatorB> kRadiatorB[] = {{RadiatorB::PerMaterial, "per_material"}, {RadiatorB::ZEff, "z_eff"}};
 const Spelling<InternalMethod> kInternal[] = {{InternalMethod::Peaking, "peaking"},
                                               {InternalMethod::Exact, "exact"}};
 const Spelling<ExternalMethod> kExternal[] = {{ExternalMethod::Peaking, "peaking"},
@@ -118,6 +123,8 @@ const char* to_string(TargetMaterial v) { return name_of(kMaterial, v); }
 const char* to_string(Polarization v) { return name_of(kPolarization, v); }
 const char* to_string(Geometry v) { return name_of(kGeometry, v); }
 const char* to_string(VertexSampling v) { return name_of(kSampling, v); }
+const char* to_string(RasterSampling v) { return name_of(kRaster, v); }
+const char* to_string(RadiatorB v) { return name_of(kRadiatorB, v); }
 const char* to_string(InternalMethod v) { return name_of(kInternal, v); }
 const char* to_string(ExternalMethod v) { return name_of(kExternal, v); }
 const char* to_string(ExternalCode v) { return name_of(kExtCode, v); }
@@ -133,6 +140,8 @@ bool parse(const std::string& n, TargetMaterial& v) { return lookup(kMaterial, n
 bool parse(const std::string& n, Polarization& v) { return lookup(kPolarization, n, v); }
 bool parse(const std::string& n, Geometry& v) { return lookup(kGeometry, n, v); }
 bool parse(const std::string& n, VertexSampling& v) { return lookup(kSampling, n, v); }
+bool parse(const std::string& n, RasterSampling& v) { return lookup(kRaster, n, v); }
+bool parse(const std::string& n, RadiatorB& v) { return lookup(kRadiatorB, n, v); }
 bool parse(const std::string& n, InternalMethod& v) { return lookup(kInternal, n, v); }
 bool parse(const std::string& n, ExternalMethod& v) { return lookup(kExternal, n, v); }
 bool parse(const std::string& n, ExternalCode& v) { return lookup(kExtCode, n, v); }
@@ -210,10 +219,71 @@ std::string legacy_experiment(const GeometrySettings& g) {
     case Geometry::EG1b: s = std::string("EG1B_") + mode; break;
     case Geometry::Fixed: s = "FIXED"; break;
     case Geometry::None: s = "NONE"; break;
+    case Geometry::RGC: s = std::string("RGC_") + mode; break;  // RG-C extension: no Fortran counterpart
   }
   s.resize(6, ' ');  // CHARACTER*6
   return s;
 }
+
+// ---- geometry RGC ----
+
+target::RGCTargetSettings rgc_target_settings(const RunConfig& c) {
+  const auto& g = c.geometry;
+  const target::rgc::Period* period = target::rgc::find_period(g.period);
+  if (!period)
+    throw std::invalid_argument("geometry.period: unknown RG-C run period '" + g.period +
+                                "' (allowed: summer22, fall22, spring23)");
+  target::RGCTargetSettings s;
+  s.deuterated = c.target.material == TargetMaterial::ND3;
+  s.packing_fraction = g.packing_fraction;
+  s.shrink = g.shrink;
+  s.raster_radius = g.raster_radius_cm >= 0.0 ? g.raster_radius_cm : period->raster_radius;
+  s.side_wall_X0 = g.side_wall_X0;
+  s.extra_before_X0 = g.extra_before_X0;
+  s.extra_after_X0 = g.extra_after_X0;
+  s.slice_length = g.slice_cm;
+  s.nodes_per_slice = g.nodes_per_slice;
+  // the bath is centered on the period's vz window (AuxTarget_RadModel.vz_lab), also when the
+  // acceptance window is changed with vz_window_cm (AuxTarget_RadModel_v2 --vz-cut)
+  s.vz_center = 0.5 * (period->vz_min + period->vz_max);
+  const bool own_window = g.vz_window_cm.size() == 2;
+  s.vz_min = own_window ? g.vz_window_cm[0] : period->vz_min;
+  s.vz_max = own_window ? g.vz_window_cm[1] : period->vz_max;
+  s.vz_resolution = g.vz_resolution_cm;
+  return s;
+}
+
+namespace {
+void validate_rgc(const RunConfig& c, std::vector<std::string>& err, std::vector<std::string>& warnings) {
+  const auto& g = c.geometry;
+  const std::size_t n_before = err.size();
+  if (g.vertex_sampling != VertexSampling::Layers && g.vertex_sampling != VertexSampling::Center)
+    err.push_back("geometry 'RGC': vertex_sampling must be 'layers' or 'center'");
+  if (c.target.material != TargetMaterial::NH3 && c.target.material != TargetMaterial::ND3)
+    err.push_back("geometry 'RGC': target.material must be NH3 or ND3");
+  if (!target::rgc::find_period(g.period))
+    err.push_back("geometry.period: unknown RG-C run period '" + g.period + "' (allowed: summer22, fall22, spring23)");
+  if (!(g.packing_fraction > 0.0 && g.packing_fraction <= 1.0))
+    err.push_back("geometry 'RGC' needs 0 < geometry.packing_fraction <= 1 (bath packing fraction of the DF note)");
+  if (!(g.slice_cm > 0.0)) err.push_back("geometry.slice_cm must be > 0");
+  if (g.nodes_per_slice < 1 || g.nodes_per_slice > 64) err.push_back("geometry.nodes_per_slice must be 1..64");
+  if (!g.vz_window_cm.empty() && (g.vz_window_cm.size() != 2 || !(g.vz_window_cm[1] > g.vz_window_cm[0])))
+    err.push_back("geometry.vz_window_cm must be [vz_min, vz_max] with vz_min < vz_max (or [] for the period's)");
+  if (!(g.vz_resolution_cm >= 0.0)) err.push_back("geometry.vz_resolution_cm must be >= 0");
+  if (!(g.side_wall_X0 >= 0.0) || !(g.extra_before_X0 >= 0.0) || !(g.extra_after_X0 >= 0.0))
+    err.push_back("geometry.side_wall_X0, extra_before_X0, extra_after_X0 must be >= 0");
+  if (g.raster_radius_cm > target::rgc::radius)
+    warnings.push_back("geometry.raster_radius_cm is larger than the cell radius: clipped to the radius");
+  if (c.legacy.from_control_file) err.push_back("geometry 'RGC' cannot come from a legacy control file");
+  if (err.size() != n_before) return;
+  try {  // impossible combinations (e.g. a bead fraction > 1 in the cell) before any output is written
+    const target::RadiatorRGC radiator(rgc_target_settings(c));
+    (void)radiator;
+  } catch (const std::exception& e) {
+    err.push_back(std::string("geometry 'RGC': ") + e.what());
+  }
+}
+}  // namespace
 
 // ---- validation ----
 
@@ -222,8 +292,11 @@ std::vector<std::string> validate(const RunConfig& c, std::vector<std::string>& 
   const auto& g = c.geometry;
   const bool sampled = g.model == Geometry::E143 || g.model == Geometry::E155 ||
                        g.model == Geometry::EG1a || g.model == Geometry::EG1b;
-  if (!sampled && g.vertex_sampling != VertexSampling::Center)
-    warnings.push_back("geometry.vertex_sampling is only used by E143, E155, EG1a, EG1b");
+  if (!sampled && g.model != Geometry::RGC && g.vertex_sampling != VertexSampling::Center)
+    warnings.push_back("geometry.vertex_sampling is only used by E143, E155, EG1a, EG1b, RGC");
+  if (sampled && g.vertex_sampling == VertexSampling::Layers)
+    err.push_back("geometry.vertex_sampling 'layers' is only available for geometry 'RGC'");
+  if (g.model == Geometry::RGC) validate_rgc(c, err, warnings);
   if (g.model == Geometry::Fixed) {
     if (!(g.t_before_X0 >= 0.0) || !(g.t_after_X0 > 0.0))
       err.push_back("geometry 'fixed' needs t_before_X0 >= 0 and t_after_X0 > 0");

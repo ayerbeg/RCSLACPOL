@@ -57,6 +57,9 @@ struct ExternalKinematics {
   double E_vertex = 0;   ///< [E] current incident energy at the vertex (set by the integrands)
   double Z_eff = 0;      ///< [Z] effective atomic number of the radiators (target model)
   double x_cut = 0;      ///< [XCUT] with tails off: integrate only up to Bjorken x = x_cut
+  /// Mass of the target nucleus [GeV] (d for ND3/LiD, 3He for HE3, else the proton); used for the
+  /// elastic integration limits only with fix B55 (not in the Fortran; set by the driver).
+  double nucleus_mass = external::proton_mass;
 };
 
 /// Current convolution settings (Fortran COMMON /KINLIST2/).
@@ -113,6 +116,9 @@ class ExternalRC {
   /// @p result x (1 - beam depolarization at the current vertex energy) when polarized
   /// cross sections and beam_depolarization are on, else @p result (EXTERNI3, I5, I3NEW, I5NEW).
   double apply_beam_depolarization(double result) const;
+  /// Mass of the elastic kinematics that limit the integrations: the proton mass for every
+  /// target (Fortran), or kin.nucleus_mass with fix B55.
+  double elastic_limit_mass() const;
 };
 
 }  // namespace rcslacpol::rc

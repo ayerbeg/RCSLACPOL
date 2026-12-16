@@ -34,7 +34,9 @@
  *  - in extern.f, GAMMA(1+bt) is the Fortran 2008 intrinsic (std::tgamma), not the GAMMA
  *    function of eloss_prob.f: the name is not declared EXTERNAL;
  *  - in EXTERNI5NEW the E'-side weight uses YEP, a variable that is never assigned (B32);
- *  - the elastic kinematics use the proton mass for every target.
+ *  - the elastic kinematics use the proton mass for every target (B55; with the fix, the
+ *    limits use the target nucleus mass kin.nucleus_mass.  The x_cut limits stay per nucleon,
+ *    and so does the lower W^2 limit of the (W^2, Q^2) integration of extern.f's I4).
  */
 #include "rcslacpol/rc/external_rc.hpp"
 
@@ -53,13 +55,14 @@ inline double square(double x) { return x * x; }
 /// sin^2(theta/2), theta in degrees.
 inline double sin2_half_angle(double theta_deg) { return square(std::sin(theta_deg * external::pi / 360.0)); }
 
-/// E' of elastic scattering on the proton at incident energy E.
-inline double elastic_Ep(double E, double sin2_half_theta) {
-  return E / (1.0 + (2.0 * E / proton_mass) * sin2_half_theta);
+/// E' of elastic scattering on a target of mass @p mass (the proton in the Fortran) at incident
+/// energy E.
+inline double elastic_Ep(double E, double sin2_half_theta, double mass) {
+  return E / (1.0 + (2.0 * E / mass) * sin2_half_theta);
 }
 /// Incident E for which E' is the elastic peak.
-inline double elastic_E(double Ep, double sin2_half_theta) {
-  return Ep / (1.0 - (2.0 * Ep / proton_mass) * sin2_half_theta);
+inline double elastic_E(double Ep, double sin2_half_theta, double mass) {
+  return Ep / (1.0 - (2.0 * Ep / mass) * sin2_half_theta);
 }
 /// W^2 at Bjorken x = x_cut for incident energy E (E' free).  The parentheses differ from
 /// W2_cut_at_Ep() as in the Fortran.
@@ -72,19 +75,21 @@ inline double W2_cut_at_Ep(double Ep, double sin2_half_theta, double x_cut) {
   return proton_mass * proton_mass + (1.0 / x_cut - 1.0) * (4.0 * Ep * Ep * sin2_half_theta) /
                                          (1.0 - 2.0 * Ep * sin2_half_theta / (proton_mass * x_cut));
 }
-/// Upper limit of the E' integration at incident energy E: the elastic peak minus
-/// @p margin or, with tails off, the E' of x = x_cut.
-inline double Ep_upper_limit(double E, double sin2_half_theta, double x_cut, bool tails_on, double margin) {
-  double Ep_max = elastic_Ep(E, sin2_half_theta) - margin;
+/// Upper limit of the E' integration at incident energy E: the elastic peak (target mass
+/// @p elastic_mass) minus @p margin or, with tails off, the E' of x = x_cut.
+inline double Ep_upper_limit(double E, double sin2_half_theta, double x_cut, bool tails_on, double margin,
+                             double elastic_mass) {
+  double Ep_max = elastic_Ep(E, sin2_half_theta, elastic_mass) - margin;
   const double W2_cut = W2_cut_at_E(E, sin2_half_theta, x_cut);
   if (!tails_on)
     Ep_max = (proton_mass * proton_mass + 2.0 * proton_mass * E - W2_cut) / (2.0 * proton_mass + 4.0 * E * sin2_half_theta);
   return Ep_max;
 }
-/// Lower limit of the E integration at scattered energy E': the elastic threshold plus
-/// @p margin or, with tails off, the E of x = x_cut.
-inline double E_lower_limit(double Ep, double sin2_half_theta, double x_cut, bool tails_on, double margin) {
-  double E_min = elastic_E(Ep, sin2_half_theta) + margin;
+/// Lower limit of the E integration at scattered energy E': the elastic threshold (target mass
+/// @p elastic_mass) plus @p margin or, with tails off, the E of x = x_cut.
+inline double E_lower_limit(double Ep, double sin2_half_theta, double x_cut, bool tails_on, double margin,
+                            double elastic_mass) {
+  double E_min = elastic_E(Ep, sin2_half_theta, elastic_mass) + margin;
   const double W2_cut = W2_cut_at_Ep(Ep, sin2_half_theta, x_cut);
   if (!tails_on)
     E_min = (W2_cut - proton_mass * proton_mass + 2.0 * proton_mass * Ep) / (2.0 * proton_mass - 4.0 * Ep * sin2_half_theta);
@@ -146,7 +151,7 @@ double ExternalRC::sigma_external_new_after_only(double t_after) {
   const double I1 = sigma_internal * prob_soft_after;
 
   // I2: E' from E_p + Delta up to the elastic peak E'_el(E_s)
-  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, 0.0);
+  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, 0.0, elastic_limit_mass());
   const double Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   int n_max_level = 0;
@@ -179,7 +184,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
 
   // probability of any loss that still allows the scattering (E down to the elastic E_min)
   double E_max = E_beam;
-  double E_min = elastic_E(E_prime, sin2_half_theta);
+  double E_min = elastic_E(E_prime, sin2_half_theta, elastic_limit_mass());
   y_limit = (E_max - E_min) / E_beam;
   const double prob_total_before = soft_integral(y_limit, brems_constants.F_Z, bt) / norm;
 
@@ -189,7 +194,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
   norm = soft_integral(1.0, brems_constants.F_Z, bt);
   const double prob_soft_after = soft_integral(y_limit, brems_constants.F_Z, bt) / norm;
 
-  double Ep_max = elastic_Ep(E_beam, sin2_half_theta);
+  double Ep_max = elastic_Ep(E_beam, sin2_half_theta, elastic_limit_mass());
   double Ep_min = E_prime;
   y_limit = (Ep_max - Ep_min) / E_prime;
   const double prob_total_after = soft_integral(y_limit, brems_constants.F_Z, bt) / norm;
@@ -199,7 +204,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
   const double I1 = sigma_internal * prob_soft_before * prob_soft_after;
 
   // I2: E in the soft bin, E' integrated (old integrand, direct variable E')
-  Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
+  Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin, elastic_limit_mass());
   Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   bt = brems_constants.b * t_after;
@@ -217,7 +222,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
 
   // I3: E integrated (variable u = y^(bt)), E' in the soft bin.  Skipped if P_after < 0.001.
   E_max = E_beam - soft_cut;
-  E_min = E_lower_limit(E_prime, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
+  E_min = E_lower_limit(E_prime, sin2_half_theta, x_cut, flags.tails_on, elastic_margin, elastic_limit_mass());
   double I3 = 0.0;
   if (E_max > E_min && prob_soft_after > external::min_soft_probability) {
     bt = brems_constants.b * t_before;
@@ -236,7 +241,7 @@ double ExternalRC::sigma_external_new(double t_before, double t_after) {
           (prob_total_after - prob_soft_after) * I3 / prob_soft_after) /
          2.0;
   } else {
-    Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
+    Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin, elastic_limit_mass());
     Ep_min = E_prime + soft_cut;
     bt = brems_constants.b * t_after;
     u_min = std::pow((Ep_min - E_prime) / Ep_min, bt);
@@ -290,7 +295,7 @@ double ExternalRC::new_integrand_Ep_outer(double u) {
   // E from the elastic threshold for this E' up to E_s - Delta
   const double sin2_half_theta = sin2_half_angle(kin.theta_deg);
   const double E_max = E_beam - state.soft_cut;
-  const double E_min = E_lower_limit(Ep_vertex, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
+  const double E_min = E_lower_limit(Ep_vertex, sin2_half_theta, x_cut, flags.tails_on, elastic_margin, elastic_limit_mass());
 
   double I_inner = 0.0;
   if (E_max > E_min) {
@@ -349,7 +354,7 @@ double ExternalRC::sigma_external_old_after_only(double t_after) {
   const double sigma_internal = internal_.sigma_radiated(E_beam, E_prime, theta_deg);
   const double I1 = sigma_internal * prob_soft_after;
 
-  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, 0.0);
+  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, 0.0, elastic_limit_mass());
   const double Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   if (Ep_max > Ep_min)
@@ -386,7 +391,7 @@ double ExternalRC::sigma_external_old(double t_before, double t_after) {
   const double I1 = sigma_internal * prob_soft_before * prob_soft_after;
 
   // I2: E' integrated
-  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
+  const double Ep_max = Ep_upper_limit(E_beam, sin2_half_theta, x_cut, flags.tails_on, elastic_margin, elastic_limit_mass());
   const double Ep_min = E_prime + soft_cut;
   double I2 = 0.0;
   int n_max_level = 0;
@@ -397,7 +402,7 @@ double ExternalRC::sigma_external_old(double t_before, double t_after) {
 
   // I3: E integrated
   const double E_max = E_beam - soft_cut;
-  const double E_min = E_lower_limit(E_prime, sin2_half_theta, x_cut, flags.tails_on, elastic_margin);
+  const double E_min = E_lower_limit(E_prime, sin2_half_theta, x_cut, flags.tails_on, elastic_margin, elastic_limit_mass());
   double I3 = 0.0;
   if (E_max > E_min && prob_soft_after > external::min_soft_probability)  // integrated downwards "for improved accuracy"
     I3 = runge_kutta_.integrate([this](double x) { return old_integrand_E(x); }, I3, E_max, E_min, tolerance,
@@ -505,6 +510,12 @@ double ExternalRC::apply_beam_depolarization(double result) const {
   const double beam_pol_factor = 1.0 - depol;
   if (flags.do_polarized && flags.beam_depolarization) result = result * beam_pol_factor;
   return result;
+}
+
+double ExternalRC::elastic_limit_mass() const {
+  // Fortran: DATA MP = 0.938272 for every target (defect B55).  The fix uses the nucleus whose
+  // coherent elastic tail sigma_int contains (d for ND3/LiD, 3He for HE3).
+  return ctx_.fixes.b55_external_elastic_mass ? kin.nucleus_mass : external::proton_mass;
 }
 
 }  // namespace rcslacpol::rc

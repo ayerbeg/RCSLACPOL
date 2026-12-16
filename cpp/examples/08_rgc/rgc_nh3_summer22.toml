@@ -1,0 +1,39 @@
+# Example 8a -- CLAS12 RG-C NH3 target, summer 2022 (RG-C extension, geometry "RGC").
+# Layered bath (Al windows, LHe, beads + LHe in the cell), vertex nodes of the bead column
+# weighted with the hydrogen density and the vz-window acceptance a(vz), side-wall exit through
+# the mean wall distance R_eff of the raster.  Same geometry as DF_Calc/AuxTarget_RadModel.py.
+# Models: the 2012 set (the RG-C structure-function model comes in Phase 2).
+# Run:   rcslacpol_cpp rgc_nh3_summer22.toml
+#        (60 vertex nodes per point; for a quick look: --set geometry.vertex_sampling=center)
+
+[run]
+title          = "RG-C NH3 summer22, PF 0.55, layered target"
+output_dir     = "rgc_nh3_summer22_out"
+output_formats = ["table", "csv"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model            = "RGC"
+vertex_sampling  = "layers"              # Gauss-Legendre nodes per 0.25 cm slice of the bead column
+period           = "summer22"            # vz window [-9, 1] cm, raster 0.60 cm
+packing_fraction = 0.55                  # bath packing fraction of the DF note
+raster_sampling  = "mean_wall_distance"  # or "uniform_disk" (raster points x electron azimuths)
+radiator_b       = "per_material"        # sum b_i t_i (DF note Eq. 14); "z_eff" = legacy convention
+# shrink = true, vz_resolution_cm = 0.4, slice_cm = 0.25, nodes_per_slice = 3,
+# side_wall_X0 = 0.000635 (CHECK), extra_before_X0 = extra_after_X0 = 0 (CHECK): the defaults
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+x_cut    = 0.99
+
+[models]
+g2 = "wandzura_wilczek"
+
+[kinematics.grid]
+beam_energy_GeV = [10.5593]
+theta_deg       = [10.0, 25.0]
+x               = [0.2, 0.4, 0.6]

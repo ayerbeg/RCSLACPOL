@@ -70,3 +70,29 @@ step.
 \item Validate: print $t_b$, $t_a$ along the cell and compare with an independent estimate
   (engineering drawings, a Geant4 geometry, the experiment's own numbers).
 \end{enumerate}
+
+\section{Example: the RG-C geometry (weighted vertices, per-material radiators)}
+The CLAS12 RG-C target (\key{geometry.model = "RGC"}, an extension of the C++ translation with
+no Fortran counterpart) shows the two things the legacy geometries do not need. Its files are
+\file{include\slash rcslacpol\slash target\slash radiator\_rgc.hpp} (constants in namespace
+\code{rgc}, class \code{RadiatorRGC}) and \file{target\_rgc.hpp} (class \code{TargetRGC}),
+with the sources in \file{src\slash target}.
+\begin{itemize}
+\item \textbf{Weighted vertices.} The polarizable nuclei are only in the bead column, and
+  the vertex is accepted only inside a window in the reconstructed $v_z$. Each vertex node
+  therefore carries the weight $n_P\,dz\,a(v_z)$, and \code{TargetRGC::integrate()} forms
+  $\sum w\,\sigma_R/\sum w$ instead of an equal-weight mean. It overwrites the radiator
+  sums of the diagnostics with the weighted means, so that the output columns stay
+  meaningful.
+\item \textbf{Several materials.} The radiator model returns the thickness of every material.
+  The target integration converts them to the one effective $Z$ of the external RC, either as
+  $\sum_i t_i$ or as the equivalent thickness $\sum_i b_it_i/b(Z_{\rm eff})$.
+\item \textbf{Settings of its own.} The extra run-file keys are written to
+  \file{run\_info.toml} only for RGC runs (the \code{present} function of the option), so the
+  records of the legacy geometries do not change. The engine builds the target before
+  \code{make\_target\_integration()}, as for \code{fixed}.
+\item \textbf{Validation.} \file{tests\slash rgc\slash test\_rgc\_radiator.cpp} (CTest
+  \code{rgc\_radiator}) runs self-checks. It also compares the radiators with the
+  experiment's own Python model at the same vertex nodes, using the table written by
+  \file{tests\slash rgc\slash make\_rgc\_reference.py}.
+\end{itemize}

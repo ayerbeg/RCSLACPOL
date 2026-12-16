@@ -96,15 +96,28 @@ suggested 0.050~GeV for the deuteron and 0.170~GeV for $^3$He (``guesses'').
 \textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
 \midrule
 \key{model} & \code{"EG1b"} & \code{E80}, \code{E130}, \code{E142}, \code{E143},
-  \code{E154}, \code{E155}, \code{EG1a}, \code{EG1b}, \code{fixed}, \code{none} & EXPERIMENT\\
-\key{vertex\_sampling} & \code{"center"} & E143, E155, EG1a, EG1b only:
-  \code{center}, \code{z\_scan}, \code{raster}, \code{z\_scan\_raster} & EXPERIMENT(6:6)\\
+  \code{E154}, \code{E155}, \code{EG1a}, \code{EG1b}, \code{fixed}, \code{none};
+  \code{RGC} (RG-C extension, see below) & EXPERIMENT\\
+\key{vertex\_sampling} & \code{"center"} & E143, E155, EG1a, EG1b:
+  \code{center}, \code{z\_scan}, \code{raster}, \code{z\_scan\_raster}; RGC: \code{center},
+  \code{layers} & EXPERIMENT(6:6)\\
 \key{t\_before\_X0} & 0 & \code{fixed}: radiator before the vertex [$X_0$] & \\
 \key{t\_after\_X0} & 0 & \code{fixed}: radiator after the vertex [$X_0$] & \\
 \key{radiator\_Z} & 7 & \code{fixed}: $Z$ used in the external correction & \\
 \bottomrule
 \end{tabularx}
 \end{center}
+\paragraph{RG-C target (\code{RGC})} The \code{RGC} model is an extension of the C++
+translation, with no Fortran counterpart and not in the Python translation. It describes the
+polarized NH$_3$/ND$_3$ target of CLAS12 Run Group C: a layered LHe bath with Al windows and
+the bead column in the cell. Each vertex node is weighted by the density of the polarizable
+nuclei and by the probability that its vertex is reconstructed inside the run period's $v_z$
+window. Its own keys are listed in \file{examples\slash 08\_rgc\slash README.md}:
+\key{period}, \key{packing\_fraction} (required), \key{shrink}, \key{raster\_sampling},
+\key{raster\_radius\_cm}, \key{vz\_window\_cm}, \key{vz\_resolution\_cm}, \key{slice\_cm},
+\key{nodes\_per\_slice}, \key{side\_wall\_X0}, \key{extra\_before\_X0},
+\key{extra\_after\_X0} and \key{radiator\_b}. They are written to \file{run\_info.toml} only
+for RGC runs.
 Each experiment model describes the target cell, the target material and every window and
 gas volume up to the detectors, and returns $t_b$ and $t_a$ for a given vertex and a given
 direction of the scattered electron. Typical values and the known limitations of each

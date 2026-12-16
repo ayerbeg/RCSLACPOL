@@ -27,6 +27,7 @@
 #include "rcslacpol/rc/external_rc.hpp"
 #include "rcslacpol/rc/internal_rc.hpp"
 #include "rcslacpol/target/target_integration.hpp"
+#include "rcslacpol/target/target_rgc.hpp"
 
 namespace rcslacpol::driver {
 
@@ -51,8 +52,31 @@ bool enable_fix(Fixes& fixes, const std::string& requested_id) {
   set(fixes.b28_sekme_he3_signp, {"B28"});
   set(fixes.b32_b33_extern_ep_weight, {"B32", "B33"});
   set(fixes.b38_eg1_exit_angle, {"B38"});
+  // RG-C extension: only by name ("all" keeps meaning every fix of the 2012 defect list, so that
+  // the regression cases run with "all" are unchanged)
+  if (id == "B55") {
+    fixes.b55_external_elastic_mass = true;
+    ok = true;
+  }
   return ok;
 }
+
+namespace {
+/// Geometry RGC: settings of the target integration from the run file.
+target::RGCIntegrationSettings rgc_integration_settings(const config::RunConfig& cfg) {
+  using namespace config;
+  target::RGCIntegrationSettings s;
+  s.target = rgc_target_settings(cfg);
+  s.layers = cfg.geometry.vertex_sampling == VertexSampling::Layers;
+  s.raster_sampling = cfg.geometry.raster_sampling == RasterSampling::UniformDisk
+                          ? target::RGCRasterSampling::UniformDisk
+                          : target::RGCRasterSampling::MeanWallDistance;
+  s.radiator_b = cfg.geometry.radiator_b == RadiatorB::ZEff ? target::RGCRadiatorB::ZEff
+                                                             : target::RGCRadiatorB::PerMaterial;
+  s.period = cfg.geometry.period;
+  return s;
+}
+}  // namespace
 
 Engine::Engine(const config::RunConfig& cfg, const std::string& data_dir, const ModelFactory& model_factory) {
   using namespace config;
@@ -141,10 +165,22 @@ Engine::Engine(const config::RunConfig& cfg, const std::string& data_dir, const 
     target_ = std::make_unique<target::FixedRadiators>(*ctx_, *internal_, *external_, cfg.geometry.t_before_X0,
                                                cfg.geometry.t_after_X0);
     Z_eff_ = cfg.geometry.radiator_Z;
+  } else if (!codes_from_control_file && cfg.geometry.model == Geometry::RGC) {
+    // RG-C extension: layered NH3/ND3 target, vertex nodes weighted by n_P a(vz) (target_rgc.hpp);
+    // effective Z of the ammonia targets, as EG1
+    target_ = std::make_unique<target::TargetRGC>(*ctx_, *internal_, *external_, rgc_integration_settings(cfg));
+    Z_eff_ = flags.external_Z_test ? 1.0 : 7.0;
   } else {
     target_ = target::make_target_integration(*ctx_, *internal_, *external_, flags.experiment, vertex_mode, flags.external_Z_test, Z_eff_);
   }
   if (cfg.systematics.external_Z > 0.0) Z_eff_ = cfg.systematics.external_Z;
+  // target nucleus for the elastic limits of the external RC with fix B55 (else unused)
+  if (target_code_ == "ND3" || target_code_ == "LID")
+    external_->kin.nucleus_mass = constants::deuteron_mass;
+  else if (target_code_ == "HE3")
+    external_->kin.nucleus_mass = constants::he3_mass;
+  else
+    external_->kin.nucleus_mass = constants::nucleon_mass;
 
   // beam and target polarization used in the Born and RC formulas (fixed in the Fortran):
   // the polarized cross sections are for P_beam P_target = -1

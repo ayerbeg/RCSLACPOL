@@ -1,0 +1,34 @@
+# Example 8b -- CLAS12 RG-C ND3 target, smoke test in the resonance region (RG-C extension).
+# With the 2012 model set, ND3 cannot be computed in the RG-C DIS region: the archived neutron
+# DIS A1 fit is incomplete (defect B21) and the deuteron model stops from W ~ 1.85 GeV on.  This
+# run stays below that, with one vertex for the whole bead column, to check that the RGC geometry
+# works for ND3.  Physics runs for ND3 need the RG-C structure-function model (Phase 2).
+# B55 (elastic limits of the external RC with the deuteron mass) is not enabled here: with the
+# 2012 deuteron model it is not yet validated above the proton elastic peak.
+# Run:   rcslacpol_cpp rgc_nd3_resonance_smoke.toml
+
+[run]
+title          = "RG-C ND3 summer22, PF 0.55, resonance-region smoke test"
+output_dir     = "rgc_nd3_smoke_out"
+output_formats = ["table", "csv"]
+
+[target]
+material           = "ND3"
+polarization       = "longitudinal"
+fermi_momentum_GeV = 0.050
+
+[geometry]
+model            = "RGC"
+vertex_sampling  = "center"
+period           = "summer22"
+packing_fraction = 0.55
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+x_cut    = 0.99
+
+[kinematics.grid]
+beam_energy_GeV = [10.5593]
+theta_deg       = [8.0]
+W_GeV           = [1.30, 1.50, 1.70]

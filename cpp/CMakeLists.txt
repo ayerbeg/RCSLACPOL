@@ -29,6 +29,7 @@ set(RCSLACPOL_SOURCES
     src/rc/eloss.cpp src/rc/external_rc.cpp src/rc/internal_rc.cpp
     src/target/radiator_e143.cpp src/target/radiator_e155.cpp src/target/radiator_eg1.cpp
     src/target/target_integration.cpp
+    src/target/radiator_rgc.cpp src/target/target_rgc.cpp  # RG-C extension (CLAS12 Run Group C)
     src/io/fortran_format.cpp src/io/list_directed.cpp src/io/run_config.cpp src/io/run_file.cpp
     src/io/legacy_control_file.cpp src/io/kinematics.cpp src/io/writers.cpp
     src/driver/engine.cpp src/driver/program.cpp)
@@ -107,6 +108,16 @@ foreach(case_file ${REGRESSION_CASES})
                    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/regression/run_case.cmake)
   set_tests_properties(regression_${case} PROPERTIES FIXTURES_REQUIRED regression_data LABELS regression)
 endforeach()
+# RG-C target profile (geometry "RGC"): self-checks of the radiator model and, when the reference
+# table made by tests/rgc/make_rgc_reference.py (DF_Calc/AuxTarget_RadModel.py) exists, comparison
+# with the Python chain at the same vertex nodes (radiators to 1e-6).  Without the table the
+# comparison is reported as skipped (return code 77).
+add_executable(test_rgc_radiator tests/rgc/test_rgc_radiator.cpp)
+target_link_libraries(test_rgc_radiator PRIVATE rcslacpol)
+add_test(NAME rgc_radiator
+         COMMAND test_rgc_radiator ${CMAKE_CURRENT_SOURCE_DIR}/tests/rgc/reference/rgc_radiators.txt)
+set_tests_properties(rgc_radiator PROPERTIES SKIP_RETURN_CODE 77 LABELS rgc)
+
 # After an intended change of the numbers: copy the new results into the references.
 add_custom_target(regression_update_references
                   COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_CURRENT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/regression

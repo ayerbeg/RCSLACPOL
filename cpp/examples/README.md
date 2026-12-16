@@ -18,6 +18,7 @@ The model tables are found automatically (see `data/README.md`).
 | `05_legacy_control_file` | the original control-file input (`eg1b_nh3.ctl` + `kine.dat`) and its conversion to TOML | 1 s |
 | `06_systematics` | RC systematic error by model variation, `run_systematics.sh` | 6 min |
 | `07_custom_model` | a program with a user-defined DIS A1 (C++ plug-in) | build + 7 s |
+| `08_rgc` | RG-C extension: CLAS12 RG-C NH3/ND3 target (geometry `"RGC"`), weighted vertex nodes; see its README | not yet timed |
 
 Run times are for one core of a 2020s desktop.
 

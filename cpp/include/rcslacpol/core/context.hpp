@@ -106,6 +106,8 @@ struct Fixes {
   bool b28_sekme_he3_signp = false;    ///< sek_me 3He: use F1n/F1p (SIGNP = 0 in the resonance region)
   bool b32_b33_extern_ep_weight = false;  ///< EXTERNI5NEW: E'-side weight brems(y)/(1-y)
   bool b38_eg1_exit_angle = false;      ///< INTEG1(B): evaluate RLEG1(B) at the scattering angle (not 0)
+  // RG-C extension (not in "all", which keeps the legacy regression of every 2012 fix):
+  bool b55_external_elastic_mass = false;  ///< external RC: elastic limits with the target nucleus mass, not M_p
 };
 
 /// Everything a model or integrator may read (and, as in the Fortran, sometimes write).
