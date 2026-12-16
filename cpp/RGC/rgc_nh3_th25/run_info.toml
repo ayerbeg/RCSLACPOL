@@ -1,0 +1,69 @@
+# RCSLACPOL run record.  The settings below reproduce this run:
+#   rcslacpol_cpp run_info.toml     (set run.output_dir or run.overwrite first)
+# program : rcslacpol_cpp 0.2 (C++ translation of RCSLACPOL, 2012 configuration), compiler 11.5.0 20240719 (Red Hat 11.5.0-14), built Dec 14 2026
+# started : 2026-12-16 11:59:54
+# tables  : /home/dwupton/clas12/RadCorr/RCSLACPOL/cpp/data
+# finished: 2026-12-16 11:59:56, 6 points, 2.8 s
+
+[run]
+title = "RG-C NH3, fixed radiator (center vertex, PF 0.55)"
+output_dir = "rgc_nh3_th25"
+output_formats = ["table", "csv"]
+data_dir = ""
+overwrite = false
+legacy_out_file = "test.out"
+legacy_top_file = "test.top"
+plot_x_axis = "auto"
+
+[target]
+material = "NH3"
+polarization = "longitudinal"
+spin_polar_deg = 0.0
+spin_azimuth_deg = 0.0
+fermi_momentum_GeV = 0.0
+
+[geometry]
+model = "fixed"
+vertex_sampling = "center"
+t_before_X0 = 0.0361
+t_after_X0 = 0.0336
+radiator_Z = 7.0
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+external_code = "externnew"
+multi_soft_photons = false
+beam_depolarization = true
+x_cut = 0.99
+
+[models]
+unpolarized = "CB09"
+unpolarized_variation = "nominal"
+suppress_resonances = false
+resonance_asymmetry = "nominal"
+dis_A1 = "sek_me"
+dis_A1_variation = "nominal"
+g2 = "wandzura_wilczek"
+quasielastic_suppression = "tsai"
+
+[systematics]
+radiator_scale = 1.0
+external_soft_cut_GeV = 0.01
+external_Z = 0.0
+
+[numerics]
+integration_tolerance = 0.0001
+ode_first_step = 0.01
+ode_min_step = 1e-30
+
+[fixes]
+enable = []
+
+[kinematics]
+format = "auto"
+
+[kinematics.grid]
+beam_energy_GeV = [10.5593]
+theta_deg = [25.0]
+x = [0.15, 0.25, 0.35, 0.45, 0.55, 0.65]

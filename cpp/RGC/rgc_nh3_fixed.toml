@@ -1,0 +1,46 @@
+# RG-C NH3 with the stock RCSLACPOL "fixed" geometry: no RG-C code needed.
+# Works with an unmodified RCSLACPOL build (the Phase 1 "RGC" geometry is not used).
+#
+# Radiators: center vertex of the RG-C bath (RGC_Targets.py / AuxTarget_RadModel.py geometry,
+# contracted, PF 0.55, side wall 0.2 mm PEEK, no material outside the bath), in X0:
+#   t_before = 0.0361          (whole bath 0.0722)
+#   t_after depends on theta (end-window exit below ~20 deg, side wall above):
+#     theta [deg]          7       10      15      20      25      30      35
+#     raster 0.60 (FTon)   0.0364  0.0366  0.0374  0.0395  0.0336  0.0284  0.0247
+#     raster 0.85 (FTout)  0.0364  0.0366  0.0374  0.0392  0.0318  0.0268  0.0234
+#   ND3 (PF 0.55): t_before = 0.0357, t_after about 1% below the NH3 values.
+# "fixed" takes one t_after per run: run one angle at a time and set t_after from the table.
+#
+# Run (ifarm), e.g. summer22 at 25 deg:
+#   rcslacpol_cpp rgc_nh3_fixed.toml --set 'kinematics.grid.theta_deg=[25.0]' \
+#                 --set geometry.t_after_X0=0.0336 --set run.output_dir=rgc_nh3_th25
+# spring23: --set 'kinematics.grid.beam_energy_GeV=[10.5563]'
+# fall22:   same energy as summer22, use the raster 0.85 row for t_after.
+
+[run]
+title          = "RG-C NH3, fixed radiator (center vertex, PF 0.55)"
+output_dir     = "rgc_nh3_fixed_out"
+output_formats = ["table", "csv"]
+
+[target]
+material     = "NH3"
+polarization = "longitudinal"
+
+[geometry]
+model       = "fixed"
+t_before_X0 = 0.0361
+t_after_X0  = 0.0366     # theta = 10 deg; change per angle (table above)
+radiator_Z  = 7.0
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+x_cut    = 0.99
+
+[models]
+g2 = "wandzura_wilczek"
+
+[kinematics.grid]
+beam_energy_GeV = [10.5593]
+theta_deg       = [10.0]
+x               = [0.15, 0.25, 0.35, 0.45, 0.55, 0.65]
