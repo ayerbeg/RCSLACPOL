@@ -434,6 +434,10 @@ proton results do not depend on it (checked). Other targets stop with a clear me
 the neutron fit is needed; for ND$_3$ this happens from $W \approx 1.85$\,GeV, because the
 smearing samples nucleon masses above the resonance region. The tests use a padded copy of
 the neutron file (7th parameter 0), which is not physics data.
+\dpart{Solved (December 2026)} S.~E.~Kuhn supplied the complete neutron fit (7 parameters,
+$7\times7$ matrix); it is installed in the data folder of the translations, so deuteron,
+$^3$He and neutron DIS runs work. The regression tests keep the padded copy, with which their
+references were made.
 
 \defect{B22}{Deuteron $A_1$ error: variances used as standard deviations}{LATENT}{FIX}
 \dpart{Fortran} sek\_me.f:172:

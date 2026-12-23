@@ -128,21 +128,14 @@ the first point is computed; a missing table stops the run at once with its name
 modified table, copy the whole directory, change the file, and point \key{run.data\_dir} or
 \code{RCSLACPOL\_DATA} to the copy.
 
-\begin{rcwarn}[The neutron DIS $A_1$ fit is incomplete]
-The DIS $A_1$ parametrization has seven parameters, but the neutron files that survived
-from the original distribution contain only six (defect \bugref{B21}). The consequences:
-\begin{itemize}
-\item \textbf{Proton (NH$_3$):} none. The program prints a warning and computes normally;
-  the neutron fit does not enter proton results.
-\item \textbf{Deuteron, $^3$He, neutron:} the run stops with
-  \code{End of file reading \ldots disa1n\_fit\_param.dat} at the first point that needs
-  the neutron spin structure functions above $W=2$~GeV or $Q^2=10$~GeV$^2$. Because the
-  radiative integrals and the Fermi motion in the deuteron reach higher $W$ than the point
-  itself, this happens for the deuteron already from about $W=1.85$~GeV.
-\end{itemize}
-For these targets, DIS calculations need a valid seven-parameter neutron fit
-(\file{data/README.md} describes the format).
-\end{rcwarn}
+\begin{rcnote}[The neutron DIS $A_1$ fit]
+The DIS $A_1$ parametrization has seven parameters. The neutron files that survived from the
+original distribution contained only six (defect \bugref{B21}), so deuteron, $^3$He and neutron
+runs stopped at the first point that needed the neutron DIS fit. Since December 2026 the
+distribution carries the complete seven-parameter neutron fit and its $7\times7$ error matrix,
+supplied by S.~E.~Kuhn. If an incomplete file is put in the data directory, the program
+warns (proton targets, where the neutron fit does not enter) or stops (other targets).
+\end{rcnote}
 
 \section{Checking the installation}
 \label{sec:tests}
@@ -157,7 +150,7 @@ $ ctest --test-dir build -j4
 \end{shellcode}
 The tests take a little over one minute with four parallel jobs. A difference larger than
 $10^{-5}$ relative in any number fails the test and prints the row and column. The tests
-use, for the deuteron and $^3$He DIS cases, a padded neutron $A_1$ fit that exists only
-for testing (\file{tests/data/README.md}).
+use, for the deuteron and $^3$He DIS cases, the padded neutron $A_1$ fit with which their
+references were made (\file{tests/data/README.md}); it is not a physics fit.
 
 The next step is the quick start of chapter~\ref{ch:quick}.

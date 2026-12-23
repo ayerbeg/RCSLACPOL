@@ -58,8 +58,6 @@ Kinematics file \file{e143\_kinematics.dat}:
 \end{plaincode}
 Output (about 1.5 minutes):
 \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
- WARNING: End of file reading .../data/disa1n_fit_param.dat (the DIS A1 fit needs 7 parameters).
- WARNING: neutron DIS A1 fit unavailable (defect B21); it does not enter proton (NH3) results.
  --- RCSLACPOL: input e143_nh3.toml (TOML run file) ---
  point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
      1    9.700    4.500   0.0143   0.1794    1.92939    1.33982  0.57382   0.005051    19.15   (1/6)
@@ -369,8 +367,6 @@ It takes the same arguments as \RCpy; run it on the run file of example~2:
 $ python custom_A1_model.py e143_nh3.toml --set run.output_dir=myA1_out
 \end{shellcode}
 \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
- WARNING: End of file reading .../data/disa1n_fit_param.dat (the DIS A1 fit needs 7 parameters).
- WARNING: neutron DIS A1 fit unavailable (defect B21); it does not enter proton (NH3) results.
  --- RCSLACPOL: input e143_nh3.toml (TOML run file) ---
  point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
      1    9.700    4.500   0.0143   0.1794    1.92939    1.09042  0.57382   0.010008    35.04   (1/6)

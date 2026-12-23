@@ -75,8 +75,8 @@ To check the numerical accuracy for your kinematics, rerun with
 \toprule
 \textsf{\bfseries Message} & \textsf{\bfseries Meaning}\\
 \midrule
-\code{End of file reading \ldots disa1n\_fit\_param.dat} & the neutron DIS $A_1$ fit is
-  incomplete (section~\ref{sec:data}); a warning for NH$_3$, an error for the other targets\\
+\code{End of file reading \ldots disa1n\_fit\_param.dat} & the neutron DIS $A_1$ fit in the data
+  directory is incomplete (e.g.\ the archived 6-parameter file, B21); a warning for NH$_3$, an error for the other targets\\
 \code{model tables not found in data\_dir \ldots} & tables of section~\ref{sec:data} are not in the data directory (checked before the first point)\\
 \code{bad scattering angle in INTE154} & E154 geometry at an unknown angle: no external RC (B44)\\
 \code{ERROR:INVALID SPECTROMETER VALUE} & E155 point outside the angle windows of the
@@ -93,9 +93,8 @@ can be compared with old log files.
 
 \section{Known limitations}
 \begin{itemize}
-\item \textbf{B21}: the neutron DIS $A_1$ fit file is incomplete (section~\ref{sec:data}):
-  no deuteron, $^3$He or neutron calculation in or near the DIS region with the
-  archived tables.
+\item \textbf{B21} (solved, December 2026): the archived neutron DIS $A_1$ fit was incomplete;
+  the distribution now carries the complete fit supplied by S.~E.~Kuhn.
 \item \textbf{B30, B31}: the quasi-elastic tail of the deuteron is not separated for
   ND$_3$ and counted twice for LiD (section~\ref{sec:ex3}).
 \item \textbf{B44}: the E154 geometry has no external correction at the E154 angles.
