@@ -18,3 +18,6 @@ enable = ["all"]
 beam_energy_GeV = [5.7]
 theta_deg = [15.0]
 W_GeV = [1.25, 1.85]
+
+[models]
+model_set = "2012"   # the references are outputs of the 2012 model set

@@ -10,3 +10,6 @@ model = "EG1b"
 beam_energy_GeV = [2.3]
 theta_deg = [20.0]
 W_GeV = {from = 1.10, to = 1.90, step = 0.20}
+
+[models]
+model_set = "2012"   # the references are outputs of the 2012 model set

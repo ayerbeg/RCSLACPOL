@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rcslacpol"
-version = "0.2.1"
+version = "0.3"
 description = "Radiative corrections for polarized inclusive electron scattering (Python translation of RCSLACPOL, 2012)"
 readme = "README.md"
 requires-python = ">=3.11"          # tomllib

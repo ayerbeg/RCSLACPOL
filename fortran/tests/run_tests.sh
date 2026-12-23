@@ -11,7 +11,15 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 PKG=$(dirname "$HERE")
-EXE=${RCSLACPOL_EXE:-$PKG/build/rcslacpol}
+# RCSLACPOL_MODELS = 2021 (default: build/, tests/reference/) or 2012 (build-2012/,
+# tests/reference_2012/: the outputs of the original 2012 code)
+MODELS=${RCSLACPOL_MODELS:-2021}
+case "$MODELS" in
+  2021) REFDIR=$HERE/reference;      DEFEXE=$PKG/build/rcslacpol ;;
+  2012) REFDIR=$HERE/reference_2012; DEFEXE=$PKG/build-2012/rcslacpol ;;
+  *) echo "RCSLACPOL_MODELS must be 2021 or 2012"; exit 2 ;;
+esac
+EXE=${RCSLACPOL_EXE:-$DEFEXE}
 [ -x "$EXE" ] || { echo "no executable $EXE: run 'make' first"; exit 2; }
 
 QUICK="shipped eg1b_nh3 e155_nh3 e155_nh3_high nd3_short e143_1 e155_1_arbi e155_1_tran
@@ -27,9 +35,9 @@ esac
 # neutron A1 fit of tests/data, which is linked into each run directory (tests/data/README.md).
 unset RCSLACPOL_DATA
 
-RUNS=$HERE/runs/$(date +%Y%m%d-%H%M%S)
+RUNS=$HERE/runs/$(date +%Y%m%d-%H%M%S)-$MODELS
 mkdir -p "$RUNS"
-echo "runs in $RUNS"
+echo "runs in $RUNS (models $MODELS, references ${REFDIR##*/})"
 n_fail=0
 for c in $CASES; do
   ctl=$HERE/cases/$c.file
@@ -44,7 +52,7 @@ for c in $CASES; do
   status=$?
   t=$((SECONDS-start))
   result=""
-  for ref in "$HERE"/reference/"$c".*; do
+  for ref in "$REFDIR"/"$c".*; do
     out=${ref##*/$c.}
     if cmp -s "$ref" "$d/$out"; then result="$result $out identical,"
     else result="$result $out DIFFERS,"; n_fail=$((n_fail+1)); fi

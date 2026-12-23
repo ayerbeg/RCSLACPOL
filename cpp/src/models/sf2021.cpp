@@ -5,14 +5,14 @@
  *
  * Translated from: newSFs.f (version of 1/19/2026: F1F2new, A1new), sek_2021.f
  *                  (S. E. Kuhn; received 2026-12-22), with the fixes of defects B55, B56
- *                  agreed with S. Kuhn (work/fortran_2021)
+ *                  agreed with S. Kuhn (fortran/, 2021 build)
  * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
  *                  with Claude (Anthropic)
  */
 /**
  * @file sf2021.cpp
  * @brief The 2021 model set (see sf2021.hpp).  Fortran names in [brackets]; "lines"
- *        refer to work/fortran_2021/src/newSFs.f and sek_2021.f.
+ *        refer to fortran/src/newSFs.f and sek_2021.f (2021 build).
  */
 #include "rcslacpol/models/sf2021.hpp"
 
@@ -58,7 +58,7 @@ StructureFunctions2021::~StructureFunctions2021() = default;
 
 bool StructureFunctions2021::old_resonance_fits_usable(int sf_choice, double Q2) const {
   if (options_.old_fits_above_Q2_limit == OldFitsAboveQ2Limit::Unprotected) return true;
-  // work/fortran_2021: IF(SFChoice.LE.19 .AND. Q2.GE.11.0D0) DORES = .FALSE.  (B55)
+  // fortran/src/newSFs.f: IF(SFChoice.LE.19 .AND. Q2.GE.11.0D0) DORES = .FALSE.  (B55)
   return !(sf_choice <= 19 && Q2 >= options_.old_fits_Q2_limit);
 }
 

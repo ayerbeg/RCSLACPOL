@@ -42,8 +42,9 @@ The \code{Engine} constructor creates, in the order of the Fortran initialisatio
 \begin{enumerate}
 \item \code{Context} (\file{context.py}): the flags (model codes, switches), the run
   constants and the selected fixes. Everything below holds a reference to it.
-\item the structure-function model: \code{StructureFunctions2012}
-  (\file{models/sf2012.py}), or the model returned by the \code{model\_factory}
+\item the structure-function model: \code{StructureFunctions2021} (\file{models/sf2021.py},
+  default) or \code{StructureFunctions2012} (\file{models/sf2012.py}), as chosen by
+  \key{models.model\_set}, or the model returned by the \code{model\_factory}
   (chapter~\ref{ch:models});
 \item \code{InternalRC} (\file{rc/internal\_rc.py}): Kukhto--Shumeiko internal RC. It owns
   the kinematics of the current point (\code{point}) and the results table

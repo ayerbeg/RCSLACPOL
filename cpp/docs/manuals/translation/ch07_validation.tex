@@ -14,7 +14,7 @@ Input routes (section~\ref{sec:val-io}) & 20 control files and their converted r
 C++ 0.2 vs Fortran, routines (section~\ref{sec:val-double}) & 292 quantities & $\le10^{-4}$ of scale (B49 points excepted)\\
 C++ 0.2 vs 0.1, complete runs & 19 cases & typically $10^{-7}$ relative\\
 Renaming and layout (section~\ref{sec:val-rename}) & unit tests and 19 runs after every step & identical to the last bit\\
-Repository regression (section~\ref{sec:val-regression}) & 11 cases, run by \code{ctest} & pass at tolerance 0\\
+Repository regression (section~\ref{sec:val-regression}) & 15 cases, run by \code{ctest} & pass at tolerance 0\\
 \bottomrule
 \end{tabular}
 \caption{The validation evidence.}
@@ -222,7 +222,12 @@ region and in DIS, the E143, E155 and EG1b targets, arbitrary polarization, the 
 internal and the full external correction, non-default model switches, all fixes
 switched on (for NH$_3$ and for $^3$He in the resonance region, which protects the
 \bugref{B18} fix), ND$_3$ in the resonance region and $^3$He in the resonance region and in
-DIS.
+DIS. These eleven run files set \key{models.model\_set = "2012"}: their references were
+made with the 2012 model set and stay valid. Four more cases (\code{*\_2021}: proton DIS
+with arbitrary polarization, the model variations, ND$_3$ in the resonance region, $^3$He in
+DIS) use the 2021 set, the default; their references are C++ results (the 2021 set itself
+was compared with the 2021 build of the Fortran package routine by routine, by
+\code{test\_sf2021}, and on the control files of the Fortran tests).
 A case passes if every number of its result table agrees with the reference to a relative
 tolerance (default $10^{-5}$, settable; 0 for refactorings). The suite takes a little over
 one minute on four cores. After the last change of the code (the guard of the \bugref{B18}

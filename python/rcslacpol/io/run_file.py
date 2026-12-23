@@ -318,8 +318,8 @@ OPTIONS = [
            "XCUT (kinematics file)", False, "double", ("rc", "x_cut")),
     # ---- [models] ----
     Option("models", "model_set",
-           "structure-function model set: the 2012 RCSLACPOL code, or the 2021 one (newer F1/F2\n"
-           "fits, 2021 proton A1 fit; S. Kuhn 2026, validation pending)",
+           "structure-function model set: 2021 (S. Kuhn's 2021 code: newer F1/F2 fits, 2021 proton\n"
+           "A1 fit) or 2012 (the 2012 RCSLACPOL code)",
            "(newSFs.f version)", False, "choice", ("models", "model_set"), choice="model_set"),
     Option("models", "unpolarized",
            "F1, F2: Christy-Bosted 2009 with the resonance R table, without it, or the 'dr' version;\n"

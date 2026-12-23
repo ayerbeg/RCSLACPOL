@@ -1,0 +1,24 @@
+# Regression case: proton (NH3), every model/systematic switch away from its default.
+[run]
+title = "[2021 model set, the default] regression: NH3 non-default switches"
+output_formats = ["table"]
+[target]
+material = "NH3"
+polarization = "transverse"
+[geometry]
+model = "E143"
+[radiative_correction]
+external_code = "extern"
+multi_soft_photons = true
+x_cut = 0.95
+[models]
+unpolarized = "CB09_dr"
+unpolarized_variation = "R_error"
+resonance_asymmetry = "A2_column1"
+dis_A1_variation = "minus_1sigma"
+g2 = "soffer_limit"
+[systematics]
+radiator_scale = 1.05
+external_soft_cut_GeV = 0.05
+[kinematics]
+points = [[9.7, 3.0, 7.0], [9.7, 7.6, 7.0], [5.7, 4.2, 12.0]]

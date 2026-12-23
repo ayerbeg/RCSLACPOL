@@ -87,7 +87,7 @@ shared \code{Context} and the data directory (\file{include\slash rcslacpol\slas
 using ModelFactory = std::function<std::unique_ptr<models::StructureFunctionModel>(
     Context& ctx, const std::string& data_dir)>;
 \end{cppcode}
-An empty factory selects the 2012 set. The command line accepts the factory in its
+An empty factory selects the set of \key{models.model\_set} (2021 by default). The command line accepts the factory in its
 \code{Options}, so a custom executable needs only a few lines. Example~7 of the distribution
 (\file{examples/07\_custom\_model/custom\_A1\_model.cpp}, built with the
 \file{CMakeLists.txt} of chapter~\ref{ch:layout}) replaces the DIS $A_1$ of the proton:
@@ -100,7 +100,7 @@ resonance tables) was unchanged, as expected.
 \begin{rcnote}[Selecting the model from the run file]
 To choose among several models by name, add a setting (e.g.\ \key{models.structure\_functions})
 as described in section~\ref{sec:newkey} and create the factory from it in
-\code{driver::run()}. Keep the default equal to the 2012 set so that existing run files keep
+\code{driver::run()}. Keep the default unchanged so that existing run files keep
 their meaning.
 \end{rcnote}
 
@@ -118,6 +118,6 @@ their meaning.
   and compare complete runs for the kinematics of interest; report the change of
   $A_{\mathrm{rc}}$ and $f_{\mathrm{rc}}$.
 \item Model tables: read them on first use, with a clear error naming the missing file.
-  \code{driver::run()} checks the tables of the 2012 set before the first point
+  \code{driver::run()} checks the tables of the model sets before the first point
   (\code{required\_tables}); extend that list if your model needs other files.
 \end{enumerate}

@@ -1,11 +1,12 @@
-# RCSLACPOL (Fortran, 2012 version) -- see README.md
+# RCSLACPOL (Fortran) -- see README.md
 #
-#   make                 build the program build/rcslacpol
+#   make                 build the program build/rcslacpol (2021 structure-function models)
+#   make MODELS=2012     build the 2012 program in build-2012/ (same targets: lib, test, ...)
 #   make lib             build/librcslacpol_fortran.a: every routine, the main program's entry
 #                        point renamed rcslacpol_fortran_main (to call the routines from C/C++)
 #   make test            quick tests (about 3 minutes); make test-all: every case (about 1.5 h)
 #   make DATADIR=/path   compile another default folder for the data tables
-#   make clean           remove the build folder
+#   make clean           remove the build folders
 
 ifeq ($(origin FC),default)
   FC = gfortran
@@ -14,9 +15,18 @@ endif
 # variables keeping their values between calls).
 FFLAGS ?= -ffixed-line-length-none -fno-automatic -std=legacy -O2 -funroll-loops
 DATADIR ?= $(CURDIR)/data
-BUILD = build
-
-SRCS = $(wildcard src/*.f)
+# Model set: 2021 (default; newSFs.f of S. Kuhn, 1/19/2026, with the package fixes) or 2012
+# (newSFs_2012.f, the program of 2012; the 2021-only files are left out).
+MODELS ?= 2021
+ifeq ($(MODELS),2012)
+  BUILD = build-2012
+  SRCS = $(filter-out src/newSFs.f src/F1F207.f src/f1f221redux.f src/sek_2021.f,$(wildcard src/*.f))
+else ifeq ($(MODELS),2021)
+  BUILD = build
+  SRCS = $(filter-out src/newSFs_2012.f,$(wildcard src/*.f))
+else
+  $(error MODELS must be 2021 or 2012)
+endif
 OBJS = $(patsubst src/%.f,$(BUILD)/%.o,$(SRCS))
 
 all: $(BUILD)/rcslacpol
@@ -46,12 +56,12 @@ $(BUILD):
 	mkdir -p $@
 
 test: all
-	tests/run_tests.sh quick
+	RCSLACPOL_MODELS=$(MODELS) RCSLACPOL_EXE=$(CURDIR)/$(BUILD)/rcslacpol tests/run_tests.sh quick
 
 test-all: all
-	tests/run_tests.sh all
+	RCSLACPOL_MODELS=$(MODELS) RCSLACPOL_EXE=$(CURDIR)/$(BUILD)/rcslacpol tests/run_tests.sh all
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf build build-2012
 
 .PHONY: all lib test test-all clean

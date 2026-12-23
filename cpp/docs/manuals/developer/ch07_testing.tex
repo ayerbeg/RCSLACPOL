@@ -23,8 +23,9 @@ $ ctest --test-dir build -j4                 # all tests
 $ ctest --test-dir build -L regression -j4   # only the regression cases
 $ ctest --test-dir build -R p_variations --output-on-failure   # one case, verbose
 \end{shellcode}
-The eleven cases take about 210~s of computing time, a little over one minute with four
-parallel jobs. A summary line per case reports the largest relative deviation found:
+The fifteen cases (eleven pinned to the 2012 model set, whose references predate the 2021
+default, and four with the 2021 set) take about 330~s of computing time, about one and a
+half minutes with four parallel jobs. A summary line per case reports the largest relative deviation found:
 \begin{plaincode}
 -- p_variations: OK: 3 rows, largest relative deviation 0.00e+00 (tolerance 1.0e-05)
 \end{plaincode}
@@ -141,16 +142,22 @@ holds the comparison and its report.
 \code{test\_christy\_bosted09} & Christy--Bosted 2009 inelastic and quasi-elastic, standard and ``dr'', p to nuclei\\
 \code{test\_targets} & radiator models E143, E155, EG1a, EG1b over vertex and angle grids\\
 \code{test\_sf2012} & the 2012 model set: $F_1,F_2,g_1,g_2,A_1,A_2$, deuteron, $^3$He, form factors, Pauli suppression, $A_1$ fit\\
+\code{test\_sf2021} & the 2021 model set: $F_1,F_2$ for SFchoice 10--25 (p, n, d, $^3$He), the 2021 proton $A_1$ fit\\
 \code{test\_rc\_core} & the internal RC (Born, $\delta_{VR}$, tails) for all targets and both methods, the external RC (old and new code, peaking and full), the energy-loss functions; about 12 minutes\\
 \bottomrule
 \end{tabularx}
 \end{center}
-To build them, build the library of the Fortran package (\code{make lib} in the folder
-\file{fortran}) and configure with
+To build them, build both libraries of the Fortran package (in the folder \file{fortran}:
+\code{make MODELS=2012 lib} gives \file{build-2012/librcslacpol\_fortran.a}, \code{make lib}
+gives the 2021 one in \file{build/}) and configure with
 \begin{shellcode}
 $ cmake -S . -B build -DRCSLACPOL_ORACLE_TESTS=ON \
-        -DORACLE_LIB=/path/to/fortran/build/librcslacpol_fortran.a
+        -DORACLE_LIB=/path/to/fortran/build-2012/librcslacpol_fortran.a \
+        -DORACLE_LIB_2021=/path/to/fortran/build/librcslacpol_fortran.a
 \end{shellcode}
+All tests except \code{test\_sf2021} use the 2012 library (the translations were validated
+routine by routine against the 2012 code); \code{test\_sf2021} is built only when
+\code{ORACLE\_LIB\_2021} is given.
 The tests run in \file{build/testrun/}, which receives links to the model tables (some
 Fortran routines write scratch files into their working directory). Each test prints, per
 quantity, the number of points, the largest relative difference and the largest difference

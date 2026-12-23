@@ -2,7 +2,7 @@
 
 
    X      Q2    THETA    A0      A1_I    A0/A1_I ADIFF_I  DELU_I   DELP_I    A1_E    A0/A1_E ADIFF_E    FRC      ARC    DELU_E   DELP_E
- 0.027   1.67   2.750  0.0492   0.0447    1.102   0.455    52.14     38.09   0.0405    1.217    0.878   0.903     0.442    93.74     59.22
+ 0.027   1.67   2.750  0.0492   0.0447    1.102   0.454    52.13     38.09   0.0405    1.217    0.877   0.903     0.441    93.71     59.22
 
  Peaking approximation used for INTERNAL.
  Peaking approximation used for EXTERNAL.

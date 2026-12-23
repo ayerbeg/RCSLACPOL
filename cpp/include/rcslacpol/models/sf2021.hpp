@@ -14,11 +14,10 @@
  * @brief The 2021 RCSLACPOL structure-function model set: the 2012 set with the newer
  *        unpolarized resonance fits and the 2021 proton A1 fit.
  *
- * NOTICE (December 2026): this layer is translated from files that S. Kuhn is still
- * completing.  A 2021 neutron A1 fit does not exist (IA1 = 7..9 give A1 = 0 for
- * everything but the proton), and further files may follow.  Numerical validation
- * against the Fortran of work/fortran_2021 is pending (Translation guide, validation
- * chapter).  The 2012 set (sf2012.hpp) stays the default.
+ * The default model set since December 2026 (models.model_set; the 2012 set, sf2012.hpp,
+ * stays selectable).  Validated against the Fortran package (fortran/, the 2021 build:
+ * newSFs.f of 1/19/2026 with the fixes of defects B19, B55, B56).  A 2021 neutron A1 fit
+ * does not exist: IA1 = 7..9 give A1 = 0 for everything but the proton.
  *
  * What changes with respect to StructureFunctions2012 (newSFs.f 2012 -> 1/19/2026)
  * ---------------------------------------------------------------------------
@@ -67,7 +66,7 @@ inline constexpr int dis_A1_2021_n_params = 9;    ///< [NUMP] sek_2021 proton fi
 /// resonance fits (defect B55).
 enum class OldFitsAboveQ2Limit {
   DisOnly,     ///< resonance part switched off from Q^2 = limit: DIS model alone (agreed with
-               ///< S. Kuhn 2026-12-22; the work/fortran_2021 code)
+               ///< S. Kuhn 2026-12-22; fortran/src/newSFs.f)
   Unprotected  ///< the 2021 file as received: F1F2IN07/09 used up to Q^2 = 12 (wrong for d, n, 3He)
 };
 struct Options2021 {

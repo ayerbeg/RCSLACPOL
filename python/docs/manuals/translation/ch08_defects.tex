@@ -78,7 +78,7 @@ B15 & rcslacpol.f (\fort{RADCROSS}) & \cls{HAZARD} & \trt{CHANGED} & $x_\text{cu
 B16 & rcslacpol.f:501--506 & \cls{HAZARD} & \trt{KEPT} & E142: radiators undefined outside the angle windows\\
 B17 & instruct.inc & \cls{TYPO} & \trt{N/A} & comment says 4\,\%, code uses 5\,\%\\
 B18 & newSFs.f:1038--1039 & \cls{BUG} & \trt{FIX} & $^3$He resonance $A_1$, $A_2$: neutron dropped\\
-B19 & newSFs.f (2021) & \cls{I/O} & \trt{N/A} & 2021 version would close the main output file (solved in the Fortran 2021 working copy)\\
+B19 & newSFs.f (2021) & \cls{I/O} & \trt{N/A} & 2021 version would close the main output file (solved in the Fortran package)\\
 B20 & inte155.f:107 & \cls{BUG} & \trt{CHANGED} & single-precision constant passed as double: exit angle read from garbage\\
 B21 & data files, sek\_me.f:62--71 & \cls{DATA} & \trt{CHANGED} & neutron DIS $A_1$ fit file incomplete\\
 B22 & sek\_me.f:172 & \cls{LATENT} & \trt{FIX} & deuteron $A_1$ error uses variances as standard deviations\\
@@ -160,11 +160,11 @@ control file) say that they change the radiator thicknesses by 4\,\%; the code u
 \key{systematics.radiator\_scale}.
 
 \defect{B19}{The 2021 version would close the output file}{I/O}{N/A}
-\dpart{Fortran} The 2021 \file{newSFs.f} (not buildable, not translated) opens its data
-files on units 7--10; unit 10 is the main output file, which would be closed.
-\dpart{Status} Solved (December 2026) in the working copy of the 2021 Fortran
-(\file{work/fortran\_2021}): the tables are opened through \fort{OPENDATA} on units 77--80,
-as in the 2012 version. The translations (2012 configuration) do not contain this code.
+\dpart{Fortran} The 2021 \file{newSFs.f} as received opens its data files on units 7--10; unit 10 is
+the main output file, which would be closed.
+\dpart{Status} Solved (December 2026) in the Fortran package (\file{fortran/src/newSFs.f}, the
+default 2021 build): the tables are opened through \fort{OPENDATA} on units 77--80, as in the
+2012 version. The translations read the tables with their own I/O and do not contain this code.
 
 \defect{B24}{Deuteron runs close the main output file}{I/O}{CHANGED}
 \dpart{Fortran} The first call of the deuteron smearing (Yoni.f:130--137, 191) closes units
@@ -412,7 +412,7 @@ $A_1 = 0$ and prints an error message at every call, i.e.\ millions of times in 
 
 \defect{B18}{$^3$He resonance asymmetries: neutron dropped}{BUG}{FIX}
 \dpart{Fortran} In the resonance region, the $^3$He asymmetries are combined from the
-nucleon ones as (newSFs.f:1038--1039)
+nucleon ones as (newSFs.f:1038--1039; the same lines are in the 2021 version, 1210--1211)
 \begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
 	  A2 = (0.87D0*A2n*dum1 - 2.D0*0.027D0*A2p)/(2.0D0 + dum1)
 	  A1 = (0.87D0*A1n*dum1 - 2.D0*0.027D0*A1p)/(2.0D0 + dum1)
@@ -532,7 +532,7 @@ quasi-elastic tail relative to the inelastic model. Kept.
 \defect{B52}{$^3$He quasi-elastic spin structure: proton with the wrong sign}{BUG}{KEPT}
 \dpart{Fortran} The quasi-elastic spin structure functions of $^3$He weight the nucleon
 form factors with $\sqrt{P\,\cdot}$ of the effective polarizations. To avoid the square
-root of the negative $P_p$, a later change (newSFs.f:121--131) uses $\sqrt{-P_p}$:
+root of the negative $P_p$, a later change (newSFs.f:121--131, unchanged in the 2021 version) uses $\sqrt{-P_p}$:
 \begin{fortrancode}[basicstyle=\ttfamily\scriptsize]
          IF(Z.LT.0) THEN
            GMP = GMP*DSQRT((-Z)*PS2)
@@ -577,7 +577,7 @@ $^3$He $\approx p/3$, weighted by at most 14.6\,\% in the blend.
 that window only. The 2012 code is not affected.
 \dpart{Python} As agreed with S.~Kuhn, the default (\key{models.old\_fits\_above\_Q2\_11 =
 "dis\_only"}) uses the DIS model alone from $Q^2=11$ upwards for SFchoice $\le19$ (also
-applied in the Fortran working copy used as oracle); \code{"unprotected"} reproduces the file as
+applied in the Fortran package, \file{fortran/src/newSFs.f}); \code{"unprotected"} reproduces the file as
 received. The rule is one overridable method (\code{old\_resonance\_fits\_usable}, models/sf2021.py).
 
 \defect{B56}{2021 set: deuteron hook removed from INELnew}{BUG}{CHANGED}
@@ -586,7 +586,7 @@ deuteron directly instead of the 2012 route through \fort{DSFs}/\fort{Yoni} (sep
 smeared proton and neutron); that path gives zero unpolarized and NaN polarized cross sections
 (ND3 targets).
 \dpart{Python} The 2012 route is kept for the deuteron, as agreed with S.~Kuhn (and restored in the
-Fortran working copy); ND3 runs with the 2021 set are then identical to the 2012 ones where
+Fortran package); ND3 runs with the 2021 set are then identical to the 2012 ones where
 the models coincide.
 
 \section{Target models}\label{sec:def-targets}

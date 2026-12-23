@@ -16,10 +16,11 @@ the outputs of its 24 test cases.
   \file{tests/regression/run\_legacy\_cases.py} runs the 24 control files of the Fortran
   package (copied to \file{tests/regression/legacy\_cases/}, with their kinematics files)
   and compares \file{test.out}, \file{test.top} and the high-precision file with the
-  outputs of the Fortran (\file{tests/regression/legacy\_reference/}). It needs neither
+  outputs of the Fortran (\file{tests/regression/legacy\_reference/} for the 2021 model set,
+  \file{legacy\_reference\_2012/} with \code{-{}-models 2012}). It needs neither
   the Fortran nor a compiler.
 \item[Regression of the TOML route] \file{tests/regression/run\_toml\_cases.py} runs the
-  eleven run files of \file{tests/regression/toml\_cases/} and compares the result tables
+  fifteen run files of \file{tests/regression/toml\_cases/} and compares the result tables
   with \file{tests/regression/toml\_reference/} (the C++ results), number by number.
 \item[Routine-level tests] \file{tests/test\_oracle\_*.py}: the tests of
   section~\ref{sec:val-l1}. Each calls a Python function and its Fortran twin and compares
@@ -36,7 +37,7 @@ From the folder \file{python}:
 python3 tests/regression/run_legacy_cases.py --jobs 4          # 15 cases, ~25 min on 4 cores
 python3 tests/regression/run_legacy_cases.py all --jobs 8      # all 24, several hours
 python3 tests/regression/run_legacy_cases.py e143_1 eg1b_3      # named cases
-python3 tests/regression/run_toml_cases.py --jobs 4             # 11 run files
+python3 tests/regression/run_toml_cases.py --jobs 4             # 15 run files
 \end{shellcode}
 Each case runs in a new folder \file{tests/regression/runs/<date-time>/<case>}, which is
 kept (\code{-{}-runs DIR} puts them elsewhere). The model tables are those of the package,
@@ -51,6 +52,7 @@ section~\ref{sec:val-regression}) or \emph{DIFFERS}; only the last is a failure.
 The routine tests need gfortran and the Fortran package:
 \begin{shellcode}
 tests/oracle/build_oracle.sh                  # or: build_oracle.sh /path/to/fortran/src
+tests/oracle/build_oracle.sh "" liboracle2021.so   # 2021 set (test_oracle_sf2021)
 python3 -m unittest discover -s tests -v      # all routine tests (about one hour)
 RCSLACPOL_QUICK=1 python3 -m unittest tests.test_oracle_sf2012   # thinned grids
 \end{shellcode}
@@ -71,7 +73,8 @@ exact internal correction and multi-soft photons, several hours in Python).
 \item Write a control file for the Fortran (or convert a run file in the other direction
   by hand; \code{-{}-convert} shows the run file equivalent to a control file).
 \item Run the Fortran in a fresh directory with the data tables
-  (\file{fortran/build/rcslacpol control.file}).
+  (\file{fortran/build/rcslacpol control.file} for the 2021 set,
+  \file{fortran/build-2012/rcslacpol} for the 2012 one).
 \item Run the Python on the same control file in another fresh directory; with a control
   file it writes \file{test.out} and \file{test.top} in the working directory, as the
   Fortran does (add \code{high} for the high-precision variant):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # run_legacy_cases.py
 # RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
-# Python translation, version 0.2.1 (December 2026)
+# Python translation, version 0.3 (December 2026)
 #
 # New code of the Python translation (no Fortran counterpart).
 # Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
@@ -9,15 +9,19 @@
 
 """Regression test against the Fortran: runs the Python program on the legacy control files
 of the Fortran reference package and compares test.out / test.top / test.out.high with the
-outputs of the original 2012 Fortran (legacy_reference/).
+outputs of the Fortran: legacy_reference/ (2021 model set, the default; outputs of the 2021
+build of fortran/) or legacy_reference_2012/ (--models 2012; outputs of the original 2012
+Fortran).
 
     python3 tests/regression/run_legacy_cases.py              quick set
     python3 tests/regression/run_legacy_cases.py all          every case (many hours, see below)
     python3 tests/regression/run_legacy_cases.py CASE ...     the named cases (legacy_cases/CASE.file)
-    options:  --jobs N   cases run in parallel (default 1)
-              --runs DIR directory for the run folders (default tests/regression/runs)
+    options:  --jobs N        cases run in parallel (default 1)
+              --runs DIR      directory for the run folders (default tests/regression/runs)
+              --models M      model set, 2021 (default) or 2012: passed to the program as
+                              --model-set=M and selects the references
 
-Each case runs in a new folder runs/<date-time>/<case>, which is kept.  The model tables are
+Each case runs in a new folder runs/<date-time>-<models>/<case>, which is kept.  The model tables are
 those of the package (rcslacpol/data) overlaid with the padded neutron A1 fit of tests/data
 (see tests/data/README.md), copied once to runs/<date-time>/data.
 
@@ -50,7 +54,8 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 PYROOT = os.path.dirname(os.path.dirname(HERE))
 CASES_DIR = os.path.join(HERE, "legacy_cases")
-REF_DIR = os.path.join(HERE, "legacy_reference")
+REF_DIRS = {"2021": os.path.join(HERE, "legacy_reference"),
+            "2012": os.path.join(HERE, "legacy_reference_2012")}
 
 QUICK = ("shipped eg1b_nh3 e155_nh3 e155_nh3_high nd3_short e143_1 e155_1_arbi e155_1_tran "
          "e155_1_tp_zt_ms e155_1_oldext e155_3 e80_xcut eg1a_1 eg1b_2 eg1b_3").split()
@@ -58,7 +63,8 @@ LONG = "e143_2 e143_4 e155_2 e155_4 eg1b_4 e142_he3 e154_he3 eg1b_1_full nd3_eg1
 
 #: Cases whose printed values differ from the Fortran by more than one unit of the last digit
 #: because of the double-precision constants (Translation guide, "Validation"): case ->
-#: (largest allowed difference in units of the last printed digit, reason).
+#: (largest allowed difference in units of the last printed digit, reason).  Measured with
+#: the 2012 model set; they are properties of the numerics and apply to both sets.
 KNOWN_DEVIATIONS = {
     "eg1b_nh3": (50, "point 14 lies just above the pion threshold, where sigma_Born is almost 0: "
                      "DELU = 18814 % and its last digits are noise"),
@@ -143,7 +149,7 @@ def prepare_data(runs):
     return d
 
 
-def run_case(case, runs, data_dir):
+def run_case(case, runs, data_dir, models):
     ctl = os.path.join(CASES_DIR, case + ".file")
     if not os.path.exists(ctl):
         return case, 0.0, [("-", "DIFFERS", [f"no control file {ctl}"])], 1
@@ -153,7 +159,8 @@ def run_case(case, runs, data_dir):
     for f in os.listdir(CASES_DIR):
         if f.endswith(".dat"):
             shutil.copy(os.path.join(CASES_DIR, f), d)
-    cmd = [sys.executable, "-m", "rcslacpol", case + ".file"] + (["high"] if case.endswith("_high") else [])
+    cmd = ([sys.executable, "-m", "rcslacpol", case + ".file"] + (["high"] if case.endswith("_high") else [])
+           + [f"--model-set={models}"])
     env = dict(os.environ, RCSLACPOL_DATA=data_dir,
                PYTHONPATH=PYROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
     t0 = time.time()
@@ -162,15 +169,18 @@ def run_case(case, runs, data_dir):
     dt = time.time() - t0
     results = []
     allowed = KNOWN_DEVIATIONS.get(case, (1.0, ""))[0]
-    for ref in sorted(os.listdir(REF_DIR)):
+    ref_dir = REF_DIRS[models]
+    for ref in sorted(os.listdir(ref_dir)):
         if ref.startswith(case + "."):
             out = ref[len(case) + 1:]
-            results.append((out,) + compare_files(os.path.join(REF_DIR, ref), os.path.join(d, out), allowed))
+            results.append((out,) + compare_files(os.path.join(ref_dir, ref), os.path.join(d, out), allowed))
+    if not results:
+        results.append(("-", "DIFFERS", [f"no reference for {case} in {ref_dir}"]))
     return case, dt, results, status
 
 
 def main(argv):
-    jobs, runs_root, names = 1, os.path.join(HERE, "runs"), []
+    jobs, runs_root, names, models = 1, os.path.join(HERE, "runs"), [], "2021"
     k = 0
     while k < len(argv):
         if argv[k] == "--jobs":
@@ -178,6 +188,11 @@ def main(argv):
             k += 1
         elif argv[k] == "--runs":
             runs_root = os.path.abspath(argv[k + 1])
+            k += 1
+        elif argv[k] == "--models":
+            models = argv[k + 1]
+            if models not in REF_DIRS:
+                sys.exit("--models must be 2021 or 2012")
             k += 1
         else:
             names.append(argv[k])
@@ -188,13 +203,13 @@ def main(argv):
         cases = QUICK + LONG
     else:
         cases = names
-    runs = os.path.join(runs_root, time.strftime("%Y%m%d-%H%M%S"))
+    runs = os.path.join(runs_root, time.strftime("%Y%m%d-%H%M%S") + "-" + models)
     os.makedirs(runs)
-    print(f"runs in {runs}", flush=True)
+    print(f"runs in {runs} (model set {models}, references {os.path.basename(REF_DIRS[models])})", flush=True)
     data_dir = prepare_data(runs)
     n_fail = 0
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for case, dt, results, status in pool.map(lambda c: run_case(c, runs, data_dir), cases):
+        for case, dt, results, status in pool.map(lambda c: run_case(c, runs, data_dir, models), cases):
             line = ", ".join(f"{out} {verdict}" for out, verdict, _ in results)
             if status != 0:
                 line += f", exit code {status}"

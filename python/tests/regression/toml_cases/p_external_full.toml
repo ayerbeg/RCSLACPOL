@@ -12,3 +12,6 @@ t_after_X0 = 0.04
 external = "full"
 [kinematics]
 points = [[2.3, 1.2, 20.0]]
+
+[models]
+model_set = "2012"   # the references are outputs of the 2012 model set

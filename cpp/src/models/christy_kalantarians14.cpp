@@ -9,7 +9,7 @@
  * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
  *                  with Claude (Anthropic)
  */
-// Line numbers refer to work/fortran_2021/src/newSFs.f (Kuhn's file with the B19 fix).
+// Line numbers refer to fortran/src/newSFs.f (Kuhn's 2021 file with the package fixes).
 #include "rcslacpol/models/christy_kalantarians14.hpp"
 
 #include <algorithm>

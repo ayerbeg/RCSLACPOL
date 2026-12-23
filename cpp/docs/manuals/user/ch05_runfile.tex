@@ -179,8 +179,8 @@ kinematics table.
 \toprule
 \textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
 \midrule
-\key{model\_set} & \code{"2012"} & structure-function model set: \code{2012} (the 2012
-  RCSLACPOL code) or \code{2021} (S.~Kuhn's 2021 code, validation pending; see below) & ---\\
+\key{model\_set} & \code{"2021"} & structure-function model set: \code{2021} (S.~Kuhn's
+  2021 code, see below) or \code{2012} (the 2012 RCSLACPOL code) & ---\\
 \key{unpolarized} & \code{"CB09"} & $F_1,F_2$: \code{CB09} (Christy--Bosted 2009 + resonance
   $R$ table), \code{CB09\_noRtable}, \code{CB09\_dr}; set 2021 also \code{CB07},
   \code{CK14}, \code{Christy21} & SFchoice\\
@@ -225,11 +225,14 @@ The models are described in the \emph{Physics manual}; in short:
 The variations exist to estimate the model dependence of the correction
 (chapter~\ref{ch:syst}).
 
-\paragraph{The 2021 model set.} \key{model\_set = "2021"} (or \code{--model-set=2021})
-uses the structure-function code that S.~Kuhn updated after 2012 (\code{newSFs.f} of
-1/19/2026, received in December 2026; some of its files are still to come, and its numerical
-validation and physics checks are pending, so the default stays \code{2012}). Differences:
+\paragraph{The 2021 and 2012 model sets.} The default, \key{model\_set = "2021"}, is the
+structure-function code that S.~Kuhn updated after 2012 (\code{newSFs.f} of 1/19/2026,
+received in December 2026), with the corrections agreed with him; it is also the default
+build of the Fortran package. \key{model\_set = "2012"} (or \code{--model-set=2012})
+reproduces the 2012 program. The 2021 set differs from the 2012 one in:
 \begin{itemize}
+\item the resonance/DIS transition: the resonance fit is used for $Q^2<12$, $W^2<10$\,GeV$^2$
+  (2012: 10, 9) and blended into DIS from $Q^2>8$ or $W^2>6$\,GeV$^2$ (2012: 4, 6);
 \item \key{unpolarized}: additionally \code{CB07} (Christy--Bosted 2007, SFchoice 10, no
   variations), \code{CK14} (Christy--Kalantarians 2014, SFchoice 20--22) and
   \code{Christy21} (Christy et al.\ 2021, SFchoice 23--25). \code{CK14} and \code{Christy21}
@@ -245,7 +248,11 @@ validation and physics checks are pending, so the default stays \code{2012}). Di
 \item the deuteron uses the convolution of the free nucleons, as in 2012 (defect B56), and
   defect B02 is corrected in the 2021 code.
 \end{itemize}
-Old control files with SFchoice 10 or 20--25, or IA1 7--9, select the 2021 set automatically.
+Old control files are run with the 2021 set as well, like the Fortran package's default
+build; \code{--model-set=2012} runs them with the 2012 set (SFchoice 10, 20--25 and IA1 7--9
+exist only in the 2021 set).
+For the E143 kinematics of example~2 the 2021 set changes $\delta_u$ by 0.1--1.5\,\% and
+$f_\mathrm{rc}$ by at most 0.12\,\%; examples 1 and 3--5 do not change.
 
 \section{\texttt{[systematics]}, \texttt{[numerics]}, \texttt{[fixes]}}
 \begin{center}\small

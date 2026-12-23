@@ -11,3 +11,6 @@ spin_azimuth_deg = 30.0
 model = "E155"
 [kinematics]
 file = "e155_arbitrary_kinematics.dat"
+
+[models]
+model_set = "2012"   # the references are outputs of the 2012 model set

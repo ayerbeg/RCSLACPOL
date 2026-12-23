@@ -62,14 +62,14 @@ bool enable_fix(Fixes& fixes, const std::string& id);
 /// Creates the structure-function model of a run.  The model receives the shared Context
 /// (flags, run constants, fixes) and the directory of the data tables.  This is the
 /// plug-in point for a new model (the Developer manual): an empty factory selects the
-/// 2012 model set, models::StructureFunctions2012.
+/// set of models.model_set: StructureFunctions2021 (default) or StructureFunctions2012.
 using ModelFactory =
     std::function<std::unique_ptr<models::StructureFunctionModel>(Context& ctx, const std::string& data_dir)>;
 
 class Engine {
  public:
   /// Sets up models and RC for the run (reads the first data tables from `data_dir`).
-  /// `model_factory`: structure-function model to use (empty = StructureFunctions2012).
+  /// `model_factory`: structure-function model to use (empty = the set of models.model_set).
   /// Throws std::runtime_error for an unknown fix id.
   Engine(const config::RunConfig& cfg, const std::string& data_dir, const ModelFactory& model_factory = {});
   ~Engine();

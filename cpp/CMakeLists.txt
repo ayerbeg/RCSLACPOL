@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(rcslacpol_cpp VERSION 0.2 LANGUAGES CXX)
+project(rcslacpol_cpp VERSION 0.3 LANGUAGES CXX)
 
 # C++ translation of RCSLACPOL (radiative corrections to polarized inclusive electron
 # scattering, SLAC/JLab), 2012 configuration.
@@ -116,8 +116,9 @@ add_custom_target(regression_update_references
 # ---------------------------------------------------------------------------
 # Unit-level validation against the original Fortran (maintainers only): the tests in
 # tests/test_*.cpp call each C++ function and its Fortran twin, from the static library of
-# the Fortran reference package of the suite ('make lib' in its folder).  Configure with
-#   -DRCSLACPOL_ORACLE_TESTS=ON -DORACLE_LIB=/path/to/fortran/build/librcslacpol_fortran.a
+# the Fortran reference package of the suite, 2012 build ('make MODELS=2012 lib' in its folder).
+# Configure with
+#   -DRCSLACPOL_ORACLE_TESTS=ON -DORACLE_LIB=/path/to/fortran/build-2012/librcslacpol_fortran.a
 # ---------------------------------------------------------------------------
 set(ORACLE_LIB "" CACHE FILEPATH "Static library of the original Fortran routines (optional)")
 option(RCSLACPOL_ORACLE_TESTS "Build the unit tests against the original Fortran" OFF)
@@ -146,11 +147,12 @@ if(RCSLACPOL_ORACLE_TESTS AND EXISTS "${ORACLE_LIB}")
   endforeach()
 endif()
 
-# The 2021 model set (models.model_set = "2021") against the Fortran 2021 working copy
-# (newSFs.f of 1/19/2026 with the fixes of defects B55, B56; maintainers only): same routine
-# names as the 2012 oracle, hence its own library and executable.  Configure with
-#   -DRCSLACPOL_ORACLE_TESTS=ON -DORACLE_LIB_2021=/path/to/work/fortran_2021/build/librcslacpol_fortran.a
-set(ORACLE_LIB_2021 "" CACHE FILEPATH "Static library of the Fortran 2021 working copy (optional)")
+# The 2021 model set (models.model_set = "2021", the default) against the 2021 build of the
+# Fortran package (newSFs.f of 1/19/2026 with the fixes of defects B19, B55, B56; 'make lib';
+# maintainers only): same routine names as the 2012 oracle, hence its own library and
+# executable.  Configure with
+#   -DRCSLACPOL_ORACLE_TESTS=ON -DORACLE_LIB_2021=/path/to/fortran/build/librcslacpol_fortran.a
+set(ORACLE_LIB_2021 "" CACHE FILEPATH "Static library of the Fortran package, 2021 build (optional)")
 if(RCSLACPOL_ORACLE_TESTS AND EXISTS "${ORACLE_LIB_2021}")
   set(TESTRUN_DIR ${CMAKE_CURRENT_BINARY_DIR}/testrun)
   file(MAKE_DIRECTORY ${TESTRUN_DIR})

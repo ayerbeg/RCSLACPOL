@@ -11,6 +11,7 @@ t_before_X0 = 0.01
 t_after_X0 = 0.03
 radiator_Z = 2.0
 [models]
+model_set = "2012"   # the references are outputs of the 2012 model set
 quasielastic_suppression = "stein"
 [kinematics.grid]
 beam_energy_GeV = [5.7]

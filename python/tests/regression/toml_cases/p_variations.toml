@@ -12,6 +12,7 @@ external_code = "extern"
 multi_soft_photons = true
 x_cut = 0.95
 [models]
+model_set = "2012"   # the references are outputs of the 2012 model set
 unpolarized = "CB09_dr"
 unpolarized_variation = "R_error"
 resonance_asymmetry = "A2_column1"

@@ -14,4 +14,4 @@ translation, and validated against the Fortran.
 Main entry points: ``python -m rcslacpol`` (command line, :mod:`rcslacpol.program`) and
 :class:`rcslacpol.engine.Engine` (library use, one point at a time).  See the User manual.
 """
-__version__ = "0.2.1"
+__version__ = "0.3"

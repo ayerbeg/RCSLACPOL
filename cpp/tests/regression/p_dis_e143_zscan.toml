@@ -9,3 +9,6 @@ model = "E143"
 vertex_sampling = "z_scan"
 [kinematics]
 points = [[9.7, 3.0, 4.5], [9.7, 7.0, 4.5], [9.7, 5.0, 7.0]]
+
+[models]
+model_set = "2012"   # the references are outputs of the 2012 model set

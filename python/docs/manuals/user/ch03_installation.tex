@@ -126,9 +126,9 @@ A first check takes a few seconds:
 $ python -m rcslacpol --template check.toml && python -m rcslacpol --print-config check.toml
 \end{shellcode}
 The distribution also contains regression tests: complete runs of the program whose results
-are compared, number by number, with stored reference results. The eleven run-file cases
-cover proton, deuteron and $^3$He, the resonance region and DIS, and every radiator
-method; their references are the results of the C++ translation:
+are compared, number by number, with stored reference results. The fifteen run-file cases
+cover proton, deuteron and $^3$He, the resonance region and DIS, every radiator method and
+both model sets; their references are the results of the C++ translation:
 \begin{shellcode}
 $ python tests/regression/run_toml_cases.py --jobs 4
 runs in tests/regression/runs/toml-20261213-072045

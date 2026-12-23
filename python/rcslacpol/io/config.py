@@ -118,7 +118,7 @@ class RcSettings:
 
 @dataclass
 class ModelSettings:
-    model_set: str = "2012"              # "2012" (default) or "2021" (models/sf2021.py)
+    model_set: str = "2021"              # "2021" (default, models/sf2021.py) or "2012" (models/sf2012.py)
     unpolarized: str = "CB09"
     old_fits_above_Q2_11: str = "dis_only"   # 2021 set, codes 10-19 above Q2 = 11 (defect B55)
     unpolarized_variation: str = "nominal"
@@ -305,8 +305,6 @@ def validate(c, warnings):
         if m.dis_A1 == "sek_2021":
             err.append("models.dis_A1 'sek_2021' needs models.model_set = \"2021\"")
     else:
-        warnings.append('models.model_set = "2021": translated from files S. Kuhn is still completing; '
-                        "numerical validation pending (docs/KUHN_2026_FILES.md)")
         if m.unpolarized == "CB07" and m.unpolarized_variation != "nominal":
             err.append("models.unpolarized 'CB07' (SFchoice 10) has no unpolarized_variation")
         if m.unpolarized in ("CK14", "Christy21") and c.target.material == "3He":

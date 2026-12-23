@@ -287,8 +287,6 @@ std::vector<std::string> validate(const RunConfig& c, std::vector<std::string>& 
                     "' needs models.model_set = \"2021\"");
     if (m.dis_A1 == "sek_2021") err.push_back("models.dis_A1 'sek_2021' needs models.model_set = \"2021\"");
   } else {
-    warnings.push_back("models.model_set = \"2021\": translated from files S. Kuhn is still completing; "
-                       "numerical validation pending (docs/KUHN_2026_FILES.md)");
     if (m.unpolarized == UnpolarizedModel::CB07 && m.unpolarized_variation != UnpolarizedVariation::Nominal)
       err.push_back("models.unpolarized 'CB07' (SFchoice 10) has no unpolarized_variation");
     if ((m.unpolarized == UnpolarizedModel::CK14 || m.unpolarized == UnpolarizedModel::Christy21) &&

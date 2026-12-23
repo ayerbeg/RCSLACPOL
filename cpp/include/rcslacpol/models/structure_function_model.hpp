@@ -17,7 +17,8 @@
  * elastic or quasi-elastic peak.  In the Fortran, sigmarNEW.f calls exactly two model
  * entry points, INELnew and ELASnew, and the main program calls Q_E_VANORDEN_INITnew.
  * Any class that implements this interface can be plugged into the calculation;
- * StructureFunctions2012 (include/rcslacpol/models/sf2012.hpp) is the 2012 model set.
+ * StructureFunctions2021 (sf2021.hpp, the default) and StructureFunctions2012 (sf2012.hpp)
+ * are the 2021 and 2012 model sets.
  *
  * Conventions (Kukhto & Shumeiko, Nucl. Phys. B219 (1983) 412), per nucleus:
  *  - W1 = F1/M, W2 = F2/nu                  [GeV^-1]

@@ -49,7 +49,7 @@ USAGE = """\
 Usage:
   python -m rcslacpol RUN.toml [--set section.key=value ...] [--fix=ID ...] [--force]
       run the radiative corrections described by a TOML run file
-  python -m rcslacpol CONTROL.file [high] [--fix=ID ...] [--model-set=2021] [--force]
+  python -m rcslacpol CONTROL.file [high] [--fix=ID ...] [--model-set=2012] [--force]
       run with a legacy Fortran control file (test.out/test.top as the Fortran)
   python -m rcslacpol --template [FILE]
       write a commented run-file template with every option (default: stdout)
@@ -62,14 +62,14 @@ Options:
   --set section.key=value  override one setting, e.g. --set models.g2=zero
   --fix=ID                 enable the correction of defect ID (Translation guide; "all" = every one)
   --force                  replace existing output files
-  --model-set=2012|2021    structure-function model set (default 2012; also models.model_set)
+  --model-set=2012|2021    structure-function model set (default 2021; also models.model_set)
 Model tables are read from run.data_dir, else $RCSLACPOL_DATA, else the current directory if it
 holds them, else the data/ folder of the package.
 """
 
 
 def version_string():
-    return (f"rcslacpol (Python) {__version__} (Python translation of RCSLACPOL, 2012 configuration), "
+    return (f"rcslacpol (Python) {__version__} (Python translation of RCSLACPOL; model sets 2021 (default) and 2012), "
             f"Python {platform.python_version()}")
 
 
@@ -125,13 +125,13 @@ def _error(msg):
 def run(input_file="rcslacpol.file", high_precision=False, overwrite=False, fixes=(), overrides=(),
         model_factory=None, model_set=""):
     """Runs the program; returns 0 on success, 1 for an input/output error (message printed).
-    ``model_factory``: structure-function model (None = the 2012 model set, see engine.py)."""
+    ``model_factory``: structure-function model (None = the set of models.model_set, see engine.py)."""
     # ---- configuration ----
     warnings = []
     toml_input = is_toml_file(input_file)
     try:
         if toml_input:
-            ov = list(overrides) + ([f"models.model_set={model_set}"] if model_set else [])
+            ov = list(overrides) + ([f'models.model_set="{model_set}"'] if model_set else [])   # a TOML string
             cfg = read_run_file(input_file, ov, warnings)
         else:
             if overrides:
@@ -141,9 +141,6 @@ def run(input_file="rcslacpol.file", high_precision=False, overwrite=False, fixe
                 if model_set not in ("2012", "2021"):
                     raise RuntimeError("--model-set: allowed 2012 or 2021")
                 cfg.models.model_set = model_set
-                if model_set == "2021":
-                    warnings.append("--model-set=2021: the 2021 model set (newSFs.f 1/19/2026, S. Kuhn); "
-                                    "validation pending")
     except (ConfigError, RuntimeError, ValueError) as e:
         return _error(str(e))
     cfg.fixes = list(cfg.fixes) + list(fixes)

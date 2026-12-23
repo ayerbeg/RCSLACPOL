@@ -5,7 +5,7 @@ proton, deuteron and ³He targets, from the quasi-elastic peak through the reson
 region to deep-inelastic scattering. C++17 translation of the Fortran program RCSLACPOL
 written for the SLAC experiments E142/E143/E154/E155 and the Jefferson Lab CLAS EG1
 experiments (L. Stuart, D. Reyna, S. Kuhn, F. Wesselmann, K. Griffioen), in its 2012
-version.
+version, with S. Kuhn's 2021 update of the structure-function models.
 
 For every kinematic point (E, E′, θ) the program computes the Born and the radiated
 cross sections and asymmetries, the elastic, quasi-elastic and inelastic radiative tails,
@@ -17,7 +17,8 @@ additive correction A_rc):
 - external corrections (bremsstrahlung in the target and windows) after Mo and Tsai and
   Tsai, for the built-in target geometries of E80, E130, E142, E143, E154, E155, EG1a,
   EG1b, or radiator thicknesses given by the user;
-- the structure-function models of the 2012 version (Christy–Bosted 2009, ALLM07, R1998,
+- the structure-function models of the 2021 set (default) or of the 2012 version
+  (Christy–Bosted 2009, in 2021 also 2007, Christy–Kalantarians 2014, Christy 2021; ALLM07, R1998,
   resonance A1/A2 tables, a DIS A1 fit, Wandzura–Wilczek g2, Fermi smearing for the
   deuteron).
 
@@ -29,7 +30,7 @@ output). No other library is needed.
 ```
 cmake -S . -B build
 cmake --build build -j8
-ctest --test-dir build -j4          # 10 regression cases, about one minute
+ctest --test-dir build -j4          # 15 regression cases, about 1.5 minutes
 ```
 
 The executable is `build/rcslacpol_cpp`. `cmake --install build` (with
@@ -76,9 +77,10 @@ original program, and `run_info.toml`, a complete re-runnable record of the run.
 
 ## Model sets
 
-The default is the 2012 structure-function model set. S. Kuhn's 2021 set (newer F1/F2
-fits, 2021 proton A1 fit) can be selected with `models.model_set = "2021"` or
-`--model-set=2021`; its validation is still in progress (User manual, `[models]`).
+The default is S. Kuhn's 2021 structure-function model set (newer F1/F2 fits, a wider
+resonance region, a 2021 proton A1 fit), the same as the default build of `fortran/`. The
+2012 set is selected with `models.model_set = "2012"` or `--model-set=2012` (User manual,
+`[models]`).
 The neutron DIS A1 fit in `data/` is the complete fit supplied by S. Kuhn in 2026 (the
 archived one was incomplete, defect B21; `data/README.md`).
 

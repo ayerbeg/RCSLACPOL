@@ -9,7 +9,7 @@
  */
 // Unit validation of the 2021 model set (StructureFunctions2021, F1F2IN07/F1F2QE07) against
 // the Fortran 2021 working copy (newSFs.f of 1/19/2026 + F1F207.f + sek_2021.f + the fixes of
-// defects B55, B56: work/fortran_2021).  Built only with -DORACLE_LIB_2021=<its static library>,
+// defects B55, B56: fortran/, 2021 build).  Built only with -DORACLE_LIB_2021=<its static library>,
 // whose routine names are those of the 2012 oracle, hence a separate executable.
 //
 // The Fortran 2021 copy reads its tables from its own data folder (datadir.inc), which

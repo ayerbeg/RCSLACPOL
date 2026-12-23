@@ -29,9 +29,11 @@ the outputs of its 24 test cases.
 With the Fortran package:
 \begin{shellcode}
 cd fortran
-make             # the program build/rcslacpol
-make lib         # build/librcslacpol_fortran.a, for the routine-level tests
-make test        # its outputs compared with the original's (about 3 minutes)
+make                    # the program build/rcslacpol (2021 model set, the default)
+make MODELS=2012        # the 2012 program build-2012/rcslacpol
+make MODELS=2012 lib    # build-2012/librcslacpol_fortran.a, for the routine-level tests
+make lib                # build/librcslacpol_fortran.a (2021), for test_sf2021
+make test MODELS=2012   # outputs compared with the original's (about 3 minutes)
 \end{shellcode}
 The package uses the options of the original build file. The rest of this section
 describes how the reference was built from the original distribution, for readers who
@@ -70,7 +72,8 @@ with an older state of the code.
 
 \begin{shellcode}
 cmake -S . -B build-oracle -DRCSLACPOL_ORACLE_TESTS=ON \
-      -DORACLE_LIB=/path/to/fortran/build/librcslacpol_fortran.a
+      -DORACLE_LIB=/path/to/fortran/build-2012/librcslacpol_fortran.a \
+      -DORACLE_LIB_2021=/path/to/fortran/build/librcslacpol_fortran.a
 cmake --build build-oracle -j4
 ctest --test-dir build-oracle -R '^test_' --output-on-failure
 \end{shellcode}

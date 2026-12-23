@@ -333,8 +333,8 @@ const std::vector<Option>& options() {
     // ---- [models] ----
     t.push_back(opt_enum<ModelSet>(
         "models", "model_set",
-        "structure-function model set: the 2012 RCSLACPOL code, or the 2021 one (newer F1/F2\n"
-        "fits, 2021 proton A1 fit; S. Kuhn 2026, validation pending)",
+        "structure-function model set: 2021 (S. Kuhn's 2021 code: newer F1/F2 fits, 2021 proton\n"
+        "A1 fit) or 2012 (the 2012 RCSLACPOL code)",
         "(newSFs.f version)", false, {ModelSet::Y2012, ModelSet::Y2021},
         [](auto& c) -> auto& { return c.models.model_set; }));
     t.push_back(opt_enum<UnpolarizedModel>(

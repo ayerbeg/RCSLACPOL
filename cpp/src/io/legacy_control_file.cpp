@@ -176,7 +176,6 @@ RunConfig read_legacy_control_file(const std::string& path, bool high_precision,
     c.models.model_set = ModelSet::Y2021;
     c.models.dis_A1 = "sek_2021";
     c.models.dis_A1_variation = static_cast<DisA1Variation>(L.ia1 - 7);
-    warn("IA1=" + std::to_string(L.ia1) + " exists only in the 2021 code: the 2021 model set is used");
   } else
     warn("IA1=" + std::to_string(L.ia1) + " is not 4-6: the Fortran sets the DIS A1 to 0 and prints an error at every call (B07)");
   if (L.iexternal == 1)
@@ -196,7 +195,6 @@ RunConfig read_legacy_control_file(const std::string& path, bool high_precision,
       c.models.unpolarized = k < 3 ? UnpolarizedModel::CK14 : UnpolarizedModel::Christy21;
       c.models.unpolarized_variation = static_cast<UnpolarizedVariation>(k % 3);
     }
-    warn("SFchoice=" + std::to_string(L.sf_choice) + " exists only in the 2021 code: the 2021 model set is used");
   } else {
     warn("SFchoice=" + std::to_string(L.sf_choice) + " is not 11-19: the Fortran gives F1 = F2 = 0 (B05)");
   }

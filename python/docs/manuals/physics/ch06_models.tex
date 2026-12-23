@@ -1,10 +1,11 @@
-\chapter{Structure-function models of the 2012 configuration}
+\chapter{Structure-function models}
 \label{ch:models}
 
 The radiative tails sample the structure functions from the elastic peak to the measured
 point (figure~\ref{fig:plane}), so the model must cover the whole $(W,Q^2)$ plane. The
 2012 set (\code{StructureFunctions2012}, mainly S.~E.~Kuhn's \fort{newSFs.f}) is a
-patchwork of fits:
+patchwork of fits (the 2021 set, the default, differs in the few points listed in
+section~\ref{sec:models2021}):
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}lXX@{}}
 \toprule
@@ -224,6 +225,36 @@ with the Fermi momentum $k_F$ of
 \key{target.fermi\_momentum\_GeV}. The default is \code{tsai}, as in the 2012 control
 file. With $k_F=0$ (the default) \code{tsai} and \code{deforest} suppress nothing; the Fortran
 suggests $k_F=0.050$~GeV for ND$_3$ and 0.170~GeV for $^3$He, calling them ``guesses''.
+
+\section{The 2021 model set}
+\label{sec:models2021}
+The default model set, \key{models.model\_set = "2021"}, is S.~E.~Kuhn's update of
+\fort{newSFs.f} (version of 1/19/2026, with \fort{F1F207.f}, \fort{f1f221redux.f} and
+\fort{sek\_2021.f}), with the corrections agreed with him. It keeps everything described above
+except:
+\begin{itemize}
+\item \textbf{Resonance/DIS transition.} The blend of section~\ref{sec:unpol} is unchanged
+  in form, but its limits move: the resonance fit is evaluated for $Q^2<12$, $W^2<10$~GeV$^2$
+  and the DIS model from $Q^2>8$ or $W^2>6$~GeV$^2$, i.e.\ $a=(Q^2-8)/4$ and
+  $(W^2-6)/4$ in the transition formula (2012: $Q^2<10$, $W^2<9$; $Q^2>4$, $W^2>6$).
+  For the Christy~2021 fit the limits are 16 and 32~GeV$^2$ for both variables.
+\item \textbf{More resonance fits} for $F_1,F_2$ (SFchoice in brackets): Christy--Bosted~2007
+  (\fort{F1F207.f}, 10); Christy--Bosted~2009 with and without the $R$ table and the
+  ``dr'' variant (11--19, as in 2012); Christy--Kalantarians~2014 (20--22) and
+  Christy et al.~2021 (\fort{f1f221redux.f}, 23--25), both for proton and neutron only
+  (the code headers describe the neutron/deuteron fits as preliminary, to be published).
+  Deuteron targets then use the smeared nucleons; $^3$He is not available.
+\item \textbf{Deuteron above $Q^2=11$~GeV$^2$.} The 2007/2009 deuteron fits return zero
+  above $Q^2=11$~GeV$^2$, inside the extended resonance region (defect B55). By default
+  (\key{old\_fits\_above\_Q2\_11 = "dis\_only"}) the DIS model alone is used there for
+  SFchoice $\le19$.
+\item \textbf{Proton DIS $A_1$} (IA1 7--9, \key{dis\_A1 = "sek\_2021"}): a nine-parameter
+  fit (``MathLab fit by Pushpa 2021'' in \fort{sek\_2021.f}) with its own error. There is
+  no 2021 neutron fit: with IA1 7--9 the neutron DIS $A_1$ is zero, so this choice is meant
+  for proton targets; for d, n and $^3$He use the Teama--Guler--Kuhn fit above (IA1 4--6).
+\item \textbf{Defect B02} (the $Q^2$ scaling of $A_2^{p,n}$ in the resonance region below
+  $Q^2=0.0101$~GeV$^2$) is corrected.
+\end{itemize}
 
 \begin{rcwarn}[What the models do not contain]
 No EMC effect for $^3$He in DIS; no target-mass correction beyond $\gamma$ in

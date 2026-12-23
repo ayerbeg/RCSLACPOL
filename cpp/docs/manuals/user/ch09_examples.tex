@@ -59,11 +59,11 @@ Output (6~s):
 \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
  --- RCSLACPOL: input e143_nh3.toml (TOML run file) ---
  point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
-     1    9.700    4.500   0.0143   0.1794    1.92939    1.33982  0.57382   0.005051     1.46   (1/6)
-     2    9.700    4.500   0.0339   0.2990    0.78639    0.54741  0.80541   0.004103     1.04   (2/6)
+     1    9.700    4.500   0.0143   0.1794    1.92809    1.33932  0.57363   0.005047     1.46   (1/6)
+     2    9.700    4.500   0.0339   0.2990    0.78955    0.54972  0.80448   0.004111     1.04   (2/6)
      3    9.700    4.500   0.0826   0.4186    0.29372    0.33610  0.89043  -0.000823     0.54   (3/6)
-     4    9.700    7.000   0.0345   0.4338    1.10272    0.71588  0.73684   0.009947     1.19   (4/6)
-     5    9.700    7.000   0.0820   0.7230    0.40590    0.36394  0.91425   0.001757     0.82   (5/6)
+     4    9.700    7.000   0.0345   0.4338    1.10182    0.71530  0.73673   0.009943     1.19   (4/6)
+     5    9.700    7.000   0.0820   0.7230    0.41187    0.36994  0.91382   0.001750     0.82   (5/6)
      6    9.700    7.000   0.1998   1.0122    0.02323   -0.00959  0.96019   0.002326     0.50   (6/6)
  --- done: 6 points in 5.6 s; files: e143_out/results.txt e143_out/results.csv e143_out/run_info.toml
 \end{plaincode}
@@ -342,14 +342,14 @@ $1.9\times10^{-3}$ for the three points.
 \label{sec:ex7}
 
 A different model is added by writing a small C++ program that replaces one function of
-the 2012 model set and otherwise behaves exactly like \RCcpp. The example replaces the
+the 2021 model set (the default) and otherwise behaves exactly like \RCcpp. The example replaces the
 DIS $A_1$ of the proton by $A_1^p=x^{0.7}$ (an illustration, not a fit):
 \begin{cppcode}
-class MyA1Model : public StructureFunctions2012 {
+class MyA1Model : public StructureFunctions2021 {
  public:
-  using StructureFunctions2012::StructureFunctions2012;
+  using StructureFunctions2021::StructureFunctions2021;
   void dis_A1(double x, double Q2, char target, double& sigma_n_over_p, double& A1) override {
-    StructureFunctions2012::dis_A1(x, Q2, target, sigma_n_over_p, A1);
+    StructureFunctions2021::dis_A1(x, Q2, target, sigma_n_over_p, A1);
     if (target == 'P') A1 = std::pow(x, 0.7);
   }
 };
@@ -363,7 +363,7 @@ $ ../07_custom_model/build/rcslacpol_myA1 e143_nh3.toml --set run.output_dir=myA
 \end{shellcode}
 \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
  point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
-     1    9.700    4.500   0.0143   0.1794    1.92939    1.09042  0.57382   0.010008     1.69   (1/6)
+     1    9.700    4.500   0.0143   0.1794    1.92809    1.08991  0.57363   0.010003     1.69   (1/6)
      ...
      6    9.700    7.000   0.1998   1.0122    0.02323   -0.06009  0.96019   0.007258     0.62   (6/6)
 \end{plaincode}

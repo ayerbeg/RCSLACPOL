@@ -1,7 +1,7 @@
 # Model tables
 
-These files are read at run time by the structure-function models of the 2012 configuration
-(`rcslacpol/models/sf2012.py`, `rcslacpol/models/allm07.py`). They are plain text and are read
+These files are read at run time by the structure-function models of both model sets
+(`rcslacpol/models/sf2012.py`, `rcslacpol/models/sf2021.py`, `rcslacpol/models/allm07.py`). They are plain text and are read
 once, at the first point that needs them. The program looks for them in the directory given by
 `run.data_dir` in the run file, then in `$RCSLACPOL_DATA`, then in the working directory (if
 it contains `F2ALLM07.inp1`), and finally in this directory (installed with the package).
@@ -16,6 +16,7 @@ The files are byte-identical copies of the tables of the Fortran reference packa
 | `resa2p_fit_final.dat`, `resa2n_fit_final.dat` | A2 of proton, neutron in the resonance region | 3840 rows `iQ2 iW A2_col1 A2_col2 A2_col3` |
 | `disa1p_fit_param.dat`, `disa1p_fit_error.dat` | DIS A1 fit of the proton | 7 parameters; 7 x 7 error matrix |
 | `disa1n_fit_param.dat`, `disa1n_fit_error.dat` | DIS A1 fit of the neutron | 7 parameters; 7 x 7 error matrix (complete fit, S. E. Kuhn 2026; see below) |
+| `disa1p_2021.dat`, `disa1p_err_2021.dat` | DIS A1 fit of the proton, 2021 model set (`models.dis_A1 = "sek_2021"`) | 9 parameters; 9 x 9 error matrix |
 | `f00.ful`, `f90.ful`, `f99.ful` | deuteron smearing of F2 and F_L | 21 x 1000 rows `gamma_bin y f(y)` |
 | `f11.ful`, `f12.ful`, `f21.ful`, `f22.ful` | deuteron smearing of g1 and g2 | same layout |
 | `yelas.dat` | deuteron quasi-elastic peak position y(x, Q^2) | 40 rows; first row: x grid |

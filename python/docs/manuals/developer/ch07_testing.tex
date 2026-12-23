@@ -7,8 +7,8 @@ Three kinds of tests protect the code:
   control files of the Fortran package, run by the Python, with their \file{test.out} and
   \file{test.top} compared with those written by the Fortran. Every user can run them: the
   Fortran outputs are stored in the package.
-\item[Regression of the run-file route] (section~\ref{sec:tomlreg}): eleven run files with
-  reference result tables, covering the settings that the control file does not have.
+\item[Regression of the run-file route] (section~\ref{sec:tomlreg}): fifteen run files with
+  reference result tables (eleven pinned to the 2012 model set, four with the 2021 set), covering the settings that the control file does not have.
 \item[Unit tests against the original Fortran] (section~\ref{sec:oracle}): each Python
   routine compared with its Fortran twin over grids of kinematics, through a shared
   library of the Fortran package. They were the basis of the validation of the translation
@@ -26,12 +26,13 @@ $ cd python
 $ python3 tests/regression/run_legacy_cases.py --jobs 6          # the 15 quick cases
 $ python3 tests/regression/run_legacy_cases.py all --jobs 8      # all 24 cases
 $ python3 tests/regression/run_legacy_cases.py e143_1 eg1b_3     # named cases
+$ python3 tests/regression/run_legacy_cases.py --models 2012      # the 2012 model set
 \end{shellcode}
 The 15 quick cases take about 45 minutes of computing time (25 minutes of wall time with
 \code{-{}-jobs 2}); the nine long ones about eight hours of computing time (the longest,
 \code{eg1b\_1\_full} with the full external integration, three and a half hours, and
 \code{nd3\_eg1b} with 82 deuteron points, two and a half). Each case runs in a new folder
-\file{tests/regression/runs/<date-time>/<case>} (\code{-{}-runs DIR} puts them elsewhere),
+\file{tests/regression/runs/<date-time>-<model set>/<case>} (\code{-{}-runs DIR} puts them elsewhere),
 which is kept for inspection. A line per case gives the verdict for each file:
 \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
 e143_1                86 s  test.out identical, test.top identical
@@ -49,7 +50,9 @@ ALL CASES PASSED
 \subsection{How it works}
 The control files and their kinematics files are in \file{tests/regression/legacy\_cases/},
 the outputs of the Fortran (built from the Fortran package with gfortran) in
-\file{tests/regression/legacy\_reference/}. For each case the runner copies the control
+\file{tests/regression/legacy\_reference/} for the 2021 model set (the 2021 build of the
+package) and \file{legacy\_reference\_2012/} for the 2012 one (the original 2012 code); the
+runner passes \code{-{}-model-set} to the program accordingly. For each case the runner copies the control
 file and the kinematics files into the run folder together with the model tables
 (the package tables, overlaid with \file{tests/data/}, which holds a neutron $A_1$ fit
 padded to 7 parameters, \bugref{B21}; the padding lets the deuteron and $^3$He cases run,
@@ -75,7 +78,7 @@ shares the double-precision constants of the Python (Translation guide, chapter
 \section{Regression of the run-file route}
 \label{sec:tomlreg}
 \begin{shellcode}
-$ python3 tests/regression/run_toml_cases.py --jobs 4            # all 11 cases
+$ python3 tests/regression/run_toml_cases.py --jobs 4            # all 15 cases
 $ python3 tests/regression/run_toml_cases.py p_variations        # one case
 \end{shellcode}
 The run files are in the folder \file{toml\_cases/} of
@@ -154,7 +157,9 @@ over a grid of arguments and accumulate the differences:
 \paragraph{The oracle} \file{tests/oracle/build\_oracle.sh} compiles the sources of the
 Fortran package with the options of the original build file plus \code{-fPIC}, renames the
 entry point of the main program (\code{objcopy}) and links the shared library
-\file{tests/oracle/build/liboracle.so}. \file{tests/oracle/fortran.py} loads it with
+\file{tests/oracle/build/liboracle.so} (2012 model set: all tests but one) or, given the name
+\file{liboracle2021.so}, the 2021 model set used by \file{test\_oracle\_sf2021} (each library is
+loaded with \code{RTLD\_LOCAL}, since both define the same routine names). \file{tests/oracle/fortran.py} loads it with
 \code{ctypes}: \code{fortran.call(name, *args)} passes every argument by reference (as
 Fortran expects) and returns the function result and the values of all arguments after the
 call, so that output arguments can be read; the COMMON blocks are declared as
@@ -163,7 +168,8 @@ read and set directly. The tests are skipped when the library is missing.
 
 \paragraph{Running them}
 \begin{shellcode}
-$ tests/oracle/build_oracle.sh                     # needs gfortran and ../fortran
+$ tests/oracle/build_oracle.sh                     # needs gfortran and ../fortran (2012 set)
+$ tests/oracle/build_oracle.sh "" liboracle2021.so  # the 2021 set, for test_oracle_sf2021
 $ python3 -m unittest discover -s tests -v         # all (about one hour)
 $ RCSLACPOL_QUICK=1 python3 -m unittest tests.test_oracle_rc_core   # thinned grids
 \end{shellcode}

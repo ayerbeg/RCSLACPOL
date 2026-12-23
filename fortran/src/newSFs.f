@@ -1,5 +1,5 @@
 *******************************************************************************
-* This file contains the up-to date models (as of 2009)  of
+* This file contains the up-to date models (up to 2021)  of
 * polarized and unpolarized structure functions
 * to be used in conjunction with "models.f" 
 * 15-June-2009, SEK.
@@ -10,7 +10,7 @@
       SUBROUTINE A1new(X,Q2,TARG,SIGNP,A1)     
 ********************************************************************************
 * Subroutine returns A1 based on fits to world data.
-* SIGNP is the ratio of neutron to proton corss sections at the desired
+* SIGNP is the ratio of neutron to proton cross sections at the desired
 * kinematics. It is supplied by calling routine.
 *
 * The input parameter IA1 is intended to be used for functional testing only.
@@ -21,7 +21,8 @@
 * 11/97, updated with FRW's most recent A1P global fit.
 * 6/98  added IF structure to select external A1 fit when IA1=0
 * 2000-2001, SEK: added to more possible external A1 fit functions: sek_fit
-* 		and sek_nce ("new century edition"), including EG1a data
+* 		and sek_nce ("new century edition"), including EG1a data, followed by sek_me
+* July 2021: Updated with sek_2021 for newest fit by Pushpa
 ********************************************************************************
 
       IMPLICIT NONE
@@ -35,8 +36,12 @@
 
 	A1 = 0.0D0
 csk
-       if (IA1.ge.4 .and. IA1.le.6 .and. X.gt.0.D0) then
-          Wsq = 0.939D0*0.939D0 + Q2*(1.D0/X - 1.D0)
+       if (X.ge.0.000001D0) then
+        Wsq = 0.939D0*0.939D0 + Q2*(1.D0/X - 1.D0)
+       else ! cludge to be able to handle real photons
+        Wsq = X
+       endif
+       if (IA1.ge.4 .and. IA1.le.6) then
           call sek_me(Wsq, Q2, TARG, SIGNP, A1, delA1) ! 2006-7 refit including error
           if (IA1.eq.5) A1 = A1 + delA1
           if (IA1.eq.6) A1 = A1 - delA1
@@ -44,7 +49,10 @@ csk    New "Millenium Edition" based on new fit to ELSA, E142-155, EMC/SMC/Compa
 csk	Hall A and EG1a/b
 csk    and new definition of xi. Options 5 and 6 to evaluate uncertainty due to A1 model
 csk    based on MINUIT error matrix. SEK 1-Nov-2006 updated 1-Oct-2007
-
+       ELSEIF (IA1.ge.7 .and. IA1.le.9) then
+        call sek_2021(Wsq, Q2, TARG, SIGNP, A1, delA1) ! 2006-7 refit including error
+        if (IA1.eq.8) A1 = A1 + delA1
+        if (IA1.eq.9) A1 = A1 - delA1
        else
          write(6,*) ' '
          write(6,*) '***** ERROR:  invalid value for parameter IA1 !'
@@ -331,8 +339,24 @@ ckag         GEN = GEN*DSQRT(N*PS2)
 * 12/11, SEK. Update with newest "cludge" for F2d, Rd from Eric Christy. Also,
 *  	      increase number of options beyond 13: 14,15,16 will AVOID the
 * label c11   ad-hoc R numbers contained in "resaR_fit_final.dat" and 17-19 will
-*	      pick the above-mentioned new version of f1f209 (ending with dr)	
+*	      pick the above-mentioned new version of f1f209 (ending with dr)
+* 3/14 SEK: Update with newest SF model by Christy/Kalantarians
+* Jun-2021 SEK: Include newest parametrization "F1F221".
 ******************************************************************************
+csk		Meaning of "SFChoice"
+csk    10: 2007 version of F1n/F1p/F1A by Peter Bosted/Eric Christie (c) 2007, HERMES
+csk    11: 2009 version of F1n/F1p/F1A by Peter Bosted/Eric Christie (c) 2009, HERMES
+csk    12: Same version as 11, but with errors added to F2 (and proportionally F1)
+csk    13: Same version as 11, but with errors subtracted from R (F2 unchanged)
+csk    14: Same version as 11, but without tabulated R values in RR substituted
+csk    15-16: Analog to 12-13, but without tabulated R values in RR substituted
+csk    17: Newest kludge for Rd, F2d from Eric Christy December 2011. Should be only for D
+csk    18-19: Analog to 15-16 for new kludge
+csk    20: New 2014 fit by Christie/Kalantarians. Interpolate at very low Q2.
+csk	   21-22: Analog errors to 12-13
+csk    23: NEW 2021 fit by Christy et al.
+csk    24-25: Analog errors to 12-13
+
        IMPLICIT NONE
 
        INCLUDE 'radcon.inc'
@@ -344,8 +368,11 @@ ckag         GEN = GEN*DSQRT(N*PS2)
      
        REAL*8 Xeff, Q2eff, pival, W1n, W2n, W1Rnres, W2Rnres, W1Dnres, 
      >        W2Dnres, SQRTWSQ, F1res, F2res, Rtemp, dRtemp
-       REAL*8 A,B,X2,X3
+       REAL*8 A,B,X2,X3, Q2old, Q2new, Rold, Rnew, FracOld, FracNew, F1new, F2new
        REAL*8 Z_targ, A_targ
+       REAL*8 sigtp,siglp, sigt,sigl, f2pm, f1pm, f2nm, f1nm, rn, xvaln(100)
+
+        REAL*8 q2lo, q2hi, w2lo, w2hi
        
        real x4,qsq4,f2smc,err_lo,err_hi
        real*8 SIGTOT, ESIGTOT,EF2
@@ -356,7 +383,30 @@ ckag         GEN = GEN*DSQRT(N*PS2)
        
 
        CHARACTER*1 TARG
-       LOGICAL GOOD, DORES, DOINEL, SUPPRESS, Filled /.FALSE./
+       LOGICAL GOOD, DORES, DOINEL, SUPPRESS, BlendOldNew, Filled /.FALSE./
+csk
+      data xvaln / 
+     & 0.12298E+01,0.15304E+01,0.15057E+01,0.16980E+01,0.16650E+01,!! AV18 w/ CJ Off-Shell ResNR v0
+     & 0.14333E+01,0.13223E+00,0.21779E+00,0.10504E+00,0.19322E+00,
+     & 0.16957E+00,0.38000E+00,0.77800E+01,0.46008E+01,0.24837E+01,
+     & 0.18847E+01,0.30456E+00,0.52820E+02,0.28644E-08,0.28301E+01,
+     & 0.58282E-01,0.44231E+03,0.38004E+00,0.39618E+01,0.47920E-01,
+     & 0.29969E+03,0.28080E+00,0.24375E+01,0.00000E+00,0.10000E+01,
+     & 0.10000E+01,0.20000E+01,0.51557E-01,0.22273E+04,0.46523E+00,
+     & 0.86906E+01,0.20978E+03,0.20023E+00,0.17272E+01,0.14890E+00,
+     & -.14301E+03,0.11214E+01,0.23328E+01,-.10144E+00,-.93649E-02,
+     & 0.19456E+00,0.19650E+01,0.38000E+00,0.15634E+01,0.14462E+00,
+     & 0.10020E+01,0.99810E+00,0.99771E+00,0.10000E+01,0.10145E+01,
+     & 0.10039E+01,0.10017E+01,0.10000E+01,0.10000E+01,0.10000E+01,
+     & 0.10000E+01,0.10000E+01,0.70981E+02,0.22717E-01,0.71572E+01,
+     & 0.00000E+00,0.00000E+00,0.10000E+01,0.20000E+01,0.00000E+00,
+     & 0.17507E+04,0.51302E+00,0.74121E+02,0.00000E+00,0.83186E+02,
+     & 0.32211E-02,0.75949E+01,0.00000E+00,0.00000E+00,0.10000E+01,
+     & 0.10000E+01,0.00000E+00,0.40157E+01,0.16316E-02,0.84797E+00,
+     & 0.00000E+00,0.21412E+03,0.55385E+01,0.18668E+03,0.10019E-03,
+     & 0.10034E-01,0.31531E+01,0.00000E+00,0.00000E+00,0.18030E+03,
+     & 0.43045E+02,0.39896E+00,0.00000E+00,0.36953E+00,0.00000E+00 /
+CSK Probably only needed for Narbe 2014
 
        pival = 3.1415927
        F1 = 0.D0
@@ -367,14 +417,14 @@ ckag         GEN = GEN*DSQRT(N*PS2)
        WSQ = MN2 + 2.D0*MN*NU - Q2 
        
 c11        if(x.gt.1.0D0.or.Q2.le.0.0D0.or.Q2.gt.1.0D4.or.x.le.0.0D0)then
-        if(WSQ.le.0.0D0 .or. Q2.le.0.0D0 .or. Q2.gt.1.0D4)then
+        if(WSQ.le.0.0D0 .or. Q2.le.0.0D0 .or. Q2.gt.2.0D4)then
 c         write(6,*) ' Wrong kinematics: ', x,Q2,WSQ,NU
 	  return
-	endif
+	  endif
 csk       
-csk	Latest fit by Peter Bosted / Eric Christie 2009
+csk	Fit by Peter Bosted / Eric Christie 2009
 
-	if (.not. Filled) then
+	  if (.not. Filled) then
 	  Filled = .TRUE.
 	  do IQ2eg1 = 1, 40
 	    do IWeg1 = 1, 203
@@ -383,7 +433,7 @@ csk	Latest fit by Peter Bosted / Eric Christie 2009
 	      enddo
 	    enddo
 	  enddo
-	    CALL OPENDATA(77,'resaR_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f)
+	    CALL OPENDATA(77,'resaR_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f); B19: units 77-80 as in 2012
 	    do I = 1, 3840
 	      read(77,*) IQ2eg1, IWeg1, (Rin(J), J=1,2)
 	      if((1.le.IQ2eg1).and.(IQ2eg1.le.40).and.(108.le.IWeg1).and.(IWeg1.le.203)) then
@@ -393,7 +443,7 @@ csk	Latest fit by Peter Bosted / Eric Christie 2009
 	      endif
 	    enddo
 	    CLOSE(UNIT=77)
-	  endif
+	    endif
 c11	NOTE: This prefilled array of R values is a kludge stemming from a time where the coded R didn't 
 c11	work properly for all kinematics. It's not clear that it is still needed. For compatibility reasons
 c11	we keep it for now but replace it for SFChoice = 14,15,16 and 17.
@@ -401,56 +451,169 @@ c11	we keep it for now but replace it for SFChoice = 14,15,16 and 17.
 
        DOINEL = .FALSE.
        DORES = .FALSE. 
+       BlendOldNew = .FALSE.
        iT2 = 0
        iflag = 1
 
-	if(SFChoice .lt. 11 .or. SFChoice .gt. 19) then
+	if(SFChoice .lt. 10 .or. SFChoice .gt. 25) then
+! 10 for legacy code F1F207, 17-19=2009, 20-22=2014, 23-25 = 2021
 c	  write(6,*) ' Wrong Choice: ',AsymChoice, SFChoice, TARG
 	  return
-	endif
+	  endif
 	
         if(TARG .eq. 'P') then
 	    Z_targ = 1.0D0
 	    A_targ = 1.0D0
 	    iT = 1
-	elseif(TARG .eq. 'D') then
+	  elseif(TARG .eq. 'D') then
 	    Z_targ = 1.0D0
 	    A_targ = 2.0D0
 	    iT = 2
-	elseif(TARG .eq. 'N') then
+	  elseif(TARG .eq. 'N') then
 	    Z_targ = 0.0D0
 	    A_targ = 1.0D0
 	    iT = 3
-	elseif(TARG .eq. '3') then
+	  elseif(TARG .eq. '3') then
 	    Z_targ = 2.0D0
 	    A_targ = 3.0D0
 	    iT = 2
 	    iT2 = 1
-	else
+	  else
 c	  write(6,*) ' Wrong Target ', TARG
 	  return
+	  endif
+	if ((dabs(A_targ-1.0D0).gt.1.0D-5) .AND. SFChoice .gt. 19) then
+c	  write(6,*) ' Latest models only for p and n ', TARG
+	  return
 	endif
+	
+      IF(SFChoice.gt.22)then
+        q2lo = 16.0D0
+        q2hi = 32.0D0
+        w2lo = 16.0D0
+        w2hi = 32.0D0
+      else
+        q2lo = 8.0D0
+        q2hi = 12.0D0
+        w2lo = 6.0D0
+        w2hi = 10.0D0
+      endif
 
-	IF(Q2.LT.10.D0.AND.WSQ.LT.9.0D0.AND..NOT.
-     >       SUPPRESS) DORES = .TRUE.
-	IF(.NOT.DORES.OR.WSQ.GT.6.0D0 .or. Q2.gt.4.0D0) DOINEL = .TRUE.
+	IF(Q2.LT.q2hi.AND.WSQ.LT.w2hi.AND..NOT.
+     >       SUPPRESS) DORES = .TRUE. ! Note increased limits
+c pkg: Kuhn 2026-12-22 quick fix: the 2009/2007 resonance fits (RESMODD in F1F2IN09,
+c pkg: resmodd07 in F1F2IN07) return 0 for Q2 > 11, which zeroes d, flips the sign of n
+c pkg: and cuts 3He. For SFChoice <= 19 (the codes that use F1F2IN07/09 there) use the
+c pkg: DIS model alone from Q2 = 11 upwards (20-22 call F1F2IN09 only below Q2 = 0.32).
+	IF(SFChoice.LE.19 .AND. Q2.GE.11.0D0) DORES = .FALSE. ! pkg: Q2>11 fix
+	IF(.NOT.DORES.OR.WSQ.GT.w2lo .or. Q2.gt.q2lo) DOINEL = .TRUE.
+
 	
 	if(DORES) then
+	  W = DSQRT(WSQ)
 	  if(WSQ .le. 1.155 .and. A_targ .lt. 1.5) return
 c11
-	  if(SFChoice .lt. 17) then
-	    call F1F2IN09(Z_targ, A_targ, Q2, WSQ, F1, F2, R)
+csk HERE WE IMPLEMENT F1F221
+        if(SFChoice.gt.22)then
+        call SF21(WSQ,Q2,f1pm,R,f2pm,f1nm,rn,f2nm)
+        if (Z_targ .ge. 0.99d0) then
+            F1 = f1pm
+            F2 = f2pm
+            if((F1*X).gt.0.0D0)then
+              R = R/(2.0D0*F1*X)
+            else
+              R = 0.0D0
+            endif
+        else
+            F1 = f1nm
+            F2 = f2nm
+            if((F1*X).gt.0.0D0)then
+              R = rn/(2.0D0*F1*X)
+            else
+              R = 0.0D0
+            endif
+        endif
+        dR = 0.1D0*dabs(R) + 0.02D0
+        goto 444
+        endif
+
+
+	  if(WSQ .le. 4.0D0) then
+	    Q2old = 0.08D0*(WSQ - 2.0D0)
+	    Q2new = 0.08D0*WSQ
 	  else
-	    call F1F2IN09dr(Z_targ, A_targ, Q2, WSQ, F1, F2, R)
+	    Q2old = 0.16
+	    Q2new = 0.32
 	  endif
-c	  write(6,*) ' Called F1F2IN09'
+	  
+	  if((SFChoice .gt. 19).and. (Q2.gt. Q2old)) then
+	    BlendOldNew = (Q2. le. Q2new)
+	    if (Z_targ .ge. 0.99d0) then
+            call rescsp(WSQ,Q2,sigtp,siglp) 
+            f2pm = sigtp+siglp
+c          f2pm = scale*f2pm
+            f2pm = f2pm*2.d0*X*(WSQ-MN2)/8.d0/pival/pival/alpha/0.3894d3
+            f2pm = f2pm/(1.d0+4.d0*MN2*X*X/Q2) 
+
+c          f1pm = scale*f1pm
+            f1pm = sigtp*(WSQ-MN2)/8.d0/pival/pival/alpha/0.3894d3
+          
+            Rnew = 0.0d0
+            if(sigtp .gt. 0.0) Rnew = siglp/sigtp
+            F1new = f1pm
+            F2new = f2pm
+          else
+            call rescsn(WSQ,Q2,xvaln,sigt,sigl)
+            f2nm = sigt+sigl
+            rn = sigl/sigt
+
+c          f2nm = scale*f2nm
+            f2nm = f2nm*2.d0*X*(WSQ-MN2)/8.d0/pival/pival/alpha/0.3894d3
+            f2nm = f2nm/(1.d0+4.d0*MN2*X*X/Q2) 
+
+c          f1nm = scale*f1nm
+            f1nm = sigt*(WSQ-MN2)/8.d0/pival/pival/alpha/0.3894d3
+          
+            Rnew = rn
+            F1new = f1nm
+            F2new = f2nm
+          endif
+          if (BlendOldNew) then
+	      call F1F2IN09(Z_targ, A_targ, Q2, WSQ, F1res, F2res, R)
+	      FracOld = (Q2new-Q2)/(Q2new-Q2old)
+	      FracNew = (Q2-Q2old)/(Q2new-Q2old)
+            F1 = F1res*FracOld + F1new*FracNew
+            F2 = F2res*FracOld + F2new*FracNew
+            R = R*FracOld + Rnew*FracNew
+          else
+            F1 = F1new
+            F2 = F2new
+            R = Rnew
+          endif
+	  elseif(SFChoice .gt. 16) then
+	    if (W.gt.2.414159265)then
+	      call F1F2IN09(Z_targ, A_targ, Q2, WSQ, F1, F2, R)
+	    else
+	      call F1F2IN09dr(Z_targ, A_targ, Q2, WSQ, F1, F2, R)
+	      if(W.gt.2.1)then
+	        call F1F2IN09(Z_targ, A_targ, Q2, WSQ, F1res, F2res, Rtemp)
+	        F1 = F1res + 0.5*(F1-F1res)*(1.0+cos(10.0*(W-2.1)))
+	        F2 = F2res + 0.5*(F2-F2res)*(1.0+cos(10.0*(W-2.1)))
+	        R = Rtemp + 0.5*(R-Rtemp)*(1.0+cos(10.0*(W-2.1)))
+	      endif
+	    endif
+	  elseif (SFChoice .eq. 10) then
+	    call F1F2IN07(Z_targ, A_targ, Q2, WSQ, F1, F2, R)
+	  else
+	    call F1F2IN09(Z_targ, A_targ, Q2, WSQ, F1, F2, R)
+	  endif
+
 	  Rtemp = R
 	  dRtemp = 0.1D0*dabs(R) + 0.02D0
-	  W = DSQRT(WSQ)
 	  IWeg1 = W*1.0D2-0.5D0
 	  dR = dRtemp
 	  if (IWeg1 .lt. 107) goto 444
-	  if ((SFChoice .lt. 14).and.(IWeg1. le. 202)) then
+	  if (((SFChoice .lt. 14).or.BlendOldNew).and.(IWeg1. le. 202)) then
 	    R = 0.0
 	    dR = 0.0
 	    FRACWHI = W*1.0D2 - 0.5D0 - IWeg1
@@ -474,12 +637,15 @@ c	  write(6,*) ' Called F1F2IN09'
      >                 FRACWHI*FraclgQ2lo*ResR(IQ2eg1,IWeg1+1,2) +
      >                 FRACWLO*FraclgQ2hi*ResR(IQ2eg1+1,IWeg1,2) +
      >                 FRACWHI*FraclgQ2hi*ResR(IQ2eg1+1,IWeg1+1,2)
+     		if(BlendOldNew) then
+     		  R = FracOld*R + FracNew*Rnew
+     	      endif
             dR = FRACWLO*FraclgQ2lo*ResR(IQ2eg1,IWeg1,1) +
      >                 FRACWHI*FraclgQ2lo*ResR(IQ2eg1,IWeg1+1,1) +
      >                 FRACWLO*FraclgQ2hi*ResR(IQ2eg1+1,IWeg1,1) +
      >                 FRACWHI*FraclgQ2hi*ResR(IQ2eg1+1,IWeg1+1,1)
 	    dR = 0.5*dabs(R-dR)+0.1D0*dabs(R) + 0.02D0
-	  endif !(of existing kludge for SFChoice = 11-13)
+	  endif !(of existing kludge for SFChoice = 10-13)
 444	continue
 	  if (R .lt. 0.0D0) R = 0.0D0
 	  if ((R .lt. 0.02).and.(R .lt. Q2)) then ! Give R a minimum value to avoid A2Soffer = 0
@@ -489,7 +655,8 @@ c	  write(6,*) ' Called F1F2IN09'
 	      R = 0.02D0
 	    endif
 	  endif
-	  if ((SFChoice .eq. 13) .or.(SFChoice .eq. 16) .or. (SFChoice.eq.19)) then
+	  if ((SFChoice .eq. 13).or.(SFChoice .eq. 16).or.(SFChoice.eq.19).or.
+     >  (SFChoice.eq.22).or.(SFChoice.eq.25)) then
 	    if (R .lt. dR) then
 	      R = R + dR !
 	    else
@@ -499,8 +666,10 @@ c	  write(6,*) ' Called F1F2IN09'
 	  F1 = (4.D0*Mn*Mn*X*X/Q2+1.D0)*F2/2.0D0/X/(1+R)
 
 	  if(A_targ .gt. 1.5) then
-	    if(SFChoice .lt. 17) then
+	    if((SFChoice .gt. 10).and.(SFChoice .lt. 17)) then
 	      call F1F2QE09(Z_targ, A_targ, Q2, WSQ, F1res, F2res)
+	    elseif (SFChoice .eq. 10) then
+	      call F1F2QE07(Z_targ, A_targ, Q2, WSQ, F1res, F2res)
 	    else
 	      call F1F2QE09dr(Z_targ, A_targ, Q2, WSQ, F1res, F2res)
 	    endif
@@ -508,7 +677,8 @@ c		if(F1res .lt. 0) write(6,*) Z_targ,A_targ,Q2,WSQ,F1res,F2res
 	    if (F1res .gt. 0.0) F1 = F1+F1res
 	    if (F2res .gt. 0.0) F2 = F2+F2res
 	  endif
-	  if ((SFChoice.eq.12) .or. (SFChoice.eq.15) .or. (SFChoice.eq. 18))  then
+	  if ((SFChoice.eq.12).or.(SFChoice.eq.15).or.(SFChoice.eq. 18).or.
+     >  (SFChoice.eq. 21).or.(SFChoice.eq.24))  then
 	     F1 = F1*1.03
 	     F2 = F2*1.03
 	  endif
@@ -523,7 +693,8 @@ c	 write(6,*) ' End of DORES: ', F1, F2
 	    F2 = F2 * (WSQ**0.25 - 1.155**0.25)/(1.40**0.25 - 1.155**0.25)
 	    if (F2 .lt. 0.0D0) F2 = 0.0D0
 	  endif
-	  if ((SFChoice.eq.12) .or. (SFChoice.eq.15) .or. (SFChoice.eq. 18))  then
+	  if ((SFChoice.eq.12).or.(SFChoice.eq.15).or.(SFChoice.eq. 18).or.(SFChoice.eq. 21)
+     *  .or.(SFChoice.eq.24))  then
 	    F2 = F2+EF2
 	  endif
 	  if(TARG .ne. 'P') then
@@ -547,7 +718,8 @@ c	 write(6,*) ' End of DORES: ', F1, F2
 	    if(TARG .eq. '3') F2 = F2*(2.0+SIGNP)
 	  endif ! TARG .ne. 'P'
 	  CALL R1998(X,Q2,R,DR,GOOD)
-	  if ((SFChoice .eq. 13) .or.(SFChoice .eq. 16) .or. (SFChoice.eq.19)) then
+	  if ((SFChoice .eq. 13).or.(SFChoice .eq. 16).or.(SFChoice.eq.19).or.(SFChoice.eq.22)
+     *  .or.(SFChoice.eq.25)) then
 	    if (R .lt. dR) then
 	      R = R + dR !
 	    else
@@ -555,10 +727,10 @@ c	 write(6,*) ' End of DORES: ', F1, F2
 	    endif
 	  endif
 	  F1 = (4.D0*Mn*Mn*X*X/Q2+1.D0)*F2/2.0D0/X/(1+R)
-	  if (DORES) then
+	  if (DORES.and.(Q2.lt.q2hi).and.(WSQ.lt.w2hi)) then
 	    FRAC = 0.0
-	    if (Q2 .gt. 4.0D0) FRAC = (Q2 - 4.0D0)/6.0D0
-	    if (WSQ .gt. 6.0D0) FRAC = FRAC + (1.0D0 - FRAC)*(WSQ - 6.0D0)/(9.0D0 - 6.0D0)
+	    if (Q2 .gt. q2lo) FRAC = (Q2 - q2lo)/(q2hi - q2lo)
+	    if (WSQ .gt. w2lo) FRAC = FRAC + (1.0D0 - FRAC)*(WSQ - w2lo)/(w2hi - w2lo)
 	    FRAC = FRAC*1.570796327 ! Pi/2
 	    F1 = F1*(dsin(FRAC))**2 + F1res*(dcos(FRAC))**2
 	    F2 = F2*(dsin(FRAC))**2 + F2res*(dcos(FRAC))**2
@@ -820,10 +992,10 @@ c      LIMIT = DSQRT(R)
 	
 	IF(.NOT.FILLED.AND.IPOLRES.EQ.1) THEN
 	  FILLED = .TRUE.
-	  CALL OPENDATA(77,'resa1p_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f)
-	  CALL OPENDATA(78,'resa1n_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f)
-	  CALL OPENDATA(79,'resa2p_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f)
-	  CALL OPENDATA(80,'resa2n_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f)
+	  CALL OPENDATA(77,'resa1p_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f); B19: units 77-80 as in 2012
+	  CALL OPENDATA(78,'resa1n_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f); B19: units 77-80 as in 2012
+	  CALL OPENDATA(79,'resa2p_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f); B19: units 77-80 as in 2012
+	  CALL OPENDATA(80,'resa2n_fit_final.dat')  ! pkg: data path (OPENDATA, datafile.f); B19: units 77-80 as in 2012
 	  do I = 1, 3840
 	    read(77,*) IQ2eg1, IWeg1, (asymin(J), J=1,3)
 	    if((1.le.IQ2eg1).and.(IQ2eg1.le.40).and.(108.le.IWeg1).and.(IWeg1.le.203)) then
@@ -1009,7 +1181,7 @@ csk	This will be passed as A2_WW(xRR) to G1G2
 	endif
 	if(LoQ2)then
 	  A2pRESnew = A2pRESnew*DSQRT(Q2/0.0100786D0)
-	  A2pRESnew = A2pRESnew*DSQRT(Q2/0.0100786D0)
+	  A2nRESnew = A2nRESnew*DSQRT(Q2/0.0100786D0)
 	endif
 	
 	if (IWeg1.gt.199) then
@@ -1108,10 +1280,10 @@ c     >       MOD = (-0.43885D0)*(1.D0-X)**3 * (1.D0 - 0.333209D0/X)
 
        INCLUDE 'radcon.inc'
        INCLUDE 'instruct.inc'
+      INTEGER YoniIndex ! pkg: 2012 deuteron hook restored (Kuhn 2026-12-22)
 
        REAL*8 E,EP,TH, X, Q2, F1, F2, W1, W2, NU, G1, G2, 
      >        G1X, G2X, WSQ, DUM1, DUM2, A1, A2, SIN2, SIGNP
-     	INTEGER YoniIndex ! CSK
 
 
        CHARACTER*1 TARG
@@ -1137,14 +1309,14 @@ c       IF(WSQ.GT.4.0) RETURN
 
        SUPPRESS = .FALSE.
        IF(NORES) SUPPRESS = .TRUE.
-CSK
-	if(TARG.ne.'D')then       
+c pkg: Kuhn 2026-12-22: deuteron through DSFs/Yoni (2012 hook restored); the direct
+c pkg: F1F2new/G1G2new('D') path of the 2021 version does not work and is disabled.
+	if(TARG.ne.'D')then
           CALL F1F2new(X,Q2,TARG,F1,F2,SIGNP,SUPPRESS)
         else
 	  YoniIndex=2
 	  call DSFs(X,Q2,YoniIndex,F1,F2,SIGNP,G1X,G2X,A1,A2,suppress)
 	endif
-CSK	
        W1 = F1/MN
        W2 = F2/NU
 
@@ -1152,14 +1324,13 @@ CSK
 35     CONTINUE
        IF(FL_POL) THEN
 
-CSK
-	if(TARG.ne.'D')then       
+	if(TARG.ne.'D')then
           CALL G1G2new(X,Q2,TH,TARG,G1X,G2X,A1,A2)
         else
 	  YoniIndex=2
 	  call DSFs(X,Q2,YoniIndex,F1,F2,SIGNP,G1X,G2X,A1,A2,suppress)
 	endif
-CSK
+
          G1 = G1X/(MN*MN*NU)
          G2 = G2X/(MN*NU*NU)
 
@@ -1439,4 +1610,944 @@ C       SRL=SRL+RLR
        MT4PI = MT/4.D0/PI
       RETURN
       END
+
 ********************************************************************************
+*	New routines needed for 2014 F2n and F2p
+********************************************************************************
+
+      SUBROUTINE RESCSP(w2,q2,sigtp,siglp)
+      IMPLICIT none
+
+      real*8 w2,q2,sigtp,siglp
+      real*8 xvalp(100),xval1(50),xvalL(50)
+      Integer i
+      real*8 sigtdis,sigLdis
+
+      data xvalp / 
+
+     & 0.12298E+01,0.15304E+01,0.15057E+01,0.16980E+01,0.16650E+01,
+     & 0.14333E+01,0.13573E+00,0.22000E+00,0.82956E-01,0.95782E-01,
+     & 0.10936E+00,0.37944E+00,0.77805E+01,0.42291E+01,0.12598E+01,
+     & 0.21242E+01,0.63351E+01,0.68232E+04,0.33521E+05,0.25686E+01,
+     & 0.60347E+00,0.21240E+02,0.55746E-01,0.24886E+01,0.23305E+01,
+     & -.28789E+00,0.18607E+00,0.63534E-01,0.19790E+01,-.56175E+00,
+     & 0.38964E+00,0.54883E+00,0.22506E-01,0.46213E+03,0.19221E+00,
+     & 0.19141E+01,0.24606E+03,0.67469E-01,0.13501E+01,0.12054E+00,
+     & -.89360E+02,0.20977E+00,0.15715E+01,0.90736E-01,-.38495E-02,
+     & 0.10362E-01,0.19341E+01,0.38000E+00,0.34187E+01,0.14462E+00,
+     & 0.00000E+00,0.00000E+00,0.00000E+00,0.00000E+00,0.00000E+00,
+     & 0.00000E+00,0.00000E+00,0.00000E+00,0.00000E+00,0.00000E+00,
+     & 0.00000E+00,0.00000E+00,0.29414E+02,0.19910E+02,0.22587E+00,
+     & 0.00000E+00,0.00000E+00,0.38565E+04,0.65717E+00,0.00000E+00,
+     & 0.15792E+03,0.97046E+02,0.31042E+00,0.00000E+00,0.42160E+01,
+     & 0.38200E-01,0.12182E+01,0.00000E+00,0.13764E+02,0.31393E+00,
+     & 0.29997E+01,0.00000E+00,0.55124E+01,0.53743E-01,0.13091E+01,
+     & 0.00000E+00,0.86746E+02,0.40864E-04,0.40294E+01,0.31285E+01,
+     & 0.33403E+00,0.49623E+01,0.00000E+00,0.00000E+00,0.11000E+02,
+     & 0.18951E+01,0.51376E+00,0.00000E+00,0.42802E+01,0.00000E+00 /
+CSK Probably only needed for Narbe 2014
+
+      do i=1,50
+        xval1(i) = xvalp(i)
+        xvalL(i) = xvalp(50+i) 
+        if(i.LE.12) xvalL(i) = xval1(i)  !!! use same masses for L as T !!!
+      enddo
+      xvalL(43) = xval1(47)
+      xvalL(44) = xval1(48)
+      xvalL(50) = xval1(50)
+   
+      call resmodp(1,w2,q2,xval1,sigTp)
+      call resmodp(2,w2,q2,xvalL,sigLp)
+      call disp(w2,q2,sigtdis,sigLdis)
+      if(w2.GT.9.0) then 
+c        write(6,*) "resmod: ",w2,q2,sigTp,sigLp
+        call disp(w2,q2,sigtdis,sigLdis)
+c        write(6,*) "dismod: ",w2,q2,sigtdis,sigLdis
+        sigTp = sigtdis
+        sigLp = sigLdis
+       endif
+
+      return
+      end
+
+      SUBROUTINE DISP(w2,q2,sigt,sigl)
+      IMPLICIT none
+
+      real*8 w2,q2,x,sigt,sigl,f1,f2,fL,r,dr
+      Integer i
+      real*8 mp2,pi,pi2,alpha,t1,t2
+      logical goodfit
+
+      mp2 = 0.938272
+      mp2 = mp2*mp2
+      pi = 3.14159
+      pi2 = pi*pi
+      alpha = 1/137.03599
+
+      x = q2/(w2+q2-mp2)
+      call f2allm(x,q2,f2)
+      call r1990(x,q2,r,dr,goodfit)
+      f1 = f2/2./x/(r+1.0)*(1.0+4.0*mp2*x*x/q2)
+      fL = 2.*x*r*f1    
+
+      sigt = 0.3894e3*f1*pi2*alpha*8.0/abs(w2-mp2)
+      sigL = r*sigt
+
+      return
+      end
+
+c       allm97, NMC published measured points Q2>0.75 GeV2
+c       for values Q<1 use data of E665!
+c       parameterization of F2 , according to
+c       H.Abramowicz and A.Levy, hep-ph/9712415
+c
+c       3*10-6 < x  < 0.85, W2>3GeV2
+c       0.   < Q2 < 5000 GeV2, dof=0.97
+c
+ 
+      SUBROUTINE f2allm(x,q2,f2a)
+
+      IMPLICIT NONE
+ 
+      REAL*8 x,q2,M22,f2a
+      REAL*8 SP,AP,BP,SR,AR,BR,S,XP,XR,F2P,F2R
+      REAL*8 S11,A11,B11,M12,S21,A21,B21,M02,LAM2,Q02
+      REAL*8 S12,S13,A12,A13,B12,B13,S22,S23,A22,A23
+      REAL*8 B22,B23,w2,w,z
+      REAL*8 ALFA,XMP2
+C  POMERON
+      PARAMETER (
+     , S11   =   0.28067, S12   =   0.22291, S13   =   2.1979,
+     , A11   =  -0.0808 , A12   =  -0.44812, A13   =   1.1709,
+     , B11   =   0.60243**2, B12   =   1.3754**2, B13   =   1.8439,
+     , M12   =  49.457 )
+ 
+C  REGGEON
+      PARAMETER (
+     , S21   =   0.80107, S22   =   0.97307, S23   =   3.4942,
+     , A21   =   0.58400, A22   =   0.37888, A23   =   2.6063,
+     , B21   =   0.10711**2, B22   =   1.9386**2, B23   =   0.49338,
+     , M22   =   0.15052 )
+C
+      PARAMETER ( M02=0.31985, LAM2=0.065270, Q02=0.46017 +LAM2 )         
+      PARAMETER ( ALFA=112.2, XMP2=0.8802)
+      
+C
+      W2=q2*(1./x -1.)+xmp2
+      W=sqrt(w2)
+        
+C
+      IF(Q2.EQ.0.) THEN
+       S=0.
+       Z=1.
+
+C
+C   POMERON
+C
+       XP=1./(1.+(W2-XMP2)/(Q2+M12))
+       AP=A11
+       BP=B11
+       SP=S11
+       F2P=SP*XP**AP
+C                                               
+C   REGGEON
+C
+       XR=1./(1.+(W2-XMP2)/(Q2+M22))
+       AR=A21
+       BR=B21
+       SR=S21
+       F2R=SR*XR**AR
+C
+      ELSE
+       S=LOG(LOG((Q2+Q02)/LAM2)/LOG(Q02/LAM2))
+       Z=1.-X   
+C
+C   POMERON
+C
+       XP=1./(1.+(W2-XMP2)/(Q2+M12))
+       AP=A11+(A11-A12)*(1./(1.+S**A13)-1.)
+       BP=B11+B12*S**B13
+       SP=S11+(S11-S12)*(1./(1.+S**S13)-1.)
+       F2P=SP*XP**AP*Z**BP
+C
+C   REGGEON
+C
+       XR=1./(1.+(W2-XMP2)/(Q2+M22))
+       AR=A21+A22*S**A23
+       BR=B21+B22*S**B23
+       SR=S21+S22*S**S23
+       F2R=SR*XR**AR*Z**BR
+ 
+C
+      ENDIF                                     
+      
+ 
+      f2a = q2/(q2+m02)*(F2P+F2R)
+ 
+ 
+      RETURN
+      END                                  
+
+**********************************************************************
+
+      SUBROUTINE RESCSN(w2,q2,xvaln,sigtn,sigln)
+      IMPLICIT none
+
+      real*8 w2,q2,sigtn,sigln
+      real*8 xvaln(100),xval1(50),xvalL(50)
+      integer i
+
+      do i=1,50
+        xval1(i) = xvaln(i)
+        xvalL(i) = xvaln(50+i) 
+        if(i.LE.12) xvalL(i) = xval1(i)  !!! use same masses for L as T !!!
+      enddo
+      xvalL(43) = xval1(47)
+      xvalL(44) = xval1(48)
+      xvalL(50) = xval1(50)
+   
+      call resmodn(1,w2,q2,xval1,sigtn)
+      call resmodn(2,w2,q2,xvalL,sigLn)
+
+      return
+      end
+      
+********************************************************************
+
+
+      SUBROUTINE RESMODP(sf,w2,q2,xval,sig) 
+
+      IMPLICIT NONE
+      REAL*8 W,w2,q2,mp,mp2,mpi2,xb,xth(4),sig,xval(50),mass(7),width(7)
+      REAL*8 height(7),sig_del,sig_21,sig_22,sig_31,sig_32,rescoef(6,4)
+      REAL*8 nr_coef(3,4),sigr(7),wdif(2),sig_nr,sig_4
+      REAL*8 mpi,meta,intwidth(7),k,kcm,kr(7),kcmr(7),ppicm,ppi2cm
+      REAL*8 petacm,ppicmr(7),ppi2cmr(7),petacmr(7),epicmr(7),epi2cmr(7)
+      REAL*8 eetacmr(7),epicm,epi2cm,eetacm,br(7,3),spin(7),ang(7)
+      REAL*8 pgam(7),pwid(7,3),x0(7),dip,mon,q20,h_nr(3)
+      REAL*8 sig_res,sig_4L,sigtemp,slope,t,xpr(2),m0
+      real*8 sigrsv(7),sig_nrsv
+      INTEGER i,j,l,num,sf
+      real*8 sig_mec
+      logical first/.true./
+      common/tst2/sigrsv,sig_nrsv,sig_mec
+
+
+      mp = 0.9382727
+      mpi = 0.135
+      mpi2 = mpi*mpi
+      meta = 0.547
+      mp2 = mp*mp
+      W = sqrt(w2)
+      wdif(1) = w - (mp + mpi)
+      wdif(2) = w - (mp + 2.*mpi)
+
+      m0 = 0.125
+      if(sf.EQ.2) m0 = xval(49)
+
+      if(sf.EQ.1) then
+        q20 = 0.05
+      else
+        q20 = 0.125
+      endif 
+   
+
+CCCC   single pion branching ratios  CCCC
+
+      br(1,1) = 1.0       !!!  P33(1232)       
+      br(2,1) = 0.45      !!!  S11(1535)   
+      br(3,1) = 0.65      !!!  D13(1520)
+      br(4,1) = 0.65      !!!  F15(1680)
+      br(5,1) = 0.4       !!!  S11(1650)
+      br(6,1) = 0.65      !!!  P11(1440) roper 
+      br(7,1) = 0.50      !!!  F37(1950)
+
+CCCC  eta branching ratios   CCCC
+
+      br(1,3) = 0.0       !!!  P33(1232)
+      br(2,3) = 0.45      !!!  S11(1535) 
+      br(3,3) = 0.0       !!!  D13(1520)
+      br(4,3) = 0.0       !!!  F15(1680)
+      br(5,3) = 0.1       !!!  S11(1650)
+      br(6,3) = 0.0       !!!  P11(1440) roper   
+      br(7,3) = 0.0       !!!  F37(1950)
+
+CCCC  2-pion branching ratios  CCCC
+
+      do i=1,7
+        br(i,2) = 1.-br(i,1)-br(i,3)
+      enddo
+
+
+CCCC   Meson angular momentum   CCCC
+
+
+
+      ang(1) = 1.       !!!  P33(1232)
+      ang(2) = 0.       !!!  S11(1535)
+      ang(3) = 2.       !!!  D13(1520)
+      ang(4) = 3.       !!!  F15(1680)
+      ang(5) = 0.       !!!  S15(1650)
+      ang(6) = 1.       !!!  P11(1440) roper   
+      ang(7) = 3.       !!!  F37(1950)
+
+      do i=1,7     !!!  resonance damping parameter  !!!
+        x0(i) = 0.215
+c        x0(i) = xval(50)
+      enddo
+
+      x0(1) = 0.15
+      x0(1) = xval(50)   
+
+      do i=1,7
+        br(i,2) = 1.-br(i,1)-br(i,3)
+      enddo
+           
+    
+      dip = 1./(1.+q2/0.71)**2.             !!!  Dipole parameterization  !!!
+      mon = 1./(1.+q2/0.71)**1.
+
+      xb = q2/(q2+w2-mp2)
+      xpr(1) = 1.+(w2-(mp+mpi)**2)/(q2+q20)
+      xpr(1) = 1./xpr(1)
+      xpr(2) = 1.+(w2-(mp+mpi+mpi)**2)/(q2+q20)
+      xpr(2) = 1./xpr(2)
+
+
+      t = log(log((q2+m0)/0.330**2)/log(m0/0.330**2))
+
+CCC    Calculate kinematics needed for threshold Relativistic B-W  CCC
+
+      k = (w2 - mp2)/2./mp
+      kcm = (w2-mp2)/2./w
+
+      epicm = (W2 + mpi**2 -mp2 )/2./w
+      ppicm = SQRT(MAX(0.0,(epicm**2 - mpi**2)))
+      epi2cm = (W2 + (2.*mpi)**2 -mp2 )/2./w
+      ppi2cm = SQRT(MAX(0.0,(epi2cm**2 - (2.*mpi)**2)))
+      eetacm = (W2 + meta*meta -mp2 )/2./w
+      petacm =  SQRT(MAX(0.0,(eetacm**2 - meta**2)))
+
+      num = 0
+
+      do i=1,6              !!!  Read in resonance masses     !!!
+        num = num + 1
+        mass(i) = xval(i)
+      enddo
+      do i=1,6              !!!  Read in resonance widths     !!!
+        num = num + 1
+        intwidth(i) = xval(num)
+        width(i) = intwidth(i)
+      enddo
+
+      if(sf.EQ.2) then      !!!  Put in 4th resonance region  !!!
+        mass(7) = xval(43)
+        intwidth(7) = xval(44)
+        width(7) = intwidth(7)
+      else
+        mass(7) = xval(47)
+        intwidth(7) = xval(48)
+        width(7) = intwidth(7) 
+      endif
+
+      do i=1,7
+        kr(i) = (mass(i)**2-mp2)/2./mp
+        kcmr(i) = (mass(i)**2.-mp2)/2./mass(i)
+        epicmr(i) = (mass(i)**2 + mpi**2 -mp2 )/2./mass(i)
+        ppicmr(i) = SQRT(MAX(0.0,(epicmr(i)**2 - mpi**2)))
+        epi2cmr(i) = (mass(i)**2 + (2.*mpi)**2 -mp2 )/2./mass(i)
+        ppi2cmr(i) = SQRT(MAX(0.0,(epi2cmr(i)**2 - (2.*mpi)**2)))
+        eetacmr(i) = (mass(i)**2 + meta*meta -mp2 )/2./mass(i)
+        petacmr(i) =  SQRT(MAX(0.0,(eetacmr(i)**2 - meta**2)))
+
+CCC   Calculate partial widths   CCC
+
+        pwid(i,1) = intwidth(i)*(ppicm/ppicmr(i))**(2.*ang(i)+1.)
+     &           *((ppicmr(i)**2+x0(i)**2)/(ppicm**2+x0(i)**2))**ang(i)
+c         !!!  1-pion decay mode
+
+
+        pwid(i,2) = intwidth(i)*(ppi2cm/ppi2cmr(i))**(2.*ang(i)+4.)
+     &         *((ppi2cmr(i)**2+x0(i)**2)/(ppi2cm**2+x0(i)**2))
+     &         **(ang(i)+2)   !!!  2-pion decay mode
+
+        pwid(i,2) = W/mass(i)*pwid(i,2)
+
+
+        pwid(i,3) = 0.          !!!  eta decay mode
+
+
+        if(i.EQ.2.OR.i.EQ.5) then
+          pwid(i,3) =  intwidth(i)*(petacm/petacmr(i))**(2.*ang(i)+1.)
+     &          *((petacmr(i)**2+x0(i)**2)/(petacm**2+x0(i)**2))**ang(i)
+c         !!!  eta decay only for S11's 
+        endif 
+
+
+
+        pgam(i) = (kcm/kcmr(i))**2*
+     &                   (kcmr(i)**2+x0(i)**2)/(kcm**2+x0(i)**2)
+
+        pgam(i) = intwidth(i)*pgam(i)
+
+        width(i) = br(i,1)*pwid(i,1)+br(i,2)*pwid(i,2)+br(i,3)*pwid(i,3)
+
+      enddo
+
+CCC    End resonance kinematics and Widths calculations   CCC
+
+
+CCC    Begin resonance Q^2 dependence calculations   CCC
+           
+
+      do i=1,6
+        do j=1,4
+          num = num + 1
+          rescoef(i,j)=xval(num)
+        enddo
+
+        if(sf.EQ.1) then
+
+          height(i) = rescoef(i,1)*
+     &          (1.+rescoef(i,2)*q2/(1.+rescoef(i,3)*q2))/
+     &          (1.+q2/0.91)**rescoef(i,4)
+ 
+        else
+
+          height(i) = rescoef(i,1)*q2/(1.+rescoef(i,2)*q2)
+     &                             *exp(-1.*rescoef(i,3)*q2)
+
+        endif
+
+ 
+        height(i) = height(i)*height(i)
+
+      enddo
+
+
+      if(sf.EQ.2) then      !!!  4th resonance region  !!!
+
+        height(7) = xval(45)*q2/(1.+xval(46)*q2)*exp(-1.*xval(47)*q2)
+
+      else
+        height(7) = xval(49)/(1.+q2/0.91)**1. 
+
+      endif
+      height(7) = height(7)*height(7)
+
+
+
+CCC    End resonance Q^2 dependence calculations   CCC
+
+     
+      do i=1,3               !!!  Non-Res coefficients  !!!
+        do j=1,4
+          num = num + 1
+          nr_coef(i,j)=xval(num)
+        enddo
+      enddo
+
+
+CCC   Calculate Breit-Wigners for all resonances   CCC
+
+      sig_res = 0.0
+
+      do i=1,7
+        sigr(i) = width(i)*pgam(i)/((W2 - mass(i)**2.)**2. 
+     &              + (mass(i)*width(i))**2.)
+        sigr(i) = height(i)*kr(i)/k*kcmr(i)/kcm*sigr(i)/intwidth(i)
+        if(sf.eq.1) sigrsv(i) = sigr(i)
+        sig_res = sig_res + sigr(i)   
+      enddo
+
+      sig_res = sig_res*w
+
+
+CCC    Finish resonances / start non-res background calculation   CCC
+
+ 
+      sig_nr = 0.
+
+      if(sf.EQ.1) then
+
+        do i=1,2  
+
+          h_nr(i) = nr_coef(i,1)/     
+     &       (q2+nr_coef(i,2))**
+     &       (nr_coef(i,3)+nr_coef(i,4)*q2+xval(44+i)*q2**2)
+          sig_nr = sig_nr +h_nr(i)*(wdif(1))**(float(2*i+1)/2.)
+        enddo
+
+        sig_nr = sig_nr*xpr(1)
+        sig_nrsv = sig_nr
+
+      elseif(sf.EQ.2) then
+
+        do i=1,1
+          sig_nr = sig_nr + nr_coef(i,1)*
+     &      (1.-xpr(i))**(nr_coef(i,3)+nr_coef(i,2)*t)
+     &               /(1.-xb)/(q2+q20)
+     &        *(q2/(q2+q20))**nr_coef(i,4)*xpr(i)**(xval(41)+xval(42)*t)
+        enddo
+
+      endif
+
+
+      sig = sig_res + sig_nr
+       
+      if(w2.LT.1.159) sig = 0.0
+
+ 1000  format(8f12.5)
+
+      RETURN 
+      END 
+
+*****************************************************************************   
+
+      SUBROUTINE RESMODN(sf,w2,q2,xval,sig) 
+
+      IMPLICIT NONE
+      REAL*8 W,w2,q2,mp,mp2,mpi2,xb,xth(4),sig,xval(50),mass(7),width(7)
+      REAL*8 height(7),sig_del,sig_21,sig_22,sig_31,sig_32,rescoef(6,4)
+      REAL*8 nr_coef(3,4),sigr(7),wdif(2),sig_nr,sig_4
+      REAL*8 mpi,meta,intwidth(7),k,kcm,kr(7),kcmr(7),ppicm,ppi2cm
+      REAL*8 petacm,ppicmr(7),ppi2cmr(7),petacmr(7),epicmr(7),epi2cmr(7)
+      REAL*8 eetacmr(7),epicm,epi2cm,eetacm,br(7,3),spin(7),ang(7)
+      REAL*8 pgam(7),pwid(7,3),x0(7),dip,mon,q20,h_nr(3)
+      REAL*8 sig_res,sig_4L,sigtemp,slope,t,xpr(2),m0
+      real*8 sigrsv(7),sig_nrsv
+      INTEGER i,j,l,num,sf
+      real*8 sig_mec
+      logical first/.true./
+      common/tst2/sigrsv,sig_nrsv,sig_mec
+
+
+      mp = 0.939565
+
+c      mp = 0.938272
+
+      mpi = 0.135
+      mpi2 = mpi*mpi
+      meta = 0.547
+      mp2 = mp*mp
+      W = sqrt(w2)
+      wdif(1) = w - (mp + mpi)
+      wdif(2) = w - (mp + 2.*mpi)
+      if(w.LT.(mp+mpi)) wdif(1) = 0.0
+      if(w.LT.(mp+mpi+2.*mpi)) wdif(2) = 0.0
+
+c      write(6,*) "here"
+
+      m0 = 0.125
+      if(sf.EQ.2) m0 = xval(49)
+
+      if(sf.EQ.1) then
+        q20 = 0.05
+      else
+        q20 = 0.125
+      endif 
+   
+
+CCCC   single pion branching ratios  CCCC
+
+      br(1,1) = 1.0       !!!  P33(1232)       
+      br(2,1) = 0.45      !!!  S11(1535)   
+      br(3,1) = 0.65      !!!  D13(1520)
+      br(4,1) = 0.65      !!!  F15(1680)
+      br(5,1) = 0.4       !!!  S11(1650)
+      br(6,1) = 0.65      !!!  P11(1440) roper 
+      br(7,1) = 0.50      !!!  F37(1950)
+
+CCCC  eta branching ratios   CCCC
+
+      br(1,3) = 0.0       !!!  P33(1232)
+      br(2,3) = 0.45      !!!  S11(1535) 
+      br(3,3) = 0.0       !!!  D13(1520)
+      br(4,3) = 0.0       !!!  F15(1680)
+      br(5,3) = 0.1       !!!  S11(1650)
+      br(6,3) = 0.0       !!!  P11(1440) roper   
+      br(7,3) = 0.0       !!!  F37(1950)
+
+CCCC  2-pion branching ratios  CCCC
+
+      do i=1,7
+        br(i,2) = 1.-br(i,1)-br(i,3)
+      enddo
+
+
+CCCC   Meson angular momentum   CCCC
+
+
+
+      ang(1) = 1.       !!!  P33(1232)
+      ang(2) = 0.       !!!  S11(1535)
+      ang(3) = 2.       !!!  D13(1520)
+      ang(4) = 3.       !!!  F15(1680)
+      ang(5) = 0.       !!!  S15(1650)
+      ang(6) = 1.       !!!  P11(1440) roper   
+      ang(7) = 3.       !!!  F37(1950)
+
+      do i=1,7     !!!  resonance damping parameter  !!!
+        x0(i) = 0.215
+c        x0(i) = xval(50)
+      enddo
+
+      x0(1) = 0.15
+      x0(1) = xval(50)   
+
+      do i=1,7
+        br(i,2) = 1.-br(i,1)-br(i,3)
+      enddo
+           
+    
+      dip = 1./(1.+q2/0.71)**2.             !!!  Dipole parameterization  !!!
+      mon = 1./(1.+q2/0.71)**1.
+
+      xb = q2/(q2+w2-mp2)
+      xpr(1) = 1.+(w2-(mp+mpi)**2)/(q2+q20)
+      xpr(1) = 1./xpr(1)
+      xpr(2) = 1.+(w2-(mp+2.*mpi)**2)/(q2+q20)
+      xpr(2) = 1./xpr(2)
+      if(w.LT.(mp+mpi)) xpr(1) = 0.0
+      if(w.LT.(mp+mpi+2.*mpi)) xpr(2) = 0.0
+
+      t = log(log((q2+m0)/0.330**2)/log(m0/0.330**2))
+
+CCC    Calculate kinematics needed for threshold Relativistic B-W  CCC
+
+      k = (w2 - mp2)/2./mp
+      kcm = (w2-mp2)/2./w
+
+      epicm = (W2 + mpi**2 -mp2 )/2./w
+      ppicm = SQRT(MAX(0.0,(epicm**2 - mpi**2)))
+      epi2cm = (W2 + (2.*mpi)**2 -mp2 )/2./w
+      ppi2cm = SQRT(MAX(0.0,(epi2cm**2 - (2.*mpi)**2)))
+      eetacm = (W2 + meta*meta -mp2 )/2./w
+      petacm =  SQRT(MAX(0.0,(eetacm**2 - meta**2)))
+
+      num = 0
+
+      do i=1,6              !!!  Read in resonance masses     !!!
+        num = num + 1
+        mass(i) = xval(i)
+      enddo
+      do i=1,6              !!!  Read in resonance widths     !!!
+        num = num + 1
+        intwidth(i) = xval(num)
+        width(i) = intwidth(i)
+      enddo
+
+      if(sf.EQ.2) then      !!!  Put in 4th resonance region  !!!
+        mass(7) = xval(43)
+        intwidth(7) = xval(44)
+        width(7) = intwidth(7)
+      else
+        mass(7) = xval(47)
+        intwidth(7) = xval(48)
+        width(7) = intwidth(7) 
+      endif
+
+      do i=1,7
+        kr(i) = (mass(i)**2-mp2)/2./mp
+        kcmr(i) = (mass(i)**2.-mp2)/2./mass(i)
+        epicmr(i) = (mass(i)**2 + mpi**2 -mp2 )/2./mass(i)
+        ppicmr(i) = SQRT(MAX(0.0,(epicmr(i)**2 - mpi**2)))
+        epi2cmr(i) = (mass(i)**2 + (2.*mpi)**2 -mp2 )/2./mass(i)
+        ppi2cmr(i) = SQRT(MAX(0.0,(epi2cmr(i)**2 - (2.*mpi)**2)))
+        eetacmr(i) = (mass(i)**2 + meta*meta -mp2 )/2./mass(i)
+        petacmr(i) =  SQRT(MAX(0.0,(eetacmr(i)**2 - meta**2)))
+
+CCC   Calculate partial widths   CCC
+
+        pwid(i,1) = intwidth(i)*(ppicm/ppicmr(i))**(2.*ang(i)+1.)
+     &           *((ppicmr(i)**2+x0(i)**2)/(ppicm**2+x0(i)**2))**ang(i)
+c         !!!  1-pion decay mode
+
+
+        pwid(i,2) = intwidth(i)*(ppi2cm/ppi2cmr(i))**(2.*ang(i)+4.)
+     &         *((ppi2cmr(i)**2+x0(i)**2)/(ppi2cm**2+x0(i)**2))
+     &         **(ang(i)+2)   !!!  2-pion decay mode
+
+        pwid(i,2) = W/mass(i)*pwid(i,2)
+
+
+        pwid(i,3) = 0.          !!!  eta decay mode
+
+
+        if(i.EQ.2.OR.i.EQ.5) then
+          pwid(i,3) =  intwidth(i)*(petacm/petacmr(i))**(2.*ang(i)+1.)
+     &          *((petacmr(i)**2+x0(i)**2)/(petacm**2+x0(i)**2))**ang(i)
+c         !!!  eta decay only for S11's 
+        endif 
+
+
+
+        pgam(i) = (kcm/kcmr(i))**2*
+     &                   (kcmr(i)**2+x0(i)**2)/(kcm**2+x0(i)**2)
+
+        pgam(i) = intwidth(i)*pgam(i)
+
+        width(i) = br(i,1)*pwid(i,1)+br(i,2)*pwid(i,2)+br(i,3)*pwid(i,3)
+
+      enddo
+
+CCC    End resonance kinematics and Widths calculations   CCC
+
+
+CCC    Begin resonance Q^2 dependence calculations   CCC
+           
+
+      do i=1,6
+        do j=1,4
+          num = num + 1
+          rescoef(i,j)=xval(num)
+        enddo
+
+        if(sf.EQ.1) then
+
+          height(i) = rescoef(i,1)*
+     &          (1.+rescoef(i,2)*q2/(1.+rescoef(i,3)*q2))/
+     &          (1.+q2/0.91)**rescoef(i,4)
+ 
+        else
+
+          height(i) = rescoef(i,1)*q2/(1.+rescoef(i,2)*q2)
+     &                             *exp(-1.*rescoef(i,3)*q2)
+
+        endif
+
+ 
+        height(i) = height(i)*height(i)
+
+      enddo
+
+
+      if(sf.EQ.2) then      !!!  4th resonance region  !!!
+
+        height(7) = xval(45)*q2/(1.+xval(46)*q2)*exp(-1.*xval(47)*q2)
+
+      else
+        height(7) = xval(49)/(1.+q2/0.91)**1. 
+
+      endif
+      height(7) = height(7)*height(7)
+
+
+
+CCC    End resonance Q^2 dependence calculations   CCC
+
+     
+      do i=1,3               !!!  Non-Res coefficients  !!!
+        do j=1,4
+          num = num + 1
+          nr_coef(i,j)=xval(num)
+        enddo
+      enddo
+
+
+CCC   Calculate Breit-Wigners for all resonances   CCC
+
+      sig_res = 0.0
+
+      do i=1,7
+        sigr(i) = width(i)*pgam(i)/((W2 - mass(i)**2.)**2. 
+     &              + (mass(i)*width(i))**2.)
+        sigr(i) = height(i)*kr(i)/k*kcmr(i)/kcm*sigr(i)/intwidth(i)
+        if(sf.eq.1) sigrsv(i) = sigr(i)
+        sig_res = sig_res + sigr(i)   
+      enddo
+
+      sig_res = sig_res*w
+
+
+CCC    Finish resonances / start non-res background calculation   CCC
+
+ 
+      sig_nr = 0.
+
+      if(sf.EQ.1) then
+
+        do i=1,2  
+
+          h_nr(i) = nr_coef(i,1)/     
+     &       (q2+nr_coef(i,2))**
+     &       (nr_coef(i,3)+nr_coef(i,4)*q2+xval(44+i)*q2**2)
+          sig_nr = sig_nr +h_nr(i)*(wdif(1))**(float(2*i+1)/2.)
+        enddo
+
+        sig_nr = sig_nr*xpr(1)
+        sig_nrsv = sig_nr
+
+      elseif(sf.EQ.2) then
+
+        do i=1,1
+          sig_nr = sig_nr + nr_coef(i,1)*
+     &      (1.-xb)**(nr_coef(i,2)+0.0*t )
+c     &      (1.-xpr(1))**(nr_coef(i,2)+0.0*t )
+c     &        *xpr(1)**(xval(41)+xval(42)*t)
+     &        *xb**(xval(41)+xval(42)*t)
+     &        *(1./(1.+q2/nr_coef(i,3)))**nr_coef(i,4)
+        enddo
+
+      endif
+
+
+      sig_res = abs(sig_res)
+      sig_nr = abs(sig_nr)
+
+      sig = sig_res + sig_nr
+       
+      if(w.LT.(mp+mpi)) sig = 0.0
+
+ 1000  format(8f12.5)
+
+      RETURN 
+      END 
+      
+***********************************************************************************      
+
+!File R1990.FORTRN.                                                       
+!Reference:  L.W.Whitlow, SLAC-Report-357,                                      
+!            Ph.D. Thesis, Stanford University,                                 
+!            March 1990.                                                        
+!For details see file HELP.DOCUMENT.                                            
+                                                                                
+!Program contains 135 lines of Fortran code, of 72 characters each, with        
+!one subroutine.                                                                
+                                                                                
+                                                                                
+      SUBROUTINE R1990(X,Q2,R,DR,GOODFIT)                                       
+                                                                                
+! Model for R, based on a fit to world R measurements. Fit performed by         
+! program RFIT8 in pseudo-gaussian variable: log(1+.5R).  For details           
+! see Reference.                                                                
+!                                                                               
+! Three models are used, each model has three free parameters.  The             
+! functional forms of the models are phenomenological and somewhat              
+! contrived.  Each model fits the data very well, and the average of            
+! the fits is returned.  The standard deviation of the fit values is            
+! used to estimate the systematic uncertainty due to model dependence.          
+!                                                                               
+! Statistical uncertainties due to fluctuations in measured values have         
+! have been studied extensively.  A parametrization of the statistical          
+! uncertainty of R1990 is presented in FUNCTION DR1990.                         
+!                                                                               
+! The three model forms are given by:                                           
+!                                                                               
+!     R_A = A(1)/LOG(Q2/.04)*FAC + A(2)/[Q2„4+A(3)„4]„.25 ;                     
+!     R_B = B(1)/LOG(Q2/.04)*FAC + B(2)/Q2 + B(3)/(Q2**2+.3**2) ;               
+!     R_C = C(1)/LOG(Q2/.04)*FAC + C(2)/[(Q2-Q2thr)„2+C(3)„2]„.5 ,              
+!                               ...where Q2thr = 5(1-X)„5 ;                     
+!           where FAC = 1+12[Q2/(1+Q2)][.125„2/(.125„2+x„2)] gives the          
+!           x-dependence of the logarithmic part in order to match Rqcd         
+!           at high Q2.                                                         
+!                                                                               
+! Each model fits very well.  As each model has its own strong points           
+! and drawbacks, R1990 returns the average of the models.  The                  
+! chisquare for each fit (124 degrees of freedom) are:                          
+!     R_A: 110,    R_B: 110,    R_C: 114,    R1990(=avg): 108                   
+!                                                                               
+! This subroutine returns reasonable values for R for all x and for all         
+! Q2 greater than or equal to .3 GeV.                                           
+!                                                                               
+! The uncertainty in R originates in three sources:                             
+!                                                                               
+!     D1 = uncertainty in R due to statistical fluctuations of the data         
+!          and is parameterized in FUNCTION DR1990, for details see             
+!          Reference.                                                           
+!                                                                               
+!     D2 = uncertainty in R due to possible model dependence, approxi-          
+!          mated by the variance between the models.                            
+!                                                                               
+!     D3 = uncertainty in R due to possible epsilon dependent errors            
+!          in the radiative corrections, taken to be +/- .025.  See             
+!          theses (mine or Dasu's) for details.                                 
+!                                                                               
+! and the total error is returned by the program:                               
+!                                                                               
+!     DR = is the total uncertainty in R, DR = sqrt(D1„2+D2„2+D3„2).            
+!          DR is my best estimate of how well we have measured R.  At           
+!          high Q2, where R is small, DR is typically larger than R.  If        
+!          you have faith in QCD, then, since R1990 = Rqcd at high Q2,          
+!          you might wish to assume DR = 0 at very high Q2.                     
+!                                                                               
+! NOTE:    In many applications, for example the extraction of F2 from          
+!          measured cross section, you do not want the full error in R          
+!          given by DR.  Rather, you will want to use only the D1 and D2        
+!          contributions, and the D3 contribution from radiative                
+!          corrections propogates complexely into F2.  For more informa-        
+!          tion, see the documentation to dFRC in HELP.DOCUMENT, or             
+!          for explicite detail, see Reference.                                 
+!                                                                               
+!    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^        
+      IMPLICIT NONE                                                             
+      REAL*8 FAC,RLOG,Q2THR,R_A,R_B,R_C,R, D1,D2,D3,DR,DR1990,X,Q2                
+      REAL*8 A(3), B(3), C(3)                                    
+      LOGICAL GOODFIT                                                           
+!    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^        
+      DATA A/ .06723, .46714, 1.89794 /                                  
+      DATA B/ .06347, .57468, -.35342 /                                   
+      DATA C/ .05992, .50885, 2.10807 /
+                                                                        
+      FAC   = 1+12.*(Q2/(1.+Q2))*(.125**2/(X**2+.125**2))                       
+      RLOG  = FAC/LOG(Q2/.04)!   <--- we use natural logarithms only!           
+      Q2thr = 5.*(1.-X)**5                                                      
+                                                                                
+      R_A   = A(1)*RLOG + A(2)/SQRT(SQRT(Q2**4+A(3)**4))                        
+      R_B   = B(1)*RLOG + B(2)/Q2 + B(3)/(Q2**2+.3**2)                          
+      R_C   = C(1)*RLOG + C(2)/SQRT((Q2-Q2thr)**2+C(3)**2)                      
+      R     = (R_A+R_B+R_C)/3.                                                  
+                                                                                
+      D1    = DR1990(X,Q2)                                                      
+      D2    = SQRT(((R_A-R)**2+(R_B-R)**2+(R_C-R)**2)/2.)                       
+      D3    = .023*(1.+.5*R)                                                    
+              IF (Q2.LT.1.OR.X.LT..1) D3 = 1.5*D3                               
+      DR    = SQRT(D1**2+D2**2+D3**2)                                           
+                                                                                
+      GOODFIT = .TRUE.                                                          
+      IF (Q2.LT..3) GOODFIT = .FALSE.                                           
+      RETURN                                                                    
+      END                                                                       
+                                                                                
+!^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^        
+                                                                                
+      FUNCTION DR1990(X,Q2)                                                     
+                                                                                
+! Parameterizes the uncertainty in R1990 due to the statistical                 
+! fluctuations in the data.  Values reflect an average of the R-values          
+! about a neighborhood of the specific (x,Q2) value.  That neighborhood         
+! is of size [+/-.05] in x, and [+/-33%] in Q2.  For details, see               
+! Reference.                                                                    
+!                                                                               
+! This subroutine is accurate over all (x,Q2), not only the SLAC deep           
+! inelastic range.  Where there is no data, for example in the resonance        
+! region, it returns a realistic uncertainty, extrapolated from the deep        
+! inelastic region (suitably enlarged).  We similarly estimate the              
+! uncertainty at very large Q2 by extrapolating from the highest Q2             
+! measurments.  For extremely large Q2, R is expected to fall to zero,          
+! so the uncertainty in R should not continue to grow.  For this reason         
+! DR1990 uses the value at 64 GeV for all larger Q2.                            
+!                                                                               
+! XHIGH accounts for the rapidly diminishing statistical accuracy for           
+! x>.8, and does not contribute for smaller x.                                  
+                                                                                
+                                                                                
+      IMPLICIT NONE                                                             
+      REAL*8 U(10,10),DR1990,QMAX,Q,S,A,XLOW,XHIGH,X,Q2                           
+                                                                                
+                                                                                
+      QMAX = 64.                                                                
+                                                                                
+      Q = MIN(Q2,QMAX)                                                          
+      S = .006+.03*X**2                                                         
+      A = MAX(.05,8.33*X-.66)                                                   
+                                                                                
+      XLOW  = .020+ABS(S*LOG(Q/A))                                              
+      XHIGH = .1*MAX(.1,X)**20/(.86**20+MAX(.1,X)**20)                          
+                                                                                
+      DR1990 = SQRT(XLOW**2+XHIGH**2)                                           
+      RETURN                                                                    
+      END                                                                       
+!                                                                               
+!End of file R1990.FORTRN.  135 Fortran lines.                                  
+

@@ -1,0 +1,15 @@
+# Regression case: proton (NH3), DIS, E155 radiators, target spin at 60 deg to the beam.
+[run]
+title = "[2021 model set, the default] regression: NH3 DIS E155 arbitrary spin"
+output_formats = ["table"]
+[target]
+material = "NH3"
+polarization = "arbitrary"
+spin_polar_deg = 60.0
+spin_azimuth_deg = 30.0
+[geometry]
+model = "E155"
+[kinematics]
+file = "e155_arbitrary_kinematics.dat"
+
+[models]

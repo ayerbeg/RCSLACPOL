@@ -1,36 +1,42 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage{rcslacpol-fortran}
-\hypersetup{pdftitle={RCSLACPOL Fortran (2012) - reference package: instructions and changes},
+\hypersetup{pdftitle={RCSLACPOL Fortran (2021 and 2012 model sets) - reference package: instructions and changes},
             pdfauthor={RCSLACPOL suite}}
 
 \begin{document}
-\rctitlepage{Instructions and changes}{Building, running and testing the 2012 program}{%
+\rctitlepage{Instructions and changes}{Building, running and testing the program (2021 and 2012 model sets)}{%
 This package contains the Fortran program RCSLACPOL as it was in 2012: the radiative
 corrections for inclusive polarized electron scattering used by the SLAC experiments
-E143--E155x and the JLab EG1 analyses. The package makes it build and run with a current
-gfortran on any machine. The physics code is the original. Five changes were made: the
+E143--E155x and the JLab EG1 analyses. It also contains S.~E.~Kuhn's 2021 update of the
+structure-function code, which the default build uses; \code{make MODELS=2012} builds the
+2012 program. The package makes both build and run with a current
+gfortran on any machine. In the 2012 build the physics code is the original. Five changes were made: the
 program now finds its data tables wherever it runs, three output bugs that wrote results to
 stray files are corrected, and an argument of the wrong precision that made the E155 results
 depend on the compiler is corrected. This document explains how to build, run and test the
 program, describes every change with its file and line, and lists the known problems of the
-code that were deliberately left as they are. On all 24 test cases the package produces
-output files identical, byte for byte, to those of the original code.}
+code that were deliberately left as they are. On all 24 test cases the 2012 build produces
+output files identical, byte for byte, to those of the original code. The 2021 build adds
+three corrections agreed with S.~E.~Kuhn (section~\ref{sec:change2021}).}
 
 \tableofcontents
 \vspace{8mm}
 \begin{rcnote}[The package at a glance]
 \begin{itemize}[leftmargin=12pt,itemsep=1pt]
-\item \textbf{Build:} \code{make}; \textbf{test:} \code{make test} (15 cases, about 3 minutes).
+\item \textbf{Build:} \code{make} (2021 model set) or \code{make MODELS=2012}; \textbf{test:}
+  \code{make test} (15 cases, about 3 minutes; add \code{MODELS=2012} for the 2012 build).
 \item \textbf{Run:} \code{build/rcslacpol control-file} in a new directory
   (section~\ref{sec:run}).
-\item \textbf{Physics:} unchanged; outputs identical to the original on 24 test cases
-  (section~\ref{sec:validation}).
+\item \textbf{Physics:} 2012 build unchanged, outputs identical to the original on 24 test
+  cases; 2021 build: the 2021 structure-function code with the corrections of
+  \bugref{B19}, \bugref{B55}, \bugref{B56} (sections~\ref{sec:change2021},
+  \ref{sec:validation}).
 \item \textbf{Changes:} data-table location, three output bugs (\bugref{B14}, \bugref{B24},
   stray \file{fort.66}), one argument precision (\bugref{B20}); every changed line ends with
   \code{!~pkg:} (section~\ref{sec:changes}).
-\item \textbf{Main limitation:} the neutron DIS $A_1$ fit of the original distribution is
-  incomplete, so with the shipped tables the program stops in the DIS region
-  (\bugref{B21}, section~\ref{sec:b21}).
+\item \textbf{Data:} the neutron DIS $A_1$ fit of the original distribution was incomplete
+  (\bugref{B21}); \file{data/} now holds the complete fit supplied by S.~E.~Kuhn
+  (section~\ref{sec:b21}).
 \end{itemize}
 \end{rcnote}
 \clearpage
@@ -65,15 +71,20 @@ K.~A.~Griffioen extended it for E155, E155x and the CLAS EG1 experiments at JLab
 version contains the structure-function layer of that time: Christy--Bosted 2009 for $F_1$
 and $F_2$, fitted resonance asymmetries, a fit of the DIS $A_1$, and a model of the Fermi
 smearing in the deuteron. The README of the original distribution is kept as
-\file{README.original}.
+\file{README.original}. In December 2026 S.~E.~Kuhn supplied his update of the
+structure-function code (\file{newSFs.f} of 1/19/2026, with \file{F1F207.f},
+\file{f1f221redux.f}, \file{sek\_2021.f}): newer fits of $F_1$, $F_2$ (Christy--Bosted 2007,
+Christy--Kalantarians 2014, Christy 2021), a 2021 fit of the proton DIS $A_1$, and a wider
+resonance region. It is the \emph{2021 model set}, the default build of this package.
 
 \paragraph{What this package is} The original distribution holds the program together with
 older versions of several files, models that are no longer called, scripts for the machines
 of the time and partial data. This package keeps only what the 2012 program uses, with a
-Makefile, examples, tests and this document. It is a \emph{reference}: it is not developed
-further. The changes are limited to the location of the data tables, three output bugs and
-one argument of the wrong precision (section~\ref{sec:changes}); none of them changes a
-number in the outputs of the test cases.
+Makefile, examples, tests and this document, and adds the 2021 files. It is a
+\emph{reference}: it is not developed further. In the 2012 build the changes are limited to
+the location of the data tables, three output bugs and one argument of the wrong precision
+(section~\ref{sec:changes}); none of them changes a number in the outputs of the test cases.
+The 2021 build has in addition the corrections of section~\ref{sec:change2021}.
 
 \paragraph{The C++ translation} The program has been translated to C++
 (\texttt{rcslacpol\_cpp}, folder \file{cpp} of the suite). Its \emph{Translation guide}
@@ -101,12 +112,12 @@ routine (section~\ref{sec:lib}).
     1/README.md/{short version of this document}/fil,
     2/README.original/{README of the original distribution (2000)}/fil,
     3/Makefile/{build, library, tests}/fil,
-    4/{src/}/{22 Fortran and 5 include files of 2012; datafile.f, stubs.f (new)}/dir,
-    5/{data/}/{the 20 data tables}/dir,
+    4/{src/}/{22 Fortran and 5 include files of 2012; 4 files of 2021; datafile.f, stubs.f}/dir,
+    5/{data/}/{the 22 data tables}/dir,
     6/{examples/}/{control files and a kinematics file to start from}/dir,
-    7/{tests/}/{24 test cases, reference outputs, run\_tests.sh}/dir,
+    7/{tests/}/{24 test cases, reference outputs of both builds, run\_tests.sh}/dir,
     8/{doc/}/{this document and its LaTeX source}/dir,
-    9/{build/}/{created by make: objects, program, library}/dirb}{
+    9/{build/}/{created by make (build-2012/ with MODELS=2012)}/dirb}{
     \draw[line] (0.15,-\i*\dy+\dy-0.2) |- (0.45,-\i*\dy);
     \node[\s] at (0.45,-\i*\dy) {\n};
     \node[desc] at (3.6,-\i*\dy) {\d};
@@ -115,13 +126,14 @@ routine (section~\ref{sec:lib}).
 \caption{Layout of the package.}\label{fig:tree}
 \end{figure}
 
-The source files are those of the 2012 build that the program actually executes. They are
-listed in table~\ref{tab:src}.
+The source files are those of the 2012 build that the program actually executes, and the
+2021 files. They are listed in table~\ref{tab:src}. The Makefile compiles all of them except
+\file{newSFs\_2012.f} (2021 build) or except the four 2021 files (2012 build).
 
 {\small
 \begin{longtable}{@{}>{\raggedright}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.68\linewidth}@{}}
-\caption{Source files in \file{src/}. All come unchanged from the 2012 distribution, except
-where section~\ref{sec:changes} says otherwise.}\label{tab:src}\\
+\caption{Source files in \file{src/}. All come unchanged from the 2012 distribution or from
+S.~E.~Kuhn's 2021 files, except where section~\ref{sec:changes} says otherwise.}\label{tab:src}\\
 \toprule
 File & Content\\\midrule\endfirsthead
 \toprule File & Content\\\midrule\endhead
@@ -142,9 +154,13 @@ File & Content\\\midrule\endfirsthead
 \file{eloss\_prob.f} & bremsstrahlung energy-loss probability and spectrum\\
 \file{util\_opt3.f} & numerical integration (adaptive Simpson, Runge--Kutta)\\
 \rowcolor{rcrowbg}\multicolumn{2}{@{}l}{\textsf{\footnotesize\bfseries\color{rcaccent}Structure functions and asymmetries (2012 model layer)}}\\
-\file{newSFs.f} & model interface used by the corrections (\fort{INELnew}, \fort{ELASnew})
-  and the models behind it (\fort{F1F2new}, \fort{G1G2new}, \fort{A1new}, form factors,
-  Pauli suppression)\\
+\file{newSFs\_2012.f} & 2012 build: model interface used by the corrections
+  (\fort{INELnew}, \fort{ELASnew}) and the models behind it (\fort{F1F2new}, \fort{G1G2new},
+  \fort{A1new}, form factors, Pauli suppression); the \file{newSFs.f} of 2012, renamed\\
+\file{newSFs.f} & 2021 build: the same interface in S.~E.~Kuhn's version of 1/19/2026\\
+\file{F1F207.f}, \file{f1f221redux.f} & 2021 build: Christy--Bosted 2007 and
+  Christy--Kalantarians 2014 / Christy 2021 fits of $F_1$, $F_2$\\
+\file{sek\_2021.f} & 2021 build: 2021 fit of the proton DIS $A_1$\\
 \file{DSFs.f}, \file{Yoni.f} & deuteron: Fermi-smeared proton and neutron\\
 \file{sek\_me.f} & fits of the DIS $A_1$ of proton and neutron, with error matrices\\
 \file{F1F209.f}, \file{f1f209\_dr.f} & Christy--Bosted 2009 fits of $F_1$ and $F_2$ (two variants)\\
@@ -168,8 +184,10 @@ Fortran 16.2.1 on Fedora~44. No other library is needed.
 \paragraph{Build and test}
 \begin{shellcode}
 $ cd fortran
-$ make              # builds build/rcslacpol
+$ make              # builds build/rcslacpol (2021 model set)
 $ make test         # 15 test cases, about 3 minutes
+$ make MODELS=2012  # builds build-2012/rcslacpol (2012 model set)
+$ make test MODELS=2012
 \end{shellcode}
 The test ends with a line per case and a summary:
 \begin{plaincode}[basicstyle=\ttfamily\footnotesize]
@@ -258,7 +276,7 @@ The control file holds the settings of the run, one per line. The program reads 
 Start from \file{examples/eg1b\_nh3.file}, which uses working values (listed in
 appendix~\ref{app:example}). The comments in the control files of the original distribution
 describe older versions of the code for several settings; table~\ref{tab:control} gives what
-the values do in the 2012 code.
+the values do (in both builds unless noted).
 
 \begin{rcwarn}[Codes of earlier versions]
 The meaning of SFchoice, AsymChoice and IA1 changed in 2012. Control files written for
@@ -270,11 +288,11 @@ $A_1 = A_2 = 0$: only the elastic tail is left (\bugref{B05}, \bugref{B06},
 
 {\small
 \begin{longtable}{@{}>{\raggedright}p{0.07\linewidth}>{\raggedright}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.64\linewidth}@{}}
-\caption{Settings of the control file and what they do in the 2012 code. ``Line'' is the
+\caption{Settings of the control file and what they do. ``Line'' is the
 line number in the file.}\label{tab:control}\\
 \toprule
-Line & Setting & Values in the 2012 code\\\midrule\endfirsthead
-\toprule Line & Setting & Values in the 2012 code\\\midrule\endhead
+Line & Setting & Values\\\midrule\endfirsthead
+\toprule Line & Setting & Values\\\midrule\endhead
 \bottomrule\endfoot
 1, 2 & INTPEAKING, EXTPEAKING & \code{T}: peaking approximation; \code{F}: exact internal
   correction / full external integration (much slower: minutes per point)\\
@@ -291,12 +309,15 @@ Line & Setting & Values in the 2012 code\\\midrule\endfirsthead
   6 $A_\perp=0$ (option 6 is wrong, \bugref{B03})\\
 9 & IPOLRES & no effect\\
 10 & IPAULI & quasi-elastic Pauli suppression: 1 Stein, 2 Tsai, 3 de~Forest, 4 Van Orden, 5 none\\
-11 & IA1 & DIS $A_1$ fit: 4 nominal, 5 $+1\sigma$, 6 $-1\sigma$ (other values: $A_1 = 0$, \bugref{B07})\\
+11 & IA1 & DIS $A_1$ fit: 4 nominal, 5 $+1\sigma$, 6 $-1\sigma$; 2021 build also 7, 8, 9:
+  the 2021 proton fit (nominal, $\pm1\sigma$), with neutron $A_1 = 0$, so for proton targets
+  only (other values: $A_1 = 0$, \bugref{B07})\\
 12 & IEXTERNAL & 2 nominal, 1 old external code\\
 13 & AsymChoice & resonance $A_1$, $A_2$ tables: 11 nominal, 12--15 variations (below 11:
   $A = 0$ without warning, \bugref{B06})\\
-23 & SFchoice & $F_1$, $F_2$ (Christy--Bosted 2009): 11--19 (other values: $F_1 = F_2 = 0$
-  without warning, \bugref{B05})\\
+23 & SFchoice & $F_1$, $F_2$: Christy--Bosted 2009, 11--19; 2021 build also 10
+  (Christy--Bosted 2007), 20--22 (Christy--Kalantarians 2014) and 23--25 (Christy 2021), the
+  last two for p and n only (other values: $F_1 = F_2 = 0$ without warning, \bugref{B05})\\
 30 & kinematics file & name of the kinematics file\\
 31, 32 & output files & names of the main output (\file{test.out}) and of the
   cross-section output (\file{test.top})\\
@@ -433,7 +454,7 @@ Table & Read by (unit) & Content\\\midrule\endfirsthead
   & ALLM07 fit of the proton: 23 parameters with errors; $23\times23$ covariance matrix\\
 \file{F1F207D2emat.dat} & \fort{RESDER}, \fort{RESDERDR} (9) & error matrix of the
   Christy--Bosted fit\\
-\file{resaR\_fit\_final.dat} & \fort{F1F2new}, \file{newSFs.f} (77) & $R=\sigma_L/\sigma_T$
+\file{resaR\_fit\_final.dat} & \fort{F1F2new} (77) & $R=\sigma_L/\sigma_T$
   in the resonance region, on a grid in $Q^2$ and $W$\\
 \file{resa1p\_fit\_final.dat}, \file{resa1n\_fit\_final.dat} & \fort{G1G2new} (77, 78) &
   $A_1$ of proton and neutron in the resonance region, three parametrizations\\
@@ -442,7 +463,10 @@ Table & Read by (unit) & Content\\\midrule\endfirsthead
 \file{disa1p\_fit\_param.dat}, \file{disa1p\_fit\_error.dat} & \fort{sek\_me} (55) & DIS
   $A_1$ fit of the proton: 7 parameters, $7\times7$ error matrix\\
 \file{disa1n\_fit\_param.dat}, \file{disa1n\_fit\_error.dat} & \fort{sek\_me} (55) &
-  DIS $A_1$ fit of the neutron: \textbf{incomplete}, 6 parameters (\bugref{B21})\\
+  DIS $A_1$ fit of the neutron: 7 parameters, $7\times7$ error matrix (S.~E.~Kuhn 2026,
+  \bugref{B21})\\
+\file{disa1p\_2021.dat}, \file{disa1p\_err\_2021.dat} & \fort{sek\_2021} (55) & 2021 build:
+  DIS $A_1$ fit of the proton, 9 parameters, $9\times9$ error matrix\\
 \file{f99.ful}, \file{f90.ful}, \file{f00.ful} & \fort{Yoni} (62--64) & deuteron smearing
   functions for $F_2$ and $F_L$\\
 \file{f11.ful}, \file{f12.ful}, \file{f21.ful}, \file{f22.ful} & \fort{Yoni} (65, 67--69)
@@ -450,23 +474,19 @@ Table & Read by (unit) & Content\\\midrule\endfirsthead
 \file{yelas.dat} & \fort{Yoni} (70) & position of the deuteron quasi-elastic peak\\
 \end{longtable}}
 
-\subsection{The incomplete neutron DIS fit (B21)}\label{sec:b21}
+\subsection{The neutron DIS fit (B21, solved)}\label{sec:b21}
 
-\begin{rcwarn}[With the tables of the original distribution the program cannot run in the DIS region]
 \fort{sek\_me} reads a 7-parameter fit and a $7\times7$ error matrix for the proton and
 for the neutron, all four files at its first call, for every target. The neutron files of
-the original distribution hold only 6 parameters. Any run that reaches the DIS $A_1$
-model, at the first point with $W \gtrsim 2$~GeV (for the deuteron somewhat lower,
-because of the Fermi motion), stops with
-\code{Fortran runtime error: End of file}. Runs in the resonance region are not affected.
-\end{rcwarn}
+the original distribution hold only 6 parameters, so with them any run that reaches the DIS
+$A_1$ model (at the first point with $W \gtrsim 2$~GeV) stops with
+\code{Fortran runtime error: End of file}. In December 2026 S.~E.~Kuhn supplied the complete
+fit, which is now in \file{data/}.
 
-No complete neutron fit exists in the original distribution. If you have one, put its two
-files in the working directory, where they take precedence over \file{data/}, or copy all
-the tables into a folder of your own and set \code{RCSLACPOL\_DATA} to it. The tests use a
-padded copy (\file{tests/data/}) with $p_7 = 0$ and a zero seventh row and column of the
-error matrix. It lets the tests reach the DIS region; it is \emph{not} physics data. Proton
-results do not depend on the neutron fit.
+The tests still use a padded copy of the old file (\file{tests/data/}, with $p_7 = 0$ and a
+zero seventh row and column of the error matrix), which each test links into its run
+folder, so that their references remain those of the original code. It is \emph{not}
+physics data. Proton results do not depend on the neutron fit.
 
 % =========================================================================================
 \section{Changes from the original distribution}\label{sec:changes}
@@ -477,7 +497,8 @@ $ grep -n "pkg:" src/*.f
 \end{shellcode}
 lists them all. Line numbers are those of the original files, except in \file{Yoni.f} lines
 38--53, where one line moved (change~3). All other lines are identical to the 2012
-distribution.
+distribution or to the 2021 files. Changes 1--5 concern both builds (change~1 in
+\file{newSFs\_2012.f} only for the 2012 build); change~6 concerns the 2021 files.
 
 \begin{table}[htb]
 \centering\small
@@ -494,6 +515,9 @@ distribution.
   208--209 & no stray \file{fort.10}\\
 5 & \bugref{B20}: double-precision constant for an angle & \file{inte155.f} 107, 119, 153
   & none with this compiler; the E155 results no longer depend on the compiler\\
+6 & 2021 files: \bugref{B19}, \bugref{B55}, \bugref{B56}, duplicate routines &
+  \file{newSFs.f}, \file{F1F207.f}, \file{sek\_2021.f} & 2021 build only
+  (section~\ref{sec:change2021})\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -510,7 +534,7 @@ same line, for example in \file{sek\_me.f}:
 \begin{pkgcode}
         CALL OPENDATA(55,'disa1p_fit_param.dat')  ! pkg: data path (OPENDATA, datafile.f)
 \end{pkgcode}
-Lines changed: \file{newSFs.f} 386, 823--826; \file{sek\_me.f} 50, 55, 62, 67;
+Lines changed: \file{newSFs\_2012.f} 386, 823--826; \file{sek\_me.f} 50, 55, 62, 67;
 \file{F1F209.f} 897; \file{f1f209\_dr.f} 993; \file{f2allm.f} 93--94; \file{Yoni.f} 44--51.
 \fort{OPENDATA} opens every table with \code{STATUS='OLD'}. In the original,
 \file{F2ALLM07.inp1}, \file{F2ALLM07.inp2} and \file{F1F207D2emat.dat} were opened without
@@ -589,10 +613,37 @@ outputs of all E155 test cases (and of every other case) are unchanged by this c
 It was the only argument-type mismatch in the program: compiling all sources as one file,
 gfortran reports no other.
 
+\subsection{Change 6: the 2021 files (2021 build)}\label{sec:change2021}
+
+S.~E.~Kuhn's files (December 2026; originals kept outside the package) needed four
+corrections, agreed with him; each changed line is marked \code{pkg:}.
+\begin{itemize}
+\item \bugref{B19}, \file{newSFs.f} 436, 995--998: the received file opened its tables on
+  units 7--10, and unit 10 is the main output file, which would have been closed. The tables
+  are now opened through \fort{OPENDATA} on units 77--80, as in 2012.
+\item \bugref{B55}, \file{newSFs.f} 504--508: the 2021 code uses the resonance fit up to
+  $Q^2 = 12$~GeV$^2$ (2012: 10), but the 2007/2009 deuteron resonance fits return zero above
+  $Q^2 = 11$~GeV$^2$. For SFchoice $\le 19$ the DIS model alone is now used from
+  $Q^2 = 11$~GeV$^2$ (fix proposed by S.~E.~Kuhn):
+\needspace{3\baselineskip}
+\begin{pkgcode}
+	IF(SFChoice.LE.19 .AND. Q2.GE.11.0D0) DORES = .FALSE. ! pkg: Q2>11 fix
+\end{pkgcode}
+\item \bugref{B56}, \file{newSFs.f} 1283, 1312--1313: the 2021 \fort{INELnew} had dropped
+  the deuteron path of 2012 (\fort{DSFs}/\fort{Yoni}, separate smearing of proton and
+  neutron) and gave NaN cross sections for ND$_3$ and LiD; the 2012 path is restored.
+\item \file{F1F207.f} 754, 756: \fort{christy507} and \fort{RESMOD507} removed; they are
+  code-identical to the routines of the same name in \file{F1F209.f} and stop the link.
+\item \file{sek\_2021.f} 53, 58: tables opened through \fort{OPENDATA}.
+\end{itemize}
+\file{f1f221redux.f} is unchanged.
+
 \subsection{New and removed files}
 
 \paragraph{New} \file{src/datafile.f} (\fort{OPENDATA}), \file{src/stubs.f}, the
-\file{Makefile}, \file{examples/}, \file{tests/}, \file{doc/} and \file{README.md}.
+\file{Makefile}, \file{examples/}, \file{tests/}, \file{doc/} and \file{README.md}; the 2021
+files and their tables (\file{disa1p\_2021.dat}, \file{disa1p\_err\_2021.dat}) and the
+complete neutron $A_1$ fit (\bugref{B21}).
 
 \paragraph{Left out} Files that the 2012 program never calls; they remain in the original
 distribution (\file{rcslacpol.tar}):
@@ -617,15 +668,18 @@ The program links and runs without them.
 The 24 test cases of table~\ref{tab:tests} cover every target geometry and vertex sampling,
 the three polarization directions, the old and new external codes, the exact internal and
 full external integrations, the NH$_3$, ND$_3$ and $^3$He targets, the systematic switches
-and the \code{high} format. Their references are the outputs of the original 2012 sources
-built with the original options. For the deuteron cases the original's \file{fort.10} is
-appended to its \file{test.out} (change~2).
+and the \code{high} format. The references of the 2012 build
+(\file{tests/reference\_2012/}) are the outputs of the original 2012 sources built with the
+original options. For the deuteron cases the original's \file{fort.10} is appended to its
+\file{test.out} (change~2). The references of the 2021 build (\file{tests/reference/}) are
+outputs of the 2021 build itself (section~\ref{sec:val2021}): no independent original
+exists, and they guard against unintended changes.
 
 {\small
 \begin{longtable}{@{}>{\raggedright}p{0.20\linewidth}>{\raggedright}p{0.065\linewidth}>{\raggedright}p{0.105\linewidth}>{\raggedright}p{0.32\linewidth}r r c@{}}
 \caption{Test cases. After the name: q = quick set (\code{make test}), a = full set only
-(\code{make test-all}). Run times on the test machine. The last column is the result
-of the package build: identical outputs.}\label{tab:tests}\\
+(\code{make test-all}). Run times on the test machine (2012 build). The last column is the
+result of the 2012 build against the original outputs: identical.}\label{tab:tests}\\
 \toprule
 Case & Target & Geometry & What it tests & Points & Time & \\\midrule\endfirsthead
 \toprule Case & Target & Geometry & What it tests & Points & Time & \\\midrule\endhead
@@ -660,12 +714,13 @@ Case & Target & Geometry & What it tests & Points & Time & \\\midrule\endfirsthe
 \begin{shellcode}
 $ make test                                 # quick set, about 3 minutes
 $ make test-all                             # all 24 cases, about 1.5 hours
-$ tests/run_tests.sh e143_1 nd3_short       # chosen cases
+$ make test MODELS=2012                     # the same for the 2012 build
+$ tests/run_tests.sh e143_1 nd3_short       # chosen cases (RCSLACPOL_MODELS=2012 for 2012)
 \end{shellcode}
-Each case runs in a new folder \file{tests/runs/<date-time>/<case>}, which is kept. Its
-output files are compared byte by byte with \file{tests/reference/}, and the folder is
-checked for stray \file{fort.*} files and the exit code of the program. The variable
-\code{RCSLACPOL\_EXE} selects another executable.
+Each case runs in a new folder \file{tests/runs/<date-time>-<model set>/<case>}, which is
+kept. Its output files are compared byte by byte with \file{tests/reference/} (2021) or
+\file{tests/reference\_2012/}, and the folder is checked for stray \file{fort.*} files and
+the exit code of the program. The variable \code{RCSLACPOL\_EXE} selects another executable.
 
 \begin{rcnote}[Another compiler]
 The comparison is byte by byte. With another compiler version or other options the last
@@ -685,7 +740,36 @@ files should be compared numerically.
   the comparison tests of the C++ translation, which call each Fortran routine on grids of
   kinematics (about 1.3 million values). Every printed result is the same as with the
   library built from the original sources.
+\item \textbf{2012 build after the 2021 integration} (23 December 2026): the 15 quick cases
+  identical to \file{tests/reference\_2012/}.
 \end{itemize}
+
+\subsection{The 2021 build}\label{sec:val2021}
+The references of the 2021 build are its own outputs of 23 December 2026 (GNU Fortran
+16.2.1, all 24 cases, no stray files). The 15 quick cases are byte-identical to an independent
+earlier run of the same code (22 December), and a rerun of \code{make test} reproduces them.
+The 2021 code itself was compared with the C++ and Python translations routine by routine
+(\code{test\_sf2021}: $F_1,F_2$ for SFchoice 10--25 and all targets, $A_1$ for IA1 4--9) and
+on these control files.
+
+Compared with the 2012 build on the same 24 control files (\file{test.top}, largest relative
+change of any number):
+\begin{itemize}
+\item the EG1 resonance-region cases (\code{shipped}, \code{eg1b\_*}, \code{eg1a\_1}) and the
+  deuteron cases (\code{nd3\_short}, \code{nd3\_eg1b}) are identical or differ by
+  $3\times10^{-5}$ to $4\times10^{-5}$ in one number;
+\item the elastic and quasi-elastic tails are identical in every case;
+\item the SLAC cases change through the unpolarized inelastic tail (up to 2.9\,\%) and the
+  polarized one; the radiated cross sections change by at most 0.9\,\% (unpolarized) and
+  1.75\,\% (polarized), both in \code{e154\_he3};
+\item the Born cross sections change only where the point itself lies in the moved
+  transition region: \code{e154\_he3}, 1.5\,\% (unpolarized) and 2.7\,\% (polarized);
+\item the polarized inelastic tail of $^3$He, a small quantity whose integrand changes sign,
+  changes by up to 45\,\% (\code{e142\_he3}: 0.019 $\to$ 0.034 against a radiated polarized
+  cross section of 8.9).
+\end{itemize}
+These are the effects of the 2021 model set (mainly the wider resonance region), not of
+the package. A physics review of these differences, with S.~E.~Kuhn, is still open.
 
 % =========================================================================================
 \section{Known problems that were not changed}\label{sec:known}
@@ -693,19 +777,20 @@ files should be compared numerically.
 These defects affect the physics or the meaning of the outputs, so they were left as they
 are. The \emph{Translation guide} of the C++ version describes each of them, with its
 measured effect where it is known; the C++ program can correct several of them on request.
+They were found in the 2012 code and are present in both builds (\bugref{B18} and
+\bugref{B52}: the 2021 \file{newSFs.f} contains the same code, \bugref{B18} at lines
+1210--1211).
 
 {\small
 \begin{longtable}{@{}>{\raggedright}p{0.11\linewidth}>{\raggedright}p{0.23\linewidth}>{\raggedright\arraybackslash}p{0.59\linewidth}@{}}
-\caption{Known defects of the 2012 code that the package keeps.}\label{tab:known}\\
+\caption{Known defects that the package keeps.}\label{tab:known}\\
 \toprule
 Id & Where & Effect\\\midrule\endfirsthead
 \toprule Id & Where & Effect\\\midrule\endhead
 \bottomrule\endfoot
-\bugref{B21} & data, \file{sek\_me.f} & incomplete neutron DIS $A_1$ fit: runs stop in the
-  DIS region (section~\ref{sec:b21})\\
-\bugref{B18} & \file{newSFs.f} 1038--1039 & $^3$He asymmetries in the resonance region
+\bugref{B18} & \file{newSFs\_2012.f} 1038--1039 & $^3$He asymmetries in the resonance region
   drop the neutron\\
-\bugref{B52} & \file{newSFs.f} 133--145 & $^3$He quasi-elastic tail: the proton
+\bugref{B52} & \file{newSFs\_2012.f} 133--145 & $^3$He quasi-elastic tail: the proton
   contribution to the spin structure functions has the wrong sign\\
 \bugref{B38} & \file{integ1.f}, \file{integ1b.f}, \file{inte143.f}, \file{inte155.f} & the
   EG1 radiator after the vertex is evaluated for an electron along the beam axis; E143 and
@@ -728,7 +813,8 @@ Id & Where & Effect\\\midrule\endfirsthead
 \section{Calling the routines from other programs}\label{sec:lib}
 
 \begin{shellcode}
-$ make lib          # builds build/librcslacpol_fortran.a
+$ make lib               # builds build/librcslacpol_fortran.a (2021)
+$ make MODELS=2012 lib   # builds build-2012/librcslacpol_fortran.a
 \end{shellcode}
 The library contains every routine of the program. In it the entry point of the main
 program is renamed \code{rcslacpol\_fortran\_main}, so that another program can provide its
@@ -738,7 +824,8 @@ conventions: lower-case name with a trailing underscore, all arguments by refere
 The comparison tests of the C++ translation use it:
 \begin{shellcode}
 $ cmake -S cpp -B build -DRCSLACPOL_ORACLE_TESTS=ON \
-        -DORACLE_LIB=/path/to/fortran/build/librcslacpol_fortran.a
+        -DORACLE_LIB=/path/to/fortran/build-2012/librcslacpol_fortran.a \
+        -DORACLE_LIB_2021=/path/to/fortran/build/librcslacpol_fortran.a
 \end{shellcode}
 
 % =========================================================================================
@@ -801,14 +888,16 @@ gives the actual meaning of each value.
 \begin{tabularx}{\linewidth}{@{}>{\raggedright}p{0.30\linewidth}X@{}}
 \toprule
 Command & Action\\\midrule
-\code{make} & builds \file{build/rcslacpol}\\
+\code{make} & builds \file{build/rcslacpol} (2021 model set)\\
+\code{make MODELS=2012} & the same for the 2012 model set, in \file{build-2012/}; it applies
+  to every target below\\
 \code{make lib} & builds \file{build/librcslacpol\_fortran.a} (section~\ref{sec:lib})\\
 \code{make test} & runs the 15 quick test cases (about 3 minutes)\\
 \code{make test-all} & runs all 24 test cases (about 1.5 hours)\\
 \code{make DATADIR=/path} & compiles another default folder for the data tables\\
 \code{make FC=... FFLAGS=...} & another compiler or other options (then compare the test
   outputs numerically)\\
-\code{make clean} & removes \file{build/}\\
+\code{make clean} & removes \file{build/} and \file{build-2012/}\\
 \midrule
 \code{cd doc; make} & rebuilds this document (\code{pdflatex}, TeX Live)\\
 \bottomrule

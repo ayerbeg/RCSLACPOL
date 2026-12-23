@@ -55,7 +55,7 @@ explains every column.
   Each line of the control file is read by position, so lines must not be added or
   removed. The comments after `AsymChoice` and `SFchoice` are those of the original file
   and describe older model choices; in this version only the values 11-15 (AsymChoice)
-  and 11-19 (SFchoice; also 10 and 20-25, which select the 2021 model set) are meaningful
+  and 11-19 (SFchoice; also 10 and 20-25, 2021 model set only) are meaningful
   (User manual, "Legacy input").
 * **Example 6**: `python run_systematics.py` (all cores; `--jobs N` to use fewer). Most of
   the time is spent in the variation with the exact internal RC.

@@ -13,3 +13,6 @@ t_after_X0 = 0.03
 radiator_Z = 2.0
 [kinematics]
 points = [[5.7, 2.0, 15.0]]
+
+[models]
+model_set = "2012"   # the references are outputs of the 2012 model set

@@ -89,7 +89,7 @@ the shared \code{Context} and the data directory:
 \begin{pycode}
 engine = Engine(cfg, data_dir, model_factory=lambda ctx, data_dir: MyModel(ctx, data_dir))
 \end{pycode}
-\code{None} selects the 2012 set. \code{program.command\_line()} and \code{program.run()}
+\code{None} selects the set of \key{models.model\_set} (2021 by default). \code{program.command\_line()} and \code{program.run()}
 accept the factory, so a program with a new model is a few lines. The example
 \file{examples/custom\_A1\_model.py} replaces the DIS $A_1$ of the proton:
 \lstinputlisting[style=py,basicstyle=\ttfamily\footnotesize,firstline=1]{../../../examples/custom_A1_model.py}
@@ -102,7 +102,7 @@ the C++ example gives the same numbers.
 \begin{rcnote}[Selecting the model from the run file]
 To choose among several models by name, add a setting (e.g.\ \key{models.structure\_functions})
 as described in section~\ref{sec:newkey} and create the factory from it in
-\code{program.run()}. Keep the default equal to the 2012 set so that existing run files keep
+\code{program.run()}. Keep the default unchanged so that existing run files keep
 their meaning, and so that the C++ and the Python keep reading the same run files.
 \end{rcnote}
 
@@ -127,6 +127,6 @@ their meaning, and so that the C++ and the Python keep reading the same run file
   and compare complete runs for the kinematics of interest; report the change of
   $A_{\mathrm{rc}}$ and $f_{\mathrm{rc}}$.
 \item Model tables: read them on first use, with a clear error naming the missing file.
-  \code{program.run()} checks the tables of the 2012 set before the first point
+  \code{program.run()} checks the tables of the model sets before the first point
   (\code{required\_tables()}); extend that list if your model needs other files.
 \end{enumerate}

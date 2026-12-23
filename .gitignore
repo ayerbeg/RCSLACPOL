@@ -1,5 +1,7 @@
 # ---- build products ----
 fortran/build/
+fortran/build-2012/
+fortran/tests/runs/
 cpp/build*/
 python/tests/oracle/build/
 __pycache__/

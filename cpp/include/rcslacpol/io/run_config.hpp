@@ -43,8 +43,8 @@ enum class InternalMethod { Peaking, Exact };
 enum class ExternalMethod { Peaking, Full };
 /// External-RC code version (legacy IEXTERNAL): externnew.f (2, nominal) or extern.f (1).
 enum class ExternalCode { ExternNew, Extern };
-/// Structure-function model set: the 2012 RCSLACPOL code (default) or the 2021 one
-/// (newSFs.f of 1/19/2026 with the fixes agreed with S. Kuhn; models/sf2021.hpp).
+/// Structure-function model set: the 2021 code (default; newSFs.f of 1/19/2026 with the fixes
+/// agreed with S. Kuhn, models/sf2021.hpp) or the 2012 RCSLACPOL code (models/sf2012.hpp).
 enum class ModelSet { Y2012, Y2021 };
 /// F1/F2 base model (legacy SFchoice 11/14/17 + variation 0/1/2).  2021 model set only:
 /// CB07 (SFchoice 10, Christy-Bosted 2007, no variations), CK14 (20 + variation,
@@ -111,7 +111,7 @@ struct RcSettings {
 };
 
 struct ModelSettings {
-  ModelSet model_set = ModelSet::Y2012;
+  ModelSet model_set = ModelSet::Y2021;
   UnpolarizedModel unpolarized = UnpolarizedModel::CB09;
   OldResonanceFitsAboveQ2 old_fits_above_Q2_11 = OldResonanceFitsAboveQ2::DisOnly;
   UnpolarizedVariation unpolarized_variation = UnpolarizedVariation::Nominal;

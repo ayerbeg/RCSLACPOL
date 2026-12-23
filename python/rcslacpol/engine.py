@@ -29,8 +29,8 @@ Points must be passed in input order: as in the Fortran, some model state (lazy 
 caches, SAVEd values) carries over from one point to the next.
 
 Plug-in point for a new structure-function model: ``model_factory(ctx, data_dir)`` returning
-a models.StructureFunctionModel (None = the set chosen by models.model_set: StructureFunctions2012
-by default, StructureFunctions2021 for "2021").
+a models.StructureFunctionModel (None = the set chosen by models.model_set: StructureFunctions2021
+by default, StructureFunctions2012 for "2012").
 """
 import math
 

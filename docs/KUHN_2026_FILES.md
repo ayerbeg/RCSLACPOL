@@ -2,8 +2,10 @@
 
 Received: `newSFs.f` ("1/19/2026"), `sigma.f` (3/6/24), `sek_2021.f` (7/9/21),
 `disa1p_2021.dat`, `disa1p_err_2021.dat`, `f1f221redux.f` (6/25/21), `eqrad.f`.
-Originals (read-only, with MD5 sums): `kuhn_2026/`. Working build: `work/fortran_2021/`
-(2012 package + 2021 `newSFs.f` + `f1f221redux.f` + `sek_2021.f`, see "Changes made").
+Originals (read-only, with MD5 sums): `kuhn_2026/`. Working build until 2026-12-23:
+`work/fortran_2021/` (2012 package + 2021 `newSFs.f` + `f1f221redux.f` + `sek_2021.f`, see
+"Changes made"). Since 2026-12-23 the 2021 code is part of `fortran/` and the default
+everywhere (section 14).
 
 ## 1. What the files are
 
@@ -200,3 +202,26 @@ switch to the 2021 set; `--model-set=2021` on the command line).
 Python vs C++ (F1F2new codes 10–25 × p/n/d/³He, 39 834 values incl. A1new IA1 4–9):
 max relative difference 1.1e-13 (rounding only), so the Python inherits the C++ agreement with the
 Fortran oracle. End-to-end comparison with the Fortran 2021 runs: see LOG.md.
+
+## 14. Integration into fortran/ and 2021 default (2026-12-23)
+
+User decision: "2021 default everywhere now", no separate Fortran folder.
+
+* `fortran/`: `src/newSFs_2012.f` (the 2012 `newSFs.f`, renamed), `src/newSFs.f` (2021 with the
+  `pkg:` fixes of B19, B55, B56), `src/F1F207.f` (without the duplicate `christy507`, `RESMOD507`),
+  `src/f1f221redux.f`, `src/sek_2021.f`; data `disa1p_2021.dat`, `disa1p_err_2021.dat` and Kuhn's
+  complete `disa1n_fit_*.dat`. `make` builds the 2021 program in `build/`, `make MODELS=2012` the 2012
+  one in `build-2012/`. Tests: `tests/reference/` (2021 outputs, all 24 cases, 2026-12-23) and
+  `tests/reference_2012/` (original 2012 outputs). Both builds pass their quick sets.
+* C++/Python: `models.model_set` defaults to `"2021"`; `--model-set=2012` or `model_set = "2012"`
+  gives the 2012 set. Version 0.3. The 11 older TOML regression cases are pinned to 2012; four new
+  `*_2021` cases. Python legacy runner: `--models 2021|2012`, references `legacy_reference/` (2021
+  Fortran) and `legacy_reference_2012/`.
+* Oracle tests rebuilt from `fortran/` (C++ `ORACLE_LIB`=build-2012, `ORACLE_LIB_2021`=build;
+  Python `liboracle.so`, `liboracle2021.so`): C++ 6/6, Python 19/19 pass.
+* 2021 vs 2012 on the 24 Fortran control files (`test.top`): EG1 resonance and deuteron cases
+  identical or ≤ 4e-5; elastic/q.e. tails identical; SLAC cases: unpolarized inelastic tail ≤ 2.9 %,
+  radiated cross sections ≤ 0.9 % (unpol.) / 1.75 % (pol.); Born changes only in e154_he3 (1.5 %,
+  2.7 %); ³He polarized inelastic tail (small, sign-changing) up to 45 %. Physics review with Kuhn
+  still open.
+* B18 and B52 are also present in the 2021 `newSFs.f` (checked).

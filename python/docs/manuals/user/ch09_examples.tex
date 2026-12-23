@@ -60,11 +60,11 @@ Output (about 1.5 minutes):
 \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
  --- RCSLACPOL: input e143_nh3.toml (TOML run file) ---
  point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
-     1    9.700    4.500   0.0143   0.1794    1.92939    1.33982  0.57382   0.005051    19.15   (1/6)
-     2    9.700    4.500   0.0339   0.2990    0.78639    0.54741  0.80541   0.004103    14.88   (2/6)
+     1    9.700    4.500   0.0143   0.1794    1.92809    1.33932  0.57363   0.005047    19.15   (1/6)
+     2    9.700    4.500   0.0339   0.2990    0.78955    0.54972  0.80448   0.004111    14.88   (2/6)
      3    9.700    4.500   0.0826   0.4186    0.29372    0.33610  0.89043  -0.000823    11.23   (3/6)
-     4    9.700    7.000   0.0345   0.4338    1.10272    0.71588  0.73684   0.009947    15.64   (4/6)
-     5    9.700    7.000   0.0820   0.7230    0.40590    0.36394  0.91425   0.001757    13.32   (5/6)
+     4    9.700    7.000   0.0345   0.4338    1.10182    0.71530  0.73673   0.009943    15.64   (4/6)
+     5    9.700    7.000   0.0820   0.7230    0.41187    0.36994  0.91382   0.001750    13.32   (5/6)
      6    9.700    7.000   0.1998   1.0122    0.02323   -0.00959  0.96019   0.002326     9.81   (6/6)
  --- done: 6 points in 84.0 s; files: e143_out/results.txt e143_out/results.csv e143_out/run_info.toml
 \end{plaincode}
@@ -345,14 +345,14 @@ $1.9\times10^{-3}$ for the three points.
 \label{sec:ex7}
 
 A different model is added by writing a small Python program that replaces one method of
-the 2012 model set and otherwise behaves exactly like \RCpy. The example
+the 2021 model set (the default) and otherwise behaves exactly like \RCpy. The example
 \file{custom\_A1\_model.py} replaces the DIS $A_1$ of the proton by $A_1^p=x^{0.7}$ (an
 illustration, not a fit):
 \begin{pycode}
-from rcslacpol.models.sf2012 import StructureFunctions2012
+from rcslacpol.models.sf2021 import StructureFunctions2021
 from rcslacpol.program import command_line
 
-class MyA1Model(StructureFunctions2012):
+class MyA1Model(StructureFunctions2021):
     def dis_A1(self, x, Q2, target, sigma_n_over_p):
         sigma_n_over_p, A1 = super().dis_A1(x, Q2, target, sigma_n_over_p)
         if target == "P":
@@ -369,11 +369,11 @@ $ python custom_A1_model.py e143_nh3.toml --set run.output_dir=myA1_out
 \begin{plaincode}[basicstyle=\ttfamily\scriptsize]
  --- RCSLACPOL: input e143_nh3.toml (TOML run file) ---
  point        E    theta        x       Q2    delta_u    delta_p     f_rc   A_rc_add  time[s]
-     1    9.700    4.500   0.0143   0.1794    1.92939    1.09042  0.57382   0.010008    35.04   (1/6)
-     2    9.700    4.500   0.0339   0.2990    0.78639    0.45301  0.80541   0.008231    24.70   (2/6)
+     1    9.700    4.500   0.0143   0.1794    1.92809    1.08991  0.57363   0.010003    35.04   (1/6)
+     2    9.700    4.500   0.0339   0.2990    0.78955    0.45449  0.80448   0.008259    24.70   (2/6)
      3    9.700    4.500   0.0826   0.4186    0.29372    0.10298  0.89043   0.006654    12.76   (3/6)
-     4    9.700    7.000   0.0345   0.4338    1.10272    0.68100  0.73684   0.013353    18.43   (4/6)
-     5    9.700    7.000   0.0820   0.7230    0.40590    0.28437  0.91425   0.007019    13.74   (5/6)
+     4    9.700    7.000   0.0345   0.4338    1.10182    0.68028  0.73673   0.013353    18.43   (4/6)
+     5    9.700    7.000   0.0820   0.7230    0.41187    0.28968  0.91382   0.007031    13.74   (5/6)
      6    9.700    7.000   0.1998   1.0122    0.02323   -0.06009  0.96019   0.007258     9.88   (6/6)
  --- done: 6 points in 114.6 s; files: myA1_out/results.txt myA1_out/results.csv myA1_out/run_info.toml
 \end{plaincode}

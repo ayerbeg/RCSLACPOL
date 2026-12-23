@@ -6,4 +6,5 @@
 # Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
 #                  with Claude (Anthropic)
 
-"""Hadronic structure-function models: the 2012 model set (sf2012) and the fits it uses."""
+"""Hadronic structure-function models: the 2021 model set (sf2021, default),
+the 2012 model set (sf2012) and the fits they use."""

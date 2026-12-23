@@ -8,7 +8,7 @@
 #                  with Claude (Anthropic)
 
 """Example 7 (Developer manual, "Adding a model"): the RCSLACPOL program with a different
-DIS A1 for the proton, everything else from the 2012 model set.
+DIS A1 for the proton, everything else from the 2021 model set (the default).
 
 The A1 used here, A1p = x^0.7, is an illustration of the mechanism, not a fit.
 Run exactly like ``python -m rcslacpol``, e.g.
@@ -17,17 +17,17 @@ Run exactly like ``python -m rcslacpol``, e.g.
 """
 import sys
 
-from rcslacpol.models.sf2012 import StructureFunctions2012
+from rcslacpol.models.sf2021 import StructureFunctions2021
 from rcslacpol.program import command_line
 
 
-class MyA1Model(StructureFunctions2012):
-    """The 2012 model set with a user-defined DIS A1 of the proton."""
+class MyA1Model(StructureFunctions2021):
+    """The 2021 model set with a user-defined DIS A1 of the proton."""
 
     def dis_A1(self, x, Q2, target, sigma_n_over_p):
-        """Called wherever the 2012 code needs the DIS A1 (W > 2 GeV, or Q2 > 10 GeV^2).
+        """Called wherever the code needs the DIS A1 (W > 2 GeV, or Q2 > 10 GeV^2).
         Returns (sigma_n_over_p, A1)."""
-        # the 2012 fit first: it also sets sigma_n/sigma_p and handles n, d, 3He
+        # the fit of the model set first: it also sets sigma_n/sigma_p and handles n, d, 3He
         sigma_n_over_p, A1 = super().dis_A1(x, Q2, target, sigma_n_over_p)
         if target == "P":
             A1 = x ** 0.7   # the new proton A1

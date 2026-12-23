@@ -4,7 +4,7 @@
 #
 # Translated from: newSFs.f (version of 1/19/2026: F1F2new, A1new), sek_2021.f
 #                  (S. E. Kuhn; received 2026-12-22), with the fixes of defects B55, B56
-#                  agreed with S. Kuhn (work/fortran_2021)
+#                  agreed with S. Kuhn (fortran/, 2021 build)
 #                  through the C++ translation (src/models/sf2021.cpp)
 # Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
 #                  with Claude (Anthropic)
@@ -12,9 +12,10 @@
 """The 2021 RCSLACPOL structure-function model set: the 2012 set with the newer unpolarized
 resonance fits and the 2021 proton A1 fit.
 
-NOTICE (December 2026): translated from files that S. Kuhn is still completing.  A 2021
-neutron A1 fit does not exist (IA1 = 7..9 give A1 = 0 for everything but the proton), and
-further files may follow.  Numerical validation is pending.  The 2012 set stays the default.
+The default model set since December 2026 (models.model_set; StructureFunctions2012 stays
+selectable).  Validated against the Fortran package (fortran/, the 2021 build: newSFs.f of
+1/19/2026 with the fixes of defects B19, B55, B56).  A 2021 neutron A1 fit does not exist:
+IA1 = 7..9 give A1 = 0 for everything but the proton.
 
 Changes with respect to StructureFunctions2012 (newSFs.f 2012 -> 1/19/2026):
 

@@ -12,17 +12,18 @@ radiative dilution `f_rc` and the additive correction `A_rc`.
   E155 and Jefferson Lab CLAS EG1, or for radiator thicknesses given by the user.
 
 RCSLACPOL is the radiative-correction code of the SLAC polarized-DIS program and of CLAS
-EG1. This repository holds its 2012 Fortran version and two independent translations, in
-C++ and in Python. Both translations were validated against the Fortran.
+EG1. This repository holds its Fortran program (the 2012 version, and S. Kuhn's 2021 update
+of its structure-function models, the default) and two independent translations, in C++
+and in Python. Both translations were validated against the Fortran.
 
 ## Contents
 
 | Folder | What you will find |
 |---|---|
-| `fortran/` | The 2012 Fortran program, packaged to build with a current gfortran (`make`, `make test`). The physics code is unchanged: outputs are byte-identical to the original on 24 test cases. Only data paths and a few input/output bugs were fixed. Short manual in `doc/`. |
+| `fortran/` | The Fortran program, packaged to build with a current gfortran: `make` builds it with the 2021 structure-function models (S. Kuhn, with three agreed fixes), `make MODELS=2012` the 2012 program, whose physics code is unchanged (outputs byte-identical to the original on 24 test cases; only data paths and a few input/output bugs were fixed). `make test` for either. Short manual in `doc/`. |
 | `cpp/` | C++17 translation (CMake, optional ROOT). TOML run files; table, CSV and ROOT outputs and plots; pluggable structure-function models; selectable fixes of the defects found in the original. |
 | `python/` | Pure-Python translation (NumPy), with the same structure, run files, outputs and numbers as the C++. About 13–25 times slower than the C++. |
-| `docs/BUGS.md` | Catalogue of the defects found in the original code (B01–B53) and how each is treated. |
+| `docs/BUGS.md` | Catalogue of the defects found in the original code (B01–B56) and how each is treated. |
 
 `cpp/` and `python/` each contain four PDF manuals in `docs/manuals/`:
 - **User manual:** installation, input, output, examples, RC systematics.
