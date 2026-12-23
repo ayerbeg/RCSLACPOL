@@ -29,7 +29,8 @@ Points must be passed in input order: as in the Fortran, some model state (lazy 
 caches, SAVEd values) carries over from one point to the next.
 
 Plug-in point for a new structure-function model: ``model_factory(ctx, data_dir)`` returning
-a models.StructureFunctionModel (None = the 2012 model set, StructureFunctions2012).
+a models.StructureFunctionModel (None = the set chosen by models.model_set: StructureFunctions2012
+by default, StructureFunctions2021 for "2021").
 """
 import math
 
@@ -41,6 +42,7 @@ from .io.fortran_format import read_I
 from .io.kinematics import derive
 from .io import results as R
 from .models.sf2012 import StructureFunctions2012
+from .models.sf2021 import StructureFunctions2021
 from .rc.external_rc import ExternalRC
 from .rc.internal_rc import InternalRC, PointResults
 from .target.integration import FixedRadiators, make_target_integration
@@ -74,7 +76,13 @@ class Engine:
     def __init__(self, cfg, data_dir, model_factory=None):
         # ---- state (the Fortran COMMON blocks) and the models, created in the Fortran order ----
         self.ctx = ctx = Context()
-        self.sf_model = model_factory(ctx, data_dir) if model_factory else StructureFunctions2012(ctx, data_dir)
+        if model_factory:
+            self.sf_model = model_factory(ctx, data_dir)   # user-supplied model (plug-in)
+        elif cfg.models.model_set == "2021":
+            self.sf_model = StructureFunctions2021(ctx, data_dir,
+                                                   old_fits_above_Q2_limit=cfg.models.old_fits_above_Q2_11)
+        else:
+            self.sf_model = StructureFunctions2012(ctx, data_dir)
         if self.sf_model is None:
             raise RuntimeError("the model factory returned no model")
         self.internal = InternalRC(ctx, self.sf_model)

@@ -4,7 +4,9 @@
  * C++ translation, version 0.2 (December 2026)
  *
  * Translated from: f2allm.f (Fortran RCSLACPOL, 2012 version)
- *                  (D. Gabbert, L. De Nardo)
+ *                  (D. Gabbert, L. De Nardo);
+ *                  f2allm from newSFs.f (2021 version, S. E. Kuhn; ALLM97 of
+ *                  H. Abramowicz and A. Levy, hep-ph/9712415)
  * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
  *                  with Claude (Anthropic)
  */
@@ -151,6 +153,43 @@ AllmResult Allm07::evaluate(double XBJ, double QSQR, double WSQR, int FLAG) cons
   o.x = XBJ;
   o.W2 = WSQR;
   return o;
+}
+
+// ---------------------------------------------------------------------------------
+// allm97_F2 [f2allm, 2021 newSFs.f lines 1690-1772]
+// ---------------------------------------------------------------------------------
+double allm97_F2(double x, double q2) {
+  using namespace allm97;
+  const double w2 = q2 * (1. / x - 1.) + XMP2;
+  double s, z, xp, ap, bp, sp, f2p, xr, ar, br, sr, f2r;
+  if (q2 == 0.) {
+    s = 0.;
+    z = 1.;
+    xp = 1. / (1. + (w2 - XMP2) / (q2 + M12));  // Pomeron
+    ap = A11;
+    bp = B11;
+    sp = S11;
+    f2p = sp * std::pow(xp, ap);
+    xr = 1. / (1. + (w2 - XMP2) / (q2 + M22));  // Reggeon
+    ar = A21;
+    br = B21;
+    sr = S21;
+    f2r = sr * std::pow(xr, ar);
+  } else {
+    s = std::log(std::log((q2 + Q02) / LAM2) / std::log(Q02 / LAM2));
+    z = 1. - x;
+    xp = 1. / (1. + (w2 - XMP2) / (q2 + M12));  // Pomeron
+    ap = A11 + (A11 - A12) * (1. / (1. + std::pow(s, A13)) - 1.);
+    bp = B11 + B12 * std::pow(s, B13);
+    sp = S11 + (S11 - S12) * (1. / (1. + std::pow(s, S13)) - 1.);
+    f2p = sp * std::pow(xp, ap) * std::pow(z, bp);
+    xr = 1. / (1. + (w2 - XMP2) / (q2 + M22));  // Reggeon
+    ar = A21 + A22 * std::pow(s, A23);
+    br = B21 + B22 * std::pow(s, B23);
+    sr = S21 + S22 * std::pow(s, S23);
+    f2r = sr * std::pow(xr, ar) * std::pow(z, br);
+  }
+  return q2 / (q2 + M02) * (f2p + f2r);
 }
 
 }  // namespace rcslacpol::models

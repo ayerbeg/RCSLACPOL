@@ -49,7 +49,7 @@ void usage() {
       "Usage:\n"
       "  rcslacpol_cpp RUN.toml [--set section.key=value ...] [--fix=ID ...] [--force]\n"
       "      run the radiative corrections described by a TOML run file\n"
-      "  rcslacpol_cpp CONTROL.file [high] [--fix=ID ...] [--force]\n"
+      "  rcslacpol_cpp CONTROL.file [high] [--fix=ID ...] [--model-set=2021] [--force]\n"
       "      run with a legacy Fortran control file (test.out/test.top as the Fortran)\n"
       "  rcslacpol_cpp --template [FILE]\n"
       "      write a commented run-file template with every option (default: stdout)\n"
@@ -62,6 +62,7 @@ void usage() {
       "  --set section.key=value  override one setting, e.g. --set models.g2=zero\n"
       "  --fix=ID                 enable the correction of defect ID (Translation guide; \"all\" = every one)\n"
       "  --force                  replace existing output files\n"
+      "  --model-set=2012|2021    structure-function model set (default 2012; also models.model_set)\n"
       "Model tables are read from run.data_dir, else $RCSLACPOL_DATA, else the current directory if it\n"
       "holds them, else the data/ folder of the source tree, else the installed data/ folder.\n");
 }
@@ -158,11 +159,20 @@ int run(const Options& opt) {
   const bool toml_input = config::is_toml_file(opt.input_file);
   try {
     if (toml_input) {
-      cfg = config::read_run_file(opt.input_file, opt.overrides, warnings);
+      std::vector<std::string> overrides = opt.overrides;
+      if (!opt.model_set.empty()) overrides.push_back("models.model_set=" + opt.model_set);
+      cfg = config::read_run_file(opt.input_file, overrides, warnings);
     } else {
       if (!opt.overrides.empty())
         throw std::runtime_error("--set needs a TOML run file (convert with --convert " + opt.input_file + ")");
       cfg = config::read_legacy_control_file(opt.input_file, opt.high_precision, warnings);
+      if (!opt.model_set.empty()) {  // the control file has no such field: codes are used verbatim
+        if (!config::parse(opt.model_set, cfg.models.model_set))
+          throw std::runtime_error("--model-set: allowed 2012 or 2021");
+        if (cfg.models.model_set == config::ModelSet::Y2021)
+          warnings.push_back("--model-set=2021: the 2021 model set (newSFs.f 1/19/2026, S. Kuhn); "
+                             "validation pending");
+      }
     }
   } catch (const std::exception& e) {
     std::fprintf(stderr, "\n  = = = = =   E R R O R   = = = =\n\n  %s\n\n", e.what());
@@ -301,6 +311,8 @@ int command_line(int argc, char** argv, Options opt) {
       opt.overwrite = true;
     } else if (a.rfind("--fix=", 0) == 0) {
       opt.fixes.push_back(a.substr(6));
+    } else if (a.rfind("--model-set=", 0) == 0) {
+      opt.model_set = a.substr(12);
     } else if (a == "--set" && k + 1 < argc) {
       opt.overrides.push_back(argv[++k]);
     } else if (a.rfind("--set=", 0) == 0) {

@@ -1,9 +1,10 @@
 /*
  * christy_bosted09.cpp
  * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
- * C++ translation, version 0.2 (December 2026)
+ * C++ translation, version 0.3 (December 2026)
  *
- * Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version)
+ * Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version);
+ *                  F1F207.f (F1F2IN07, F1F2QE07; S. Kuhn 2026)
  *                  (M. E. Christy, P. E. Bosted)
  * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
  *                  with Claude (Anthropic)
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <cstdio>
 
 #include "rcslacpol/core/fortran_compat.hpp"
@@ -84,6 +86,26 @@ void fermi_parameters(int A, double& kf, double& Es) {
   if (A > 55) { kf = 0.241; Es = 0.023; }
   if (A > 60) { kf = 0.245; Es = 0.028; }
   if (A > 55) Es = 0.018;
+}
+
+void fermi_parameters_in2007(int A, double& kf, double& Es) {
+  kf = 0.; Es = 0.;
+  if (A == 3) { kf = 0.100; Es = 0.010; }
+  if (A == 4) { kf = 0.170; Es = 0.015; }
+  if (A > 4) { kf = 0.165; Es = 0.015; }
+  if (A > 7) { kf = 0.228; Es = 0.020; }
+  if (A > 16) { kf = 0.230; Es = 0.025; }
+  if (A > 25) { kf = 0.236; Es = 0.018; }
+  if (A > 38) { kf = 0.241; Es = 0.028; }
+  if (A > 55) { kf = 0.241; Es = 0.023; }
+  if (A > 60) { kf = 0.245; Es = 0.028; }
+  if (A > 60) Es = 0.018;
+}
+
+void fermi_parameters_qe2007(int A, double& kf, double& Es) {
+  fermi_parameters_in2007(A, kf, Es);
+  if (A == 2) { kf = 0.085; Es = 0.0022; }
+  if (A == 3) { kf = 0.120; Es = 0.010; }
 }
 
 }  // namespace cb09
@@ -445,8 +467,85 @@ void ChristyBosted09::inelastic_F1F2(double Z, double A, double qsq, double wsq,
   F2 = nu * W2 * emcfac;
 }
 
+// F1F2IN07 (F1F207.f, model code 10): 2007 version.  Identical to F1F2IN09 for A <= 2
+// (no W^2 threshold for A = 1, no DR variant); for A > 2 a 15-point Fermi smearing with
+// the 2007 Fermi parameters, without MEC and without the P(13..23) corrections.
+void ChristyBosted09::inelastic_F1F2_2007(double Z, double A, double qsq, double wsq, double& F1, double& F2,
+                                          double& rc) {
+  if (v_ != Variant::Standard) throw std::logic_error("F1F2IN07 exists only for the standard variant");
+  // Fermi smearing over +-3 sigma (XX, fy of F1F2IN07; the fy sum to 1.000)
+  static constexpr double XX[15] = {-3.000, -2.571, -2.143, -1.714, -1.286, -0.857, -0.429, 0.000,
+                                    0.429,  0.857,  1.286,  1.714,  2.143,  2.571,  3.000};
+  static constexpr double FY[15] = {0.0019, 0.0063, 0.0172, 0.0394, 0.0749, 0.1186, 0.1562, 0.1712,
+                                    0.1562, 0.1186, 0.0749, 0.0394, 0.0172, 0.0063, 0.0019};
+  const double PM = proton_mass_F1F2;  // REAL*4 in the Fortran
+  const int IA = static_cast<int>(A);
+  const double nu = energy_transfer(wsq, qsq, PM);
+  const double qv = std::sqrt(ipow<2>(nu) + qsq);
+  double W1 = 0., W2 = 0.;
+  double F1p = 0, F1d = 0, sigt = 0, sigl = 0;
+  if (IA < 2) {
+    christy507(wsq, qsq, F1p, rc, sigt, sigl);
+    if (Z < 0.5) {
+      F1d = resmodd(wsq, qsq);
+      F1p = F1d * 2.0 - F1p;
+    }
+    W1 = F1p / PM;
+    W2 = W1 * (1. + rc) / (1. + ipow<2>(nu) / qsq);
+  }
+  if (IA == 2) {
+    double F1c;
+    pind(wsq, qsq, F1c, rc, sigt, sigl);
+    F1d = resd(qsq, wsq);
+    W1 = F1d / PM * 2.0;
+    W2 = W1 * (1. + rc) / (1. + ipow<2>(nu) / qsq);
+  }
+  if (IA > 2) {
+    double kf, es;
+    fermi_parameters_in2007(IA, kf, es);
+    const double pf = 0.5 * kf;
+    const double DW2DPF = 2. * qv;
+    const double dw2des = 2. * (nu + PM);
+    double F1pp, sigtp, siglp;
+    for (int ism = 0; ism < 15; ++ism) {
+      const double wsqp = wsq + XX[ism] * pf * DW2DPF - es * dw2des;
+      if (wsqp > w2_min_nuclear) {
+        christy507(wsqp, qsq, F1pp, rc, sigtp, siglp);
+        const double F1dp = resmodd(wsqp, qsq);
+        F1d = F1d + F1dp * FY[ism];
+        F1p = F1p + F1pp * FY[ism];
+        sigt = sigt + sigtp * FY[ism];
+        sigl = sigl + siglp * FY[ism];
+      }
+    }
+    rc = 0.;
+    if (sigt > 0.) rc = sigl / sigt;
+    W1 = (2. * Z * F1d + (A - 2. * Z) * (2. * F1d - F1p)) / PM;
+    W2 = W1 * (1. + rc) / (1. + ipow<2>(nu) / qsq);
+  }
+  const double A4 = static_cast<double>(A);
+  const double x4 = static_cast<double>(qsq / 2. / PM / nu);
+  bool in_fit_range = false;
+  const double emcfac = fitemc(x4, A4, in_fit_range);  // fitemc07 = FITEMC (same code)
+  F1 = PM * W1 * emcfac;
+  F2 = nu * W2 * emcfac;
+}
+
 // F1F2QE09 (lines 353-646) and F1F2QE09dr
 void ChristyBosted09::quasielastic_F1F2(double Z, double A, double qsq, double wsq, double& F1, double& F2) {
+  quasielastic_impl(Z, A, qsq, wsq, F1, F2, false);
+}
+
+// F1F2QE07 (F1F207.f): the same as F1F2QE09 except for the Fermi parameters of A >= 3
+// (fermi_parameters_qe2007) and without the final A > 2 correction (P(7..12)), F1 >= 0
+// clamp and R; it has its own SAVEd pzmin.
+void ChristyBosted09::quasielastic_F1F2_2007(double Z, double A, double qsq, double wsq, double& F1, double& F2) {
+  if (v_ != Variant::Standard) throw std::logic_error("F1F2QE07 exists only for the standard variant");
+  quasielastic_impl(Z, A, qsq, wsq, F1, F2, true);
+}
+
+void ChristyBosted09::quasielastic_impl(double Z, double A, double qsq, double wsq, double& F1, double& F2,
+                                        bool fit2007) {
   const double amp = proton_mass_F1F2, amd = deuteron_mass;
   const double RMUP = proton_magnetic_moment, RMUN = neutron_magnetic_moment;
   const bool dr = (v_ == Variant::DR);
@@ -480,7 +579,11 @@ void ChristyBosted09::quasielastic_F1F2(double Z, double A, double qsq, double w
   }
 
   double kf, Es;  // REAL*4 in F1F2QE09
-  fermi_parameters(IA, kf, Es);
+  if (fit2007)
+    fermi_parameters_qe2007(IA, kf, Es);
+  else
+    fermi_parameters(IA, kf, Es);
+  double& pzmin_saved = fit2007 ? pzmin07_ : pzmin_;  // one SAVEd pzmin per routine
 
   double PAULI_SUP2;
   if ((qv > 2. * kf) || (IA == 1)) PAULI_SUP2 = 1.0;
@@ -538,19 +641,20 @@ void ChristyBosted09::quasielastic_F1F2(double Z, double A, double qsq, double w
     for (int izp = 1; izp <= 19; ++izp) {
       pz = pznom - 0.01 + 0.001 * izp;
       w2p = ipow<2>(amd + nuloc - amp) - ipow<2>(qvl) + 2. * qvl * pz - AVP2_200[izz - 1];
-      if (std::fabs(w2p - ipow<2>(amp)) < dwmin) { dwmin = std::fabs(w2p - ipow<2>(amp)); pzmin_ = pz; }
+      if (std::fabs(w2p - ipow<2>(amp)) < dwmin) { dwmin = std::fabs(w2p - ipow<2>(amp)); pzmin_saved = pz; }
     }
-    if (dwmin >= 1.e6 || std::fabs(pznom - pzmin_) > 0.01)
+    if (dwmin >= 1.e6 || std::fabs(pznom - pzmin_saved) > 0.01)
       std::printf(" error in dwmin,pzmin%4d%4d%4d%7.3f%7.3f%7.3f%7.3f%7.3f%7.3f\n", izznom, izzmin, izz, qsq, wsq,
-                  w2p, dwmin / 1.e6, pzmin_, pznom);
-    if (pzmin_ < pznom)
-      FY = FYD200[izz - 1] - (FYD200[izz - 2] - FYD200[izz - 1]) * (pzmin_ - pznom) / 0.01;
+                  w2p, dwmin / 1.e6, pzmin_saved, pznom);
+    if (pzmin_saved < pznom)
+      FY = FYD200[izz - 1] - (FYD200[izz - 2] - FYD200[izz - 1]) * (pzmin_saved - pznom) / 0.01;
     else
-      FY = FYD200[izz - 1] + (FYD200[izz] - FYD200[izz - 1]) * (pzmin_ - pznom) / 0.01;
+      FY = FYD200[izz - 1] + (FYD200[izz] - FYD200[izz - 1]) * (pzmin_saved - pznom) / 0.01;
   }
 
   F2 = nuloc * FY * (nuL * GL + nuT * GT);
   F1 = amp * FY * GT / 2.;
+  if (fit2007) return;  // F1F2QE07 ends here
   if (dr) {
     F2 = F2 * std::sqrt(fac);
     F1 = F1 * std::sqrt(fac);

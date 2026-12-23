@@ -170,9 +170,14 @@ RunConfig read_legacy_control_file(const std::string& path, bool high_precision,
     c.models.quasielastic_suppression = static_cast<QuasielasticSuppression>(L.ipauli);
   else
     warn("IPAULI=" + std::to_string(L.ipauli) + " is not 1-5");
-  if (L.ia1 >= 4 && L.ia1 <= 6)
+  if (L.ia1 >= 4 && L.ia1 <= 6) {
     c.models.dis_A1_variation = static_cast<DisA1Variation>(L.ia1 - 4);
-  else
+  } else if (L.ia1 >= 7 && L.ia1 <= 9) {  // 2021 code only
+    c.models.model_set = ModelSet::Y2021;
+    c.models.dis_A1 = "sek_2021";
+    c.models.dis_A1_variation = static_cast<DisA1Variation>(L.ia1 - 7);
+    warn("IA1=" + std::to_string(L.ia1) + " exists only in the 2021 code: the 2021 model set is used");
+  } else
     warn("IA1=" + std::to_string(L.ia1) + " is not 4-6: the Fortran sets the DIS A1 to 0 and prints an error at every call (B07)");
   if (L.iexternal == 1)
     c.rc.external_code = ExternalCode::Extern;
@@ -182,6 +187,16 @@ RunConfig read_legacy_control_file(const std::string& path, bool high_precision,
     const int k = L.sf_choice - 11;
     c.models.unpolarized = static_cast<UnpolarizedModel>(k / 3);
     c.models.unpolarized_variation = static_cast<UnpolarizedVariation>(k % 3);
+  } else if (L.sf_choice == 10 || (L.sf_choice >= 20 && L.sf_choice <= 25)) {  // 2021 code only
+    c.models.model_set = ModelSet::Y2021;
+    if (L.sf_choice == 10) {
+      c.models.unpolarized = UnpolarizedModel::CB07;
+    } else {
+      const int k = L.sf_choice - 20;
+      c.models.unpolarized = k < 3 ? UnpolarizedModel::CK14 : UnpolarizedModel::Christy21;
+      c.models.unpolarized_variation = static_cast<UnpolarizedVariation>(k % 3);
+    }
+    warn("SFchoice=" + std::to_string(L.sf_choice) + " exists only in the 2021 code: the 2021 model set is used");
   } else {
     warn("SFchoice=" + std::to_string(L.sf_choice) + " is not 11-19: the Fortran gives F1 = F2 = 0 (B05)");
   }

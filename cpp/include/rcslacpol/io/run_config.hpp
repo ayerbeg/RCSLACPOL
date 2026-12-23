@@ -43,8 +43,16 @@ enum class InternalMethod { Peaking, Exact };
 enum class ExternalMethod { Peaking, Full };
 /// External-RC code version (legacy IEXTERNAL): externnew.f (2, nominal) or extern.f (1).
 enum class ExternalCode { ExternNew, Extern };
-/// F1/F2 base model (legacy SFchoice 11/14/17 + variation 0/1/2).
-enum class UnpolarizedModel { CB09, CB09_NoRTable, CB09_DR };
+/// Structure-function model set: the 2012 RCSLACPOL code (default) or the 2021 one
+/// (newSFs.f of 1/19/2026 with the fixes agreed with S. Kuhn; models/sf2021.hpp).
+enum class ModelSet { Y2012, Y2021 };
+/// F1/F2 base model (legacy SFchoice 11/14/17 + variation 0/1/2).  2021 model set only:
+/// CB07 (SFchoice 10, Christy-Bosted 2007, no variations), CK14 (20 + variation,
+/// Christy-Kalantarians 2014, p and n only), Christy21 (23 + variation, p and n only).
+enum class UnpolarizedModel { CB09, CB09_NoRTable, CB09_DR, CB07, CK14, Christy21 };
+/// 2021 model set, codes 10..19 above Q^2 = 11 GeV^2 where the 2007/2009 deuteron resonance
+/// fits vanish (defect B55): DIS model alone (agreed fix) or the 2021 file as received.
+enum class OldResonanceFitsAboveQ2 { DisOnly, Unprotected };
 enum class UnpolarizedVariation { Nominal, F2Error, RError };
 /// Resonance-region A1/A2 tables resa*_fit_final.dat: column 3 (nominal) or the
 /// alternative columns 2/1 for A1 or A2 (legacy AsymChoice 11..15).
@@ -103,11 +111,13 @@ struct RcSettings {
 };
 
 struct ModelSettings {
+  ModelSet model_set = ModelSet::Y2012;
   UnpolarizedModel unpolarized = UnpolarizedModel::CB09;
+  OldResonanceFitsAboveQ2 old_fits_above_Q2_11 = OldResonanceFitsAboveQ2::DisOnly;
   UnpolarizedVariation unpolarized_variation = UnpolarizedVariation::Nominal;
   bool suppress_resonances = false;
   ResonanceAsymmetry resonance_asymmetry = ResonanceAsymmetry::Nominal;
-  std::string dis_A1 = "sek_me";
+  std::string dis_A1 = "sek_me";  ///< "sek_me" (IA1 4..6) or "sek_2021" (IA1 7..9, 2021 set, proton only)
   DisA1Variation dis_A1_variation = DisA1Variation::Nominal;
   G2Model g2 = G2Model::WandzuraWilczek;
   QuasielasticSuppression quasielastic_suppression = QuasielasticSuppression::Tsai;
@@ -179,6 +189,8 @@ const char* to_string(InternalMethod);
 const char* to_string(ExternalMethod);
 const char* to_string(ExternalCode);
 const char* to_string(UnpolarizedModel);
+const char* to_string(ModelSet);
+const char* to_string(OldResonanceFitsAboveQ2);
 const char* to_string(UnpolarizedVariation);
 const char* to_string(ResonanceAsymmetry);
 const char* to_string(DisA1Variation);
@@ -195,6 +207,8 @@ bool parse(const std::string& name, InternalMethod&);
 bool parse(const std::string& name, ExternalMethod&);
 bool parse(const std::string& name, ExternalCode&);
 bool parse(const std::string& name, UnpolarizedModel&);
+bool parse(const std::string& name, ModelSet&);
+bool parse(const std::string& name, OldResonanceFitsAboveQ2&);
 bool parse(const std::string& name, UnpolarizedVariation&);
 bool parse(const std::string& name, ResonanceAsymmetry&);
 bool parse(const std::string& name, DisA1Variation&);
@@ -203,9 +217,9 @@ bool parse(const std::string& name, QuasielasticSuppression&);
 bool parse(const std::string& name, KinematicsFormat&);
 
 /// Legacy codes of the 2012 Fortran (what the engine's COMMON-like flags expect).
-int legacy_sf_choice(const ModelSettings&);    ///< SFchoice 11..19
+int legacy_sf_choice(const ModelSettings&);    ///< SFchoice 11..19 (2021 set: 10..25)
 int legacy_asym_choice(const ModelSettings&);  ///< AsymChoice 11..15
-int legacy_ia1(const ModelSettings&);          ///< IA1 4..6
+int legacy_ia1(const ModelSettings&);          ///< IA1 4..6 (sek_2021: 7..9)
 const char* legacy_target_code(TargetMaterial);  ///< "NH3", "ND3", "LID", "HE3", "NEU"
 const char* legacy_poltype(Polarization);        ///< "LONG", "TRAN", "ARBI"
 /// EXPERIMENT string, e.g. "E143_2", "EG1B_1", "E142", "NONE" (Fixed -> "FIXED").

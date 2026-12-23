@@ -38,8 +38,9 @@ struct Options {
   bool overwrite = false;                 ///< --force: replace existing output files
   std::vector<std::string> fixes;         ///< --fix=ID (added to the run file's list)
   std::vector<std::string> overrides;     ///< --set section.key=value (TOML run files only)
+  std::string model_set;                  ///< --model-set=2012|2021 ("" = from the input)
   RootWriterFactory root_writer_factory;  ///< null = built without ROOT
-  ModelFactory model_factory;             ///< structure-function model; null = the 2012 model set
+  ModelFactory model_factory;             ///< structure-function model; null = models.model_set
 };
 
 /// Runs the program; returns 0 on success, 1 for an input/output error (message printed).

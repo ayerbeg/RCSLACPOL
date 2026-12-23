@@ -84,7 +84,13 @@ const Spelling<ExternalCode> kExtCode[] = {{ExternalCode::ExternNew, "externnew"
                                            {ExternalCode::Extern, "extern"}};
 const Spelling<UnpolarizedModel> kUnpol[] = {{UnpolarizedModel::CB09, "CB09"},
                                              {UnpolarizedModel::CB09_NoRTable, "CB09_noRtable"},
-                                             {UnpolarizedModel::CB09_DR, "CB09_dr"}};
+                                             {UnpolarizedModel::CB09_DR, "CB09_dr"},
+                                             {UnpolarizedModel::CB07, "CB07"},
+                                             {UnpolarizedModel::CK14, "CK14"},
+                                             {UnpolarizedModel::Christy21, "Christy21"}};
+const Spelling<ModelSet> kModelSet[] = {{ModelSet::Y2012, "2012"}, {ModelSet::Y2021, "2021"}};
+const Spelling<OldResonanceFitsAboveQ2> kOldFits[] = {{OldResonanceFitsAboveQ2::DisOnly, "dis_only"},
+                                                      {OldResonanceFitsAboveQ2::Unprotected, "unprotected"}};
 const Spelling<UnpolarizedVariation> kUnpolVar[] = {{UnpolarizedVariation::Nominal, "nominal"},
                                                     {UnpolarizedVariation::F2Error, "F2_error"},
                                                     {UnpolarizedVariation::RError, "R_error"}};
@@ -122,6 +128,8 @@ const char* to_string(InternalMethod v) { return name_of(kInternal, v); }
 const char* to_string(ExternalMethod v) { return name_of(kExternal, v); }
 const char* to_string(ExternalCode v) { return name_of(kExtCode, v); }
 const char* to_string(UnpolarizedModel v) { return name_of(kUnpol, v); }
+const char* to_string(ModelSet v) { return name_of(kModelSet, v); }
+const char* to_string(OldResonanceFitsAboveQ2 v) { return name_of(kOldFits, v); }
 const char* to_string(UnpolarizedVariation v) { return name_of(kUnpolVar, v); }
 const char* to_string(ResonanceAsymmetry v) { return name_of(kResAsym, v); }
 const char* to_string(DisA1Variation v) { return name_of(kA1Var, v); }
@@ -137,6 +145,8 @@ bool parse(const std::string& n, InternalMethod& v) { return lookup(kInternal, n
 bool parse(const std::string& n, ExternalMethod& v) { return lookup(kExternal, n, v); }
 bool parse(const std::string& n, ExternalCode& v) { return lookup(kExtCode, n, v); }
 bool parse(const std::string& n, UnpolarizedModel& v) { return lookup(kUnpol, n, v); }
+bool parse(const std::string& n, ModelSet& v) { return lookup(kModelSet, n, v); }
+bool parse(const std::string& n, OldResonanceFitsAboveQ2& v) { return lookup(kOldFits, n, v); }
 bool parse(const std::string& n, UnpolarizedVariation& v) { return lookup(kUnpolVar, n, v); }
 bool parse(const std::string& n, ResonanceAsymmetry& v) { return lookup(kResAsym, n, v); }
 bool parse(const std::string& n, DisA1Variation& v) { return lookup(kA1Var, n, v); }
@@ -149,9 +159,13 @@ bool parse(const std::string& n, KinematicsFormat& v) { return lookup(kKinFmt, n
 int legacy_sf_choice(const ModelSettings& m) {
   // SFchoice = 11 + 3*(base model) + (variation): 11-13 CB09, 14-16 without the R table,
   // 17-19 the "dr" version of Christy-Bosted (newSFs.f, comment block of F1F2new).
+  // 2021 model set: 10 CB07 (no variations), 20-22 CK14, 23-25 Christy21 (same variations).
+  if (m.unpolarized == UnpolarizedModel::CB07) return 10;
   const int base = m.unpolarized == UnpolarizedModel::CB09            ? 11
                    : m.unpolarized == UnpolarizedModel::CB09_NoRTable ? 14
-                                                                      : 17;
+                   : m.unpolarized == UnpolarizedModel::CB09_DR       ? 17
+                   : m.unpolarized == UnpolarizedModel::CK14          ? 20
+                                                                      : 23;
   const int var = m.unpolarized_variation == UnpolarizedVariation::Nominal   ? 0
                   : m.unpolarized_variation == UnpolarizedVariation::F2Error ? 1
                                                                              : 2;
@@ -171,9 +185,10 @@ int legacy_asym_choice(const ModelSettings& m) {
 }
 
 int legacy_ia1(const ModelSettings& m) {
-  return m.dis_A1_variation == DisA1Variation::Nominal        ? 4
-         : m.dis_A1_variation == DisA1Variation::PlusOneSigma ? 5
-                                                              : 6;
+  const int base = m.dis_A1 == "sek_2021" ? 7 : 4;
+  return base + (m.dis_A1_variation == DisA1Variation::Nominal        ? 0
+                 : m.dis_A1_variation == DisA1Variation::PlusOneSigma ? 1
+                                                                      : 2);
 }
 
 const char* legacy_target_code(TargetMaterial t) {
@@ -260,7 +275,30 @@ std::vector<std::string> validate(const RunConfig& c, std::vector<std::string>& 
   if (!(c.numerics.integration_tolerance > 0.0) || !(c.numerics.ode_first_step > 0.0) ||
       !(c.numerics.ode_min_step > 0.0))
     err.push_back("numerics: all values must be > 0");
-  if (c.models.dis_A1 != "sek_me") err.push_back("models.dis_A1: only 'sek_me' is available");
+  // ---- model set (2012 / 2021) ----
+  const auto& m = c.models;
+  const bool new_unpol = m.unpolarized == UnpolarizedModel::CB07 || m.unpolarized == UnpolarizedModel::CK14 ||
+                         m.unpolarized == UnpolarizedModel::Christy21;
+  if (m.dis_A1 != "sek_me" && m.dis_A1 != "sek_2021")
+    err.push_back("models.dis_A1: allowed 'sek_me' or 'sek_2021'");
+  if (m.model_set == ModelSet::Y2012) {
+    if (new_unpol)
+      err.push_back(std::string("models.unpolarized '") + to_string(m.unpolarized) +
+                    "' needs models.model_set = \"2021\"");
+    if (m.dis_A1 == "sek_2021") err.push_back("models.dis_A1 'sek_2021' needs models.model_set = \"2021\"");
+  } else {
+    warnings.push_back("models.model_set = \"2021\": translated from files S. Kuhn is still completing; "
+                       "numerical validation pending (docs/KUHN_2026_FILES.md)");
+    if (m.unpolarized == UnpolarizedModel::CB07 && m.unpolarized_variation != UnpolarizedVariation::Nominal)
+      err.push_back("models.unpolarized 'CB07' (SFchoice 10) has no unpolarized_variation");
+    if ((m.unpolarized == UnpolarizedModel::CK14 || m.unpolarized == UnpolarizedModel::Christy21) &&
+        c.target.material == TargetMaterial::He3)
+      err.push_back(std::string("models.unpolarized '") + to_string(m.unpolarized) +
+                    "' exists only for p and n: 3He would get F1 = F2 = 0 (use CB07 or CB09*)");
+    if (m.dis_A1 == "sek_2021" && c.target.material != TargetMaterial::NH3)
+      warnings.push_back("models.dis_A1 'sek_2021' is a proton fit only: the neutron DIS A1 is 0 "
+                         "(no 2021 neutron fit exists), +- a stale error for the variations");
+  }
   if (c.run.plot_x_axis != "x" && c.run.plot_x_axis != "W" && c.run.plot_x_axis != "auto")
     err.push_back("run.plot_x_axis must be 'auto', 'x' or 'W'");
   static const char* kFormats[] = {"table", "csv", "root", "pdf", "legacy", "legacy_high"};

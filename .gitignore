@@ -42,3 +42,5 @@ python/examples/run_info.toml
 /docs/IO_DESIGN.md
 /docs/io_examples/
 /.cache/
+/kuhn_2026/
+/python/tests/regression/runs/

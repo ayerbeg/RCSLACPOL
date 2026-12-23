@@ -20,6 +20,9 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB_PATH = os.environ.get("RCSLACPOL_ORACLE_LIB", os.path.join(HERE, "build", "liboracle.so"))
+# The 2021 model set: the Fortran 2021 working copy, same routine names (a separate library,
+# loaded RTLD_LOCAL, so the two do not mix): build_oracle.sh <2021 src> liboracle2021.so
+LIB2021_PATH = os.environ.get("RCSLACPOL_ORACLE_LIB_2021", os.path.join(HERE, "build", "liboracle2021.so"))
 
 
 def available():
@@ -28,6 +31,20 @@ def available():
 
 
 _lib = None
+_lib2021 = None
+
+
+def available_2021():
+    """True if the Fortran 2021 library has been built."""
+    return os.path.exists(LIB2021_PATH)
+
+
+def lib2021():
+    """The loaded Fortran 2021 library (loaded at the first use)."""
+    global _lib2021
+    if _lib2021 is None:
+        _lib2021 = C.CDLL(LIB2021_PATH)
+    return _lib2021
 
 
 def lib():
@@ -38,15 +55,16 @@ def lib():
     return _lib
 
 
-def call(name, *args, restype=None):
+def call(name, *args, restype=None, library=None):
     """Calls the Fortran routine ``name`` (without the underscore).
 
     Arguments: float -> REAL*8, int -> INTEGER*4, bool -> LOGICAL, str -> CHARACTER
     (its length is appended as hidden argument), ctypes objects are passed as they are.
     Returns ``(result, values)``: the function result (or None) and the values of all
     arguments after the call (strings as str), so that output arguments can be read.
+    ``library``: a loaded library (default lib(), the 2012 one; lib2021() for the 2021 set).
     """
-    f = getattr(lib(), name.lower() + "_")
+    f = getattr(library or lib(), name.lower() + "_")
     f.restype = restype
     cargs, hidden = [], []
     for a in args:
@@ -74,9 +92,9 @@ def call(name, *args, restype=None):
     return res, vals
 
 
-def common(name, ctype):
+def common(name, ctype, library=None):
     """The COMMON block ``/name/`` as an instance of the ctypes type ``ctype``."""
-    return ctype.in_dll(lib(), name.lower() + "_")
+    return ctype.in_dll(library or lib(), name.lower() + "_")
 
 
 # ---- COMMON blocks (instruct.inc, radcon.inc, radvarfix.inc, radvar.inc, prinplot.inc) ----

@@ -24,6 +24,7 @@
 #include "rcslacpol/core/constants.hpp"
 #include "rcslacpol/io/fortran_format.hpp"
 #include "rcslacpol/models/sf2012.hpp"
+#include "rcslacpol/models/sf2021.hpp"
 #include "rcslacpol/rc/external_rc.hpp"
 #include "rcslacpol/rc/internal_rc.hpp"
 #include "rcslacpol/target/target_integration.hpp"
@@ -60,7 +61,13 @@ Engine::Engine(const config::RunConfig& cfg, const std::string& data_dir, const 
   ctx_ = std::make_unique<Context>();
   if (model_factory)
     sf_model_ = model_factory(*ctx_, data_dir);  // user-supplied model (plug-in)
-  else
+  else if (cfg.models.model_set == ModelSet::Y2021) {
+    models::StructureFunctions2021::Options2021 opt;
+    opt.old_fits_above_Q2_limit = cfg.models.old_fits_above_Q2_11 == OldResonanceFitsAboveQ2::Unprotected
+                                      ? models::StructureFunctions2021::OldFitsAboveQ2Limit::Unprotected
+                                      : models::StructureFunctions2021::OldFitsAboveQ2Limit::DisOnly;
+    sf_model_ = std::make_unique<models::StructureFunctions2021>(*ctx_, data_dir, opt);
+  } else
     sf_model_ = std::make_unique<models::StructureFunctions2012>(*ctx_, data_dir);
   if (!sf_model_) throw std::runtime_error("the model factory returned no model");
   internal_ = std::make_unique<rc::InternalRC>(*ctx_, *sf_model_);

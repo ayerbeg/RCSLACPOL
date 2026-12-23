@@ -1,9 +1,10 @@
 /*
  * christy_bosted09.hpp
  * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
- * C++ translation, version 0.2 (December 2026)
+ * C++ translation, version 0.3 (December 2026)
  *
- * Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version)
+ * Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version);
+ *                  F1F207.f (F1F2IN07, F1F2QE07; S. Kuhn 2026)
  *                  (M. E. Christy, P. E. Bosted)
  * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
  *                  with Claude (Anthropic)
@@ -84,6 +85,12 @@ class ChristyBosted09 {
   void inelastic_F1F2(double Z, double A, double qsq, double wsq, double& F1, double& F2, double& rc);
   /// [F1F2QE09(Z,A,qsq,wsq,F1,F2)] quasi-elastic F1, F2 per nucleus (zero for A = 1).
   void quasielastic_F1F2(double Z, double A, double qsq, double wsq, double& F1, double& F2);
+  /// [F1F2IN07] 2007 version of inelastic_F1F2 (F1F207.f, model code 10; standard
+  /// variant only).  Same as F1F2IN09 for A <= 2; for A > 2 different Fermi smearing,
+  /// no MEC, no P() corrections.
+  void inelastic_F1F2_2007(double Z, double A, double qsq, double wsq, double& F1, double& F2, double& rc);
+  /// [F1F2QE07] 2007 version of quasielastic_F1F2 (standard variant only).
+  void quasielastic_F1F2_2007(double Z, double A, double qsq, double wsq, double& F1, double& F2);
 
   // --- building blocks, public for unit validation -------------------------------
   /// christy507: free-proton F1, R, sigma_T, sigma_L.
@@ -109,6 +116,8 @@ class ChristyBosted09 {
   Variant v_;
   std::vector<std::array<double, 8>> sigr_;  ///< RESMODD table sigr(iw,i), iw=0..5000, i=1..7
   double pzmin_ = 0.0;  ///< local of F1F2QE09 kept between calls (-fno-automatic semantics)
+  double pzmin07_ = 0.0;  ///< the same for F1F2QE07
+  void quasielastic_impl(double Z, double A, double qsq, double wsq, double& F1, double& F2, bool fit2007);
   void init_resmodd_table();
 
   /// Fermi smearing of the deuteron used by pind and resd: for each bin of the nucleon
@@ -143,6 +152,9 @@ double energy_transfer(double w2, double q2, double M);
 /// Fermi momentum kf and separation energy Es [GeV] of nucleus A (the IF chain of
 /// F1F2IN09 and F1F2QE09; A = 2 only in F1F2QE09).  Zero for A = 1.
 void fermi_parameters(int A, double& kf, double& Es);
+/// The same for F1F2IN07 (A >= 3; zero otherwise) and F1F2QE07 (A >= 2).
+void fermi_parameters_in2007(int A, double& kf, double& Es);
+void fermi_parameters_qe2007(int A, double& kf, double& Es);
 }  // namespace cb09
 
 }  // namespace rcslacpol::models

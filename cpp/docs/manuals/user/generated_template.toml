@@ -119,10 +119,24 @@ external = "peaking"
 # x_cut = 0.99
 
 [models]
-# F1, F2: Christy-Bosted 2009 with the resonance R table, without it, or the 'dr' version
-#   allowed: CB09 | CB09_noRtable | CB09_dr
+# structure-function model set: the 2012 RCSLACPOL code, or the 2021 one (newer F1/F2
+# fits, 2021 proton A1 fit; S. Kuhn 2026, validation pending)
+#   allowed: 2012 | 2021
+#   [legacy: (newSFs.f version)]
+# model_set = "2012"
+
+# F1, F2: Christy-Bosted 2009 with the resonance R table, without it, or the 'dr' version;
+# model_set 2021 also: CB07 (Christy-Bosted 2007), CK14 (Christy-Kalantarians 2014, p/n/d),
+# Christy21 (Christy et al. 2021, p/n/d)
+#   allowed: CB09 | CB09_noRtable | CB09_dr | CB07 | CK14 | Christy21
 #   [legacy: SFchoice]
 unpolarized = "CB09"
+
+# model_set 2021, CB07/CB09*: above Q2 = 11 GeV2 the 2007/2009 deuteron resonance fits vanish;
+# dis_only = DIS model alone there (agreed fix), unprotected = the 2021 file as received (B55)
+#   allowed: dis_only | unprotected
+#   [legacy: -]
+# old_fits_above_Q2_11 = "dis_only"
 
 # systematic variation of F1/F2: F2 + its error, or R - its error
 #   allowed: nominal | F2_error | R_error
@@ -138,8 +152,9 @@ unpolarized = "CB09"
 #   [legacy: AsymChoice]
 # resonance_asymmetry = "nominal"
 
-# DIS A1 fit (sek_me: Teama/Guler/Kuhn)
-#   allowed: sek_me
+# DIS A1 fit (sek_me: Teama/Guler/Kuhn 2007; sek_2021: 2021 proton fit,
+# model_set 2021 only, neutron A1 = 0)
+#   allowed: sek_me | sek_2021
 #   [legacy: IA1]
 dis_A1 = "sek_me"
 

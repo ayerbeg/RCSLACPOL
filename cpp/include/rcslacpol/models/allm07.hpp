@@ -65,4 +65,25 @@ class Allm07 {
   std::array<std::array<double, 24>, 24> cov_{};  // 1-based
 };
 
+/// Parameters of the ALLM97 fit (Abramowicz and Levy, hep-ph/9712415) as written in the
+/// f2allm routine of the 2021 newSFs.f [Fortran PARAMETER names]: Pomeron (S1x, A1x, B1x,
+/// M12) and Reggeon (S2x, A2x, B2x, M22) terms.  REAL*4 literals in the Fortran.
+namespace allm97 {
+inline constexpr double S11 = 0.28067, S12 = 0.22291, S13 = 2.1979;  ///< Pomeron
+inline constexpr double A11 = -0.0808, A12 = -0.44812, A13 = 1.1709;
+inline constexpr double B11 = 0.60243 * 0.60243, B12 = 1.3754 * 1.3754, B13 = 1.8439;
+inline constexpr double M12 = 49.457;
+inline constexpr double S21 = 0.80107, S22 = 0.97307, S23 = 3.4942;  ///< Reggeon
+inline constexpr double A21 = 0.58400, A22 = 0.37888, A23 = 2.6063;
+inline constexpr double B21 = 0.10711 * 0.10711, B22 = 1.9386 * 1.9386, B23 = 0.49338;
+inline constexpr double M22 = 0.15052;
+inline constexpr double M02 = 0.31985, LAM2 = 0.065270, Q02 = 0.46017 + LAM2;
+inline constexpr double XMP2 = 0.8802;  ///< [XMP2] proton mass squared of the fit [GeV^2]
+}  // namespace allm97
+
+/// [f2allm(x,q2,f2a), 2021 newSFs.f] F2 of the proton from ALLM97 (no error).  Used by DISP
+/// (DIS part of the 2014 Christy-Kalantarians proton fit).  Not the same parametrization
+/// as Allm07 (SIGMATOT_PARAM of f2allm.f).
+double allm97_F2(double x, double q2);
+
 }  // namespace rcslacpol::models

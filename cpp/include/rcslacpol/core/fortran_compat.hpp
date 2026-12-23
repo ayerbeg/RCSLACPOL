@@ -27,15 +27,16 @@
 namespace rcslacpol::fc {
 
 /// x**N for compile-time N >= 0, same multiplication chain as GCC's powi expansion
-/// (gcc/tree-ssa-math-opts.cc, powi_table).  Used for N <= 16.
+/// (gcc/tree-ssa-math-opts.cc, powi_table).  Used for N <= 16 and N = 20 (DR1990); the
+/// chain for 20 = (x^10)^2 was checked bit by bit against gfortran's x**20 (2e5 values).
 template <int N, typename T>
 constexpr T ipow(T x) {
-  static_assert(N >= 0 && N <= 16, "extend ipow table if needed");
+  static_assert(N >= 0 && (N <= 16 || N == 20), "extend ipow table if needed (and verify it)");
   if constexpr (N == 0) return T(1);
   else if constexpr (N == 1) return x;
   else {
-    // powi_table[n] for n = 0..16 (GCC): split n = k + (n-k)
-    constexpr int table[17] = {0, 1, 1, 2, 2, 3, 3, 4, 4, 6, 5, 6, 6, 10, 7, 9, 8};
+    // powi_table[n] for n = 0..16 and 20 (GCC): split n = k + (n-k); 17-19 not used (0)
+    constexpr int table[21] = {0, 1, 1, 2, 2, 3, 3, 4, 4, 6, 5, 6, 6, 10, 7, 9, 8, 0, 0, 0, 10};
     constexpr int k = table[N];
     if constexpr (k == N - k) {
       T h = ipow<k>(x);

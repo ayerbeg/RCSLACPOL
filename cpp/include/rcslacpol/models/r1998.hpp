@@ -42,6 +42,16 @@ R1998Result r1998(double x, double q2);
 /// DR1998(X,Q2): statistical part of the uncertainty.
 double dr1998(double x, double q2);
 
+/// [R1990(X,Q2,R,DR,GOODFIT)] Whitlow's R1990 fit (SLAC-Report-357, 1990): average of three
+/// models R_A, R_B, R_C; dR = sqrt(D1^2 + D2^2 + D3^2) with D1 = dr1990 (statistics), D2 the
+/// spread of the models, D3 = 0.023 (1 + R/2) (x1.5 for Q2 < 1 or x < 0.1, radiative
+/// corrections).  in_fit_range = (Q2 >= 0.3).  Port of the copy in the 2021 newSFs.f
+/// (used by DISP, the DIS part of the 2014 Christy-Kalantarians proton fit).
+R1998Result r1990(double x, double q2);
+
+/// DR1990(X,Q2): statistical part of the R1990 uncertainty (Q2 frozen at 64 GeV^2 above).
+double dr1990(double x, double q2);
+
 /// rdcorr(w2,q2,drd): Christy-Bosted correction factor for R_d (E06-009), used by the
 /// "dr" variant of F1F2IN09.  Port of rdcorr.f; q2 is unused (as in the Fortran).
 double rdcorr(double w2, double q2);

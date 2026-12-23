@@ -48,6 +48,14 @@ def ipow5(x):
     return (h * x) * h
 
 
+def ipow20(x):
+    """Fortran x**20: h = x**5 (as ipow5); h = h*h; h*h, as gfortran (powi_table: 20 = 2*10,
+    10 = 2*5; checked against the oracle, C++ fc::ipow<20>)."""
+    h = ipow5(x)
+    h = h * h
+    return h * h
+
+
 def _load_c_tgamma():
     """tgamma of the C mathematical library, through ctypes (part of the standard library;
     nothing is compiled).  None if no C library with tgamma can be loaded."""

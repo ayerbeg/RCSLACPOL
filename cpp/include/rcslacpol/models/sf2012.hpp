@@ -192,7 +192,9 @@ class StructureFunctions2012 : public StructureFunctionModel {
   ChristyBosted09& christy_bosted(bool dr) { return dr ? *christy_bosted_dr_ : *christy_bosted_; }
   Context& context() { return ctx_; }
 
- private:
+ protected:
+  // protected (not private) since version 0.3: derived model sets (StructureFunctions2021,
+  // user models) reuse the tables, the sub-models and the Fortran static state.
   Context& ctx_;
   std::string data_dir_;
   std::unique_ptr<ChristyBosted09> christy_bosted_, christy_bosted_dr_;  ///< F1F209.f and f1f209_dr.f

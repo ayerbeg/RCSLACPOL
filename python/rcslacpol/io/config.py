@@ -38,7 +38,10 @@ CHOICES = {
     "internal": [(n, n) for n in ("peaking", "exact")],
     "external": [(n, n) for n in ("peaking", "full")],
     "external_code": [(n, n) for n in ("externnew", "extern")],
-    "unpolarized": [(n, n) for n in ("CB09", "CB09_noRtable", "CB09_dr")],
+    "model_set": [(n, n) for n in ("2012", "2021")],
+    # CB07, CK14, Christy21: 2021 model set only (SFchoice 10, 20-22, 23-25)
+    "unpolarized": [(n, n) for n in ("CB09", "CB09_noRtable", "CB09_dr", "CB07", "CK14", "Christy21")],
+    "old_fits_above_Q2_11": [(n, n) for n in ("dis_only", "unprotected")],
     "unpolarized_variation": [(n, n) for n in ("nominal", "F2_error", "R_error")],
     "resonance_asymmetry": [(n, n) for n in ("nominal", "A1_column2", "A1_column1", "A2_column2", "A2_column1")],
     "dis_A1_variation": [(n, n) for n in ("nominal", "plus_1sigma", "minus_1sigma")],
@@ -115,11 +118,13 @@ class RcSettings:
 
 @dataclass
 class ModelSettings:
+    model_set: str = "2012"              # "2012" (default) or "2021" (models/sf2021.py)
     unpolarized: str = "CB09"
+    old_fits_above_Q2_11: str = "dis_only"   # 2021 set, codes 10-19 above Q2 = 11 (defect B55)
     unpolarized_variation: str = "nominal"
     suppress_resonances: bool = False
     resonance_asymmetry: str = "nominal"
-    dis_A1: str = "sek_me"
+    dis_A1: str = "sek_me"               # or "sek_2021" (2021 set, proton only)
     dis_A1_variation: str = "nominal"
     g2: str = "wandzura_wilczek"
     quasielastic_suppression: str = "tsai"
@@ -207,7 +212,10 @@ class RunConfig:
 def legacy_sf_choice(m):
     """SFchoice = 11 + 3*(base model) + (variation): 11-13 CB09, 14-16 without the R table,
     17-19 the "dr" version of Christy-Bosted (newSFs.f, comment block of F1F2new)."""
-    base = {"CB09": 11, "CB09_noRtable": 14}.get(m.unpolarized, 17)
+    # 2021 model set: 10 CB07 (no variations), 20-22 CK14, 23-25 Christy21
+    if m.unpolarized == "CB07":
+        return 10
+    base = {"CB09": 11, "CB09_noRtable": 14, "CB09_dr": 17, "CK14": 20}.get(m.unpolarized, 23)
     var = {"nominal": 0, "F2_error": 1}.get(m.unpolarized_variation, 2)
     return base + var
 
@@ -219,7 +227,9 @@ def legacy_asym_choice(m):
 
 
 def legacy_ia1(m):
-    return {"nominal": 4, "plus_1sigma": 5}.get(m.dis_A1_variation, 6)
+    """IA1 4-6 (sek_me) or 7-9 (sek_2021): nominal, +1 sigma, -1 sigma."""
+    base = 7 if m.dis_A1 == "sek_2021" else 4
+    return base + {"nominal": 0, "plus_1sigma": 1}.get(m.dis_A1_variation, 2)
 
 
 def legacy_target_code(material):
@@ -284,8 +294,27 @@ def validate(c, warnings):
     n = c.numerics
     if not (n.integration_tolerance > 0.0) or not (n.ode_first_step > 0.0) or not (n.ode_min_step > 0.0):
         err.append("numerics: all values must be > 0")
-    if c.models.dis_A1 != "sek_me":
-        err.append("models.dis_A1: only 'sek_me' is available")
+    # ---- model set (2012 / 2021) ----
+    m = c.models
+    new_unpol = m.unpolarized in ("CB07", "CK14", "Christy21")
+    if m.dis_A1 not in ("sek_me", "sek_2021"):
+        err.append("models.dis_A1: allowed 'sek_me' or 'sek_2021'")
+    if m.model_set == "2012":
+        if new_unpol:
+            err.append(f"models.unpolarized '{m.unpolarized}' needs models.model_set = \"2021\"")
+        if m.dis_A1 == "sek_2021":
+            err.append("models.dis_A1 'sek_2021' needs models.model_set = \"2021\"")
+    else:
+        warnings.append('models.model_set = "2021": translated from files S. Kuhn is still completing; '
+                        "numerical validation pending (docs/KUHN_2026_FILES.md)")
+        if m.unpolarized == "CB07" and m.unpolarized_variation != "nominal":
+            err.append("models.unpolarized 'CB07' (SFchoice 10) has no unpolarized_variation")
+        if m.unpolarized in ("CK14", "Christy21") and c.target.material == "3He":
+            err.append(f"models.unpolarized '{m.unpolarized}' exists only for p and n: 3He would get "
+                       "F1 = F2 = 0 (use CB07 or CB09*)")
+        if m.dis_A1 == "sek_2021" and c.target.material != "NH3":
+            warnings.append("models.dis_A1 'sek_2021' is a proton fit only: the neutron DIS A1 is 0 "
+                            "(no 2021 neutron fit exists), +- a stale error for the variations")
     if c.run.plot_x_axis not in ("x", "W", "auto"):
         err.append("run.plot_x_axis must be 'auto', 'x' or 'W'")
     for f in c.run.output_formats:

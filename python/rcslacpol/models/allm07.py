@@ -1,8 +1,9 @@
 # allm07.py
 # RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
-# Python translation, version 0.2.1 (December 2026)
+# Python translation, version 0.3 (December 2026)
 #
-# Translated from: f2allm.f (Fortran RCSLACPOL, 2012 version)
+# Translated from: f2allm.f (Fortran RCSLACPOL, 2012 version);
+#                  F2ALLM of newSFs.f (version of 1/19/2026, S. Kuhn): allm97_F2
 #                  (D. Gabbert, L. De Nardo)
 #                  through the C++ translation (src/models/allm07.cpp)
 # Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
@@ -152,3 +153,42 @@ class Allm07:
         """sqrt(sum_ij COV_ij DADP_i DADP_j) (the double loop of the Fortran, with numpy)."""
         v = np.array(DADP[1:])
         return sqrt(float(v @ self.cov @ v))
+
+
+# ---- ALLM97 (Abramowicz, Levy, hep-ph/9712415) as written out in newSFs.f of 1/19/2026:
+#      FUNCTION F2ALLM(X,Q2), used by DISP of the Christy-Kalantarians 2014 proton fit ----
+ALLM97_S11, ALLM97_S12, ALLM97_S13 = 0.28067, 0.22291, 2.1979      # Pomeron
+ALLM97_A11, ALLM97_A12, ALLM97_A13 = -0.0808, -0.44812, 1.1709
+ALLM97_B11, ALLM97_B12, ALLM97_B13 = 0.60243 * 0.60243, 1.3754 * 1.3754, 1.8439
+ALLM97_M12 = 49.457
+ALLM97_S21, ALLM97_S22, ALLM97_S23 = 0.80107, 0.97307, 3.4942      # Reggeon
+ALLM97_A21, ALLM97_A22, ALLM97_A23 = 0.58400, 0.37888, 2.6063
+ALLM97_B21, ALLM97_B22, ALLM97_B23 = 0.10711 * 0.10711, 1.9386 * 1.9386, 0.49338
+ALLM97_M22 = 0.15052
+ALLM97_M02, ALLM97_LAM2 = 0.31985, 0.065270
+ALLM97_Q02 = 0.46017 + ALLM97_LAM2
+ALLM97_XMP2 = 0.8802      # [XMP2] proton mass squared of the fit [GeV^2]
+
+
+def allm97_F2(x, q2):
+    """F2 of the proton from ALLM97 [Fortran ``F2ALLM(X,Q2)`` of newSFs.f 2021]."""
+    w2 = q2 * (1. / x - 1.) + ALLM97_XMP2
+    if q2 == 0.:
+        xp = 1. / (1. + (w2 - ALLM97_XMP2) / (q2 + ALLM97_M12))
+        f2p = ALLM97_S11 * pow(xp, ALLM97_A11)
+        xr = 1. / (1. + (w2 - ALLM97_XMP2) / (q2 + ALLM97_M22))
+        f2r = ALLM97_S21 * pow(xr, ALLM97_A21)
+    else:
+        s = log(log((q2 + ALLM97_Q02) / ALLM97_LAM2) / log(ALLM97_Q02 / ALLM97_LAM2))
+        z = 1. - x
+        xp = 1. / (1. + (w2 - ALLM97_XMP2) / (q2 + ALLM97_M12))
+        ap = ALLM97_A11 + (ALLM97_A11 - ALLM97_A12) * (1. / (1. + pow(s, ALLM97_A13)) - 1.)
+        bp = ALLM97_B11 + ALLM97_B12 * pow(s, ALLM97_B13)
+        sp = ALLM97_S11 + (ALLM97_S11 - ALLM97_S12) * (1. / (1. + pow(s, ALLM97_S13)) - 1.)
+        f2p = sp * pow(xp, ap) * pow(z, bp)
+        xr = 1. / (1. + (w2 - ALLM97_XMP2) / (q2 + ALLM97_M22))
+        ar = ALLM97_A21 + ALLM97_A22 * pow(s, ALLM97_A23)
+        br = ALLM97_B21 + ALLM97_B22 * pow(s, ALLM97_B23)
+        sr = ALLM97_S21 + ALLM97_S22 * pow(s, ALLM97_S23)
+        f2r = sr * pow(xr, ar) * pow(z, br)
+    return q2 / (q2 + ALLM97_M02) * (f2p + f2r)

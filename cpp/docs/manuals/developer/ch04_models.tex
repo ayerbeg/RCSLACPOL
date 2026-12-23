@@ -60,6 +60,18 @@ smearing and the $g_2^{WW}$ integral, while the rest of the 2012 machinery stays
 base-class method first if you only want to replace part of its output (it also sets
 \code{sigma\_n\_over\_p} and handles the other targets).
 
+\subsection*{A worked example: the 2021 model set}
+\code{StructureFunctions2021} (\file{include/rcslacpol/models/sf2021.hpp}, \file{src/models/sf2021.cpp}) is Route~1 applied to a whole model set:
+it derives from \code{StructureFunctions2012} and overrides only \code{unpolarized\_F1F2}
+(the 2021 \fort{F1F2new}: codes 10--25, new resonance fits) and \code{dis\_A1} (adds the
+2021 proton fit); the polarized resonance tables, $g_2$, deuteron smearing, elastic peaks
+and the whole radiative correction are inherited. The private helpers of the 2012 set that the 2021 set reuses were moved to \file{src/models/sf2012\_helpers.hpp} (namespace \code{sf\_detail}), and the data members of \code{StructureFunctions2012} are \code{protected}.
+Behaviour that is still under discussion is isolated in one overridable method: \code{virtual bool old\_resonance\_fits\_usable(int sf\_choice, double Q2) const}
+decides where the 2007/2009 resonance fits may be used (defect B55); a different rule (for
+example S.~Kuhn's ``return 0'' variant) is a derived class or one more value of the
+\key{models.old\_fits\_above\_Q2\_11} option. The set is selected by \key{models.model\_set}
+in \code{engine.cpp} (an explicit model factory still takes precedence).
+
 \section{Route 2: a new model from scratch}
 
 Derive directly from \code{StructureFunctionModel} and implement both functions. You then

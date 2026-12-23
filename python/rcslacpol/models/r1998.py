@@ -1,8 +1,9 @@
 # r1998.py
 # RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
-# Python translation, version 0.2.1 (December 2026)
+# Python translation, version 0.3 (December 2026)
 #
-# Translated from: r1998.f, rdcorr.f (Fortran RCSLACPOL, 2012 version)
+# Translated from: r1998.f, rdcorr.f (Fortran RCSLACPOL, 2012 version);
+#                  R1990, DR1990 of newSFs.f (version of 1/19/2026, S. Kuhn)
 #                  (fit of the E143 Collaboration, Phys. Lett. B 452 (1999) 194)
 #                  through the C++ translation (src/models/r1998.cpp)
 # Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
@@ -16,7 +17,7 @@ log(1 + R/2)); their average is R and their spread the model uncertainty.
 Reference: K. Abe et al. (E143), Phys. Lett. B 452, 194 (1999), hep-ex/9808028.
 Port of ``r1998.f`` (SUBROUTINE R1998, FUNCTION DR1998) and ``rdcorr.f``.
 """
-from ..fmath import exp, log, sqrt, pow, sq
+from ..fmath import exp, log, sqrt, pow, sq, ipow4, ipow5, ipow20
 from collections import namedtuple
 
 #: R, its absolute uncertainty dR, and in_fit_range [GOODFIT] (False outside x >= 0.02,
@@ -85,3 +86,40 @@ def rdcorr(w2, q2=None):
         return c * exp(-0.5 * (u * u))
     return (-0.37 + g(a[1], a[2], a[3]) + g(a[4], a[5], a[6]) + g(a[7], a[8], a[9])
             + g(a[10], a[11], a[12]) + a[13] / (1. + exp(a[14] * (x + a[15]))))
+
+
+# ---- R1990 (Whitlow et al.) as written out in newSFs.f of 1/19/2026 (used by DISP) ----
+
+def dr1990(x, q2):
+    """Uncertainty part of R1990 [Fortran ``DR1990(X,Q2)``, newSFs.f 2021]."""
+    qmax = 64.
+    q = min(q2, qmax)
+    s = .006 + .03 * (x * x)
+    a = max(.05, 8.33 * x - .66)
+    xlow = .020 + abs(s * log(q / a))
+    xm = max(.1, x)
+    xhigh = .1 * ipow20(xm) / (ipow20(.86) + ipow20(xm))
+    return sqrt(xlow * xlow + xhigh * xhigh)
+
+
+def r1990(x, q2):
+    """R1990 (L. W. Whitlow et al., Phys. Lett. B 250 (1990) 193) and its uncertainty
+    [Fortran ``R1990(X,Q2,R,DR,GOODFIT)`` of newSFs.f 2021].  Returns R1998Result
+    (in_fit_range = not Q2 < 0.3)."""
+    a = (0., .06723, .46714, 1.89794)
+    b = (0., .06347, .57468, -.35342)
+    c = (0., .05992, .50885, 2.10807)
+    fac = 1 + 12. * (q2 / (1. + q2)) * ((.125 * .125) / (x * x + (.125 * .125)))
+    rlog = fac / log(q2 / .04)
+    q2thr = 5. * ipow5(1. - x)
+    r_a = a[1] * rlog + a[2] / sqrt(sqrt(ipow4(q2) + ipow4(a[3])))
+    r_b = b[1] * rlog + b[2] / q2 + b[3] / (q2 * q2 + (.3 * .3))
+    r_c = c[1] * rlog + c[2] / sqrt(sq(q2 - q2thr) + c[3] * c[3])
+    R = (r_a + r_b + r_c) / 3.
+    d1 = dr1990(x, q2)
+    d2 = sqrt((sq(r_a - R) + sq(r_b - R) + sq(r_c - R)) / 2.)
+    d3 = .023 * (1. + .5 * R)
+    if q2 < 1 or x < .1:
+        d3 = 1.5 * d3
+    dR = sqrt(d1 * d1 + d2 * d2 + d3 * d3)
+    return R1998Result(R, dR, not (q2 < .3))

@@ -76,7 +76,7 @@ B15 & rcslacpol.f (\fort{RADCROSS}) & \cls{HAZARD} & \trt{CHANGED} & $x_\text{cu
 B16 & rcslacpol.f:501--506 & \cls{HAZARD} & \trt{KEPT} & E142: radiators undefined outside the angle windows\\
 B17 & instruct.inc & \cls{TYPO} & \trt{N/A} & comment says 4\,\%, code uses 5\,\%\\
 B18 & newSFs.f:1038--1039 & \cls{BUG} & \trt{FIX} & $^3$He resonance $A_1$, $A_2$: neutron dropped\\
-B19 & newSFs.f (2021) & \cls{I/O} & \trt{N/A} & 2021 version would close the main output file\\
+B19 & newSFs.f (2021) & \cls{I/O} & \trt{N/A} & 2021 version would close the main output file (solved in the Fortran 2021 working copy)\\
 B20 & inte155.f:107 & \cls{BUG} & \trt{CHANGED} & single-precision constant passed as double: exit angle read from garbage\\
 B21 & data files, sek\_me.f:62--71 & \cls{DATA} & \trt{CHANGED} & neutron DIS $A_1$ fit file incomplete\\
 B22 & sek\_me.f:172 & \cls{LATENT} & \trt{FIX} & deuteron $A_1$ error uses variances as standard deviations\\
@@ -112,11 +112,14 @@ B51 & newSFs.f:117--118 & \cls{MODEL} & \trt{KEPT} & $^3$He nucleon polarization
 B52 & newSFs.f:121--142 & \cls{BUG} & \trt{KEPT} & $^3$He quasi-elastic spin structure: proton with the wrong sign\\
 B53 & sigmarNEW.f:132--135 & \cls{NOTE} & \trt{KEPT} & radiated asymmetry divided without guard (scratch row only)\\
 B54 & radcon.inc, F1F209.f, f2allm.f, newSFs.f, \ldots & \cls{MODEL} & \trt{KEPT} & proton mass, $\pi$, $\alpha$, $M_{^3\text{He}}$ differ between routines\\
+B55 & newSFs.f 2021 (F1F2new), F1F209.f (RESMODD) & \cls{BUG} & \trt{CHANGED} & 2021 set: deuteron resonance fits zero for $11<Q^2<12$\\
+B56 & newSFs.f 2021 (INELnew) & \cls{BUG} & \trt{CHANGED} & 2021 set: deuteron hook (DSFs/Yoni) dropped, NaN cross sections\\
 \end{longtable}}
 
 Counting each defect once: 51 records, of which 11 have a selectable correction, 9 are
 handled differently by the C++ in every run, 29 are reproduced and documented, and 2
-concern code that was not translated.
+concern code that was not translated. B55 and B56 exist only in the 2021 structure-function code (S.~Kuhn, 2026;
+\key{models.model\_set = "2021"}) and are not in this count; both are corrected there by default.
 
 %-----------------------------------------------------------------------------------------
 \section{Input, main program and output}\label{sec:def-io}
@@ -157,6 +160,9 @@ control file) say that they change the radiator thicknesses by 4\,\%; the code u
 \defect{B19}{The 2021 version would close the output file}{I/O}{N/A}
 \dpart{Fortran} The 2021 \file{newSFs.f} (not buildable, not translated) opens its data
 files on units 7--10; unit 10 is the main output file, which would be closed.
+\dpart{Status} Solved (December 2026) in the working copy of the 2021 Fortran
+(\file{work/fortran\_2021}): the tables are opened through \fort{OPENDATA} on units 77--80,
+as in the 2012 version. The translations (2012 configuration) do not contain this code.
 
 \defect{B24}{Deuteron runs close the main output file}{I/O}{CHANGED}
 \dpart{Fortran} The first call of the deuteron smearing (Yoni.f:130--137, 191) closes units
@@ -366,6 +372,8 @@ applies it twice to the proton and never to the neutron:
 forward angles); large for a transverse target (chapter~\ref{ch:fixes}). \dpart{C++} Fix
 \code{B02}.
 
+\dpart{Status} Fixed upstream in the 2021 \file{newSFs.f} (S.~Kuhn, received December 2026).
+
 \defect{B03}{$g_2$ option ``$A_\perp = 0$'': wrong angle}{BUG}{FIX}
 \dpart{Fortran} With \fort{IPOL} = 6, $g_2$ is chosen so that $A_\perp = 0$; the formula
 needs $\sin^2(\theta/2)$, but newSFs.f:709 computes \code{DSIN(TH*25.0/2.D0)}: the angle in
@@ -548,6 +556,28 @@ one case). Inside a fit its own value is the consistent one. Not quantified.
 Fortran name (developer manual, ``Where the constants are''). A common set (PDG) for the
 kinematics and the correction, with the fit-specific values only where they define a fit, is
 recommended; the decision is left to the developers.
+
+\defect{B55}{2021 set: deuteron resonance fits vanish between $Q^2=11$ and 12}{BUG}{CHANGED}
+\dpart{Fortran} The 2021 \fort{F1F2new} (newSFs.f of 1/19/2026) blends the resonance region into
+DIS up to $Q^2=12$\,GeV$^2$ (2012: 10), but the deuteron resonance fits of the 2007 and 2009
+Christy--Bosted codes (\fort{RESMODD}, \fort{resmodd07}) return zero above $Q^2=11$. For
+SFchoice 10--19 and $11<Q^2<12$ the deuteron is then $\approx0$, the neutron $2d-p\approx-p$ and
+$^3$He $\approx p/3$, weighted by at most 14.6\,\% in the blend.
+\dpart{Effect} Neutron $F_2$ wrong by $\sim30$\,\% at $W^2=4$, deuteron by up to $\sim15$\,\%, in
+that window only. The 2012 code is not affected.
+\dpart{C++} As agreed with S.~Kuhn, the default (\key{models.old\_fits\_above\_Q2\_11 =
+"dis\_only"}) uses the DIS model alone from $Q^2=11$ upwards for SFchoice $\le19$ (also
+applied in the Fortran working copy used as oracle); \code{"unprotected"} reproduces the file as
+received. The rule is one overridable method (\code{old\_resonance\_fits\_usable}, src/models/sf2021.cpp).
+
+\defect{B56}{2021 set: deuteron hook removed from INELnew}{BUG}{CHANGED}
+\dpart{Fortran} The 2021 \fort{INELnew} calls \fort{F1F2new} and \fort{G1G2new} for the
+deuteron directly instead of the 2012 route through \fort{DSFs}/\fort{Yoni} (separately
+smeared proton and neutron); that path gives zero unpolarized and NaN polarized cross sections
+(ND3 targets).
+\dpart{C++} The 2012 route is kept for the deuteron, as agreed with S.~Kuhn (and restored in the
+Fortran working copy); ND3 runs with the 2021 set are then identical to the 2012 ones where
+the models coincide.
 
 \section{Target models}\label{sec:def-targets}
 

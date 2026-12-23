@@ -188,6 +188,11 @@ def read_legacy_control_file(path, high_precision=False, warnings=None):
         warn(f"IPAULI={L.ipauli} is not 1-5")
     if 4 <= L.ia1 <= 6:
         c.models.dis_A1_variation = C.canonical_values("dis_A1_variation")[L.ia1 - 4]
+    elif 7 <= L.ia1 <= 9:   # 2021 code only
+        c.models.model_set = "2021"
+        c.models.dis_A1 = "sek_2021"
+        c.models.dis_A1_variation = C.canonical_values("dis_A1_variation")[L.ia1 - 7]
+        warn(f"IA1={L.ia1} exists only in the 2021 code: the 2021 model set is used")
     else:
         warn(f"IA1={L.ia1} is not 4-6: the Fortran sets the DIS A1 to 0 and prints an error at every call (B07)")
     if L.iexternal == 1:
@@ -198,6 +203,15 @@ def read_legacy_control_file(path, high_precision=False, warnings=None):
         k = L.sf_choice - 11
         c.models.unpolarized = C.canonical_values("unpolarized")[k // 3]
         c.models.unpolarized_variation = C.canonical_values("unpolarized_variation")[k % 3]
+    elif L.sf_choice == 10 or 20 <= L.sf_choice <= 25:   # 2021 code only
+        c.models.model_set = "2021"
+        if L.sf_choice == 10:
+            c.models.unpolarized = "CB07"
+        else:
+            k = L.sf_choice - 20
+            c.models.unpolarized = "CK14" if k < 3 else "Christy21"
+            c.models.unpolarized_variation = C.canonical_values("unpolarized_variation")[k % 3]
+        warn(f"SFchoice={L.sf_choice} exists only in the 2021 code: the 2021 model set is used")
     else:
         warn(f"SFchoice={L.sf_choice} is not 11-19: the Fortran gives F1 = F2 = 0 (B05)")
     if 11 <= L.asym_choice <= 15:

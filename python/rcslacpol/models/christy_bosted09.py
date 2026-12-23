@@ -1,8 +1,9 @@
 # christy_bosted09.py
 # RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
-# Python translation, version 0.2.1 (December 2026)
+# Python translation, version 0.3 (December 2026)
 #
-# Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version)
+# Translated from: F1F209.f, f1f209_dr.f (Fortran RCSLACPOL, 2012 version);
+#                  F1F207.f (F1F2IN07, F1F2QE07; S. Kuhn 2026)
 #                  (M. E. Christy, P. E. Bosted)
 #                  through the C++ translation (src/models/christy_bosted09.cpp)
 # Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
@@ -129,6 +130,64 @@ def _fermi_parameters(A):
     return kf, Es
 
 
+def _fermi_parameters_in2007(A):
+    """kf, Es of F1F2IN07 (F1F207.f, A >= 3; (0, 0) otherwise)."""
+    kf = Es = 0.
+    if A == 3:
+        kf, Es = 0.100, 0.010
+    if A == 4:
+        kf, Es = 0.170, 0.015
+    if A > 4:
+        kf, Es = 0.165, 0.015
+    if A > 7:
+        kf, Es = 0.228, 0.020
+    if A > 16:
+        kf, Es = 0.230, 0.025
+    if A > 25:
+        kf, Es = 0.236, 0.018
+    if A > 38:
+        kf, Es = 0.241, 0.028
+    if A > 55:
+        kf, Es = 0.241, 0.023
+    if A > 60:
+        kf, Es = 0.245, 0.028
+    if A > 60:
+        Es = 0.018
+    return kf, Es
+
+
+def _fermi_parameters_qe2007(A):
+    """kf, Es of F1F2QE07 (F1F207.f): as F1F2IN07, plus A = 2 and a different kf for A = 3."""
+    kf, Es = _fermi_parameters_in2007(A)
+    if A == 2:
+        kf, Es = 0.085, 0.0022
+    if A == 3:
+        kf, Es = 0.120, 0.010
+    return kf, Es
+
+
+# Fermi smearing of F1F2IN07 over +-3 sigma (XX, fy; the fy sum to 1.000)
+_XX07 = (-3.000, -2.571, -2.143, -1.714, -1.286, -0.857, -0.429, 0.000,
+         0.429, 0.857, 1.286, 1.714, 2.143, 2.571, 3.000)
+_FY07 = (0.0019, 0.0063, 0.0172, 0.0394, 0.0749, 0.1186, 0.1562, 0.1712,
+         0.1562, 0.1186, 0.0749, 0.0394, 0.0172, 0.0063, 0.0019)
+
+
+def partial_width(gamma0, p, p_r, x0, power, damp):
+    """Energy-dependent partial width [pwid] (C++ cb09::partial_width; same operation order)."""
+    return gamma0 * pow(p / p_r, power) * pow((_sq(p_r) + _sq(x0)) / (_sq(p) + _sq(x0)), damp)
+
+
+def photon_width_factor(k, k_r, x0):
+    """Photon-width factor [pgam / intwidth]: (k/k_r)^2 (k_r^2+x0^2)/(k^2+x0^2)."""
+    return _sq(k / k_r) * (_sq(k_r) + _sq(x0)) / (_sq(k) + _sq(x0))
+
+
+def breit_wigner(w2, m, width, pgam):
+    """Breit-Wigner [width*pgam/((W^2-m^2)^2+(m width)^2)]."""
+    return width * pgam / (_sq(w2 - _sq(m)) + _sq(m * width))
+
+
 def _xvald0(i):
     return XVALD0[i - 1]
 
@@ -162,6 +221,7 @@ class ChristyBosted09:
             raise ValueError(f"unknown Christy-Bosted variant {variant!r}")
         self.variant = variant
         self.pzmin = 0.0     # local of F1F2QE09 kept between calls (-fno-automatic semantics)
+        self.pzmin07 = 0.0   # the same for F1F2QE07
         # parameter sets of christy507: sigma_T (xval1) and sigma_L (xvalL), 1-based
         xval1 = [0.0] + list(XVAL_CHRISTY507[0:50])
         xvalL = [0.0] + list(XVAL_CHRISTY507[50:100])
@@ -563,8 +623,66 @@ class ChristyBosted09:
         emcfac, _ = self.fitemc(div(qsq / 2. / PM, nu), float(A))
         return PM * W1 * emcfac, nu * W2 * emcfac, rc
 
+    def inelastic_F1F2_2007(self, Z, A, qsq, wsq, rc=0.0):
+        """F1F2IN07 (F1F207.f, model code 10): 2007 version of inelastic_F1F2.
+
+        Identical to F1F2IN09 for A <= 2 (no W^2 threshold for A = 1, no DR variant); for
+        A > 2 a 15-point Fermi smearing with the 2007 Fermi parameters, without MEC and the
+        P(13..23) corrections.  Standard variant only.  Returns (F1, F2, rc).
+        """
+        if self.variant != STANDARD:
+            raise ValueError("F1F2IN07 exists only for the standard variant")
+        PM = PROTON_MASS_F1F2
+        IA = int(A)
+        nu = _energy_transfer(wsq, qsq, PM)
+        qv = _sqrt(nu * nu + qsq)
+        W1 = W2 = 0.
+        if IA < 2:
+            F1p, rc, sigt, sigl = self.christy507(wsq, qsq)
+            if Z < 0.5:
+                F1d = self.resmodd(wsq, qsq)
+                F1p = F1d * 2.0 - F1p
+            W1 = F1p / PM
+            W2 = W1 * (1. + rc) / (1. + nu * nu / qsq)
+        if IA == 2:
+            F1c, rc, sigt, sigl = self.pind(wsq, qsq)
+            F1d = self.resd(qsq, wsq)
+            W1 = F1d / PM * 2.0
+            W2 = W1 * (1. + rc) / (1. + nu * nu / qsq)
+        if IA > 2:
+            sigt = sigl = F1d = F1p = 0.
+            kf, es = _fermi_parameters_in2007(IA)
+            pf = 0.5 * kf
+            DW2DPF = 2. * qv
+            dw2des = 2. * (nu + PM)
+            for ism in range(15):
+                wsqp = wsq + _XX07[ism] * pf * DW2DPF - es * dw2des
+                if wsqp > W2_MIN_NUCLEAR:
+                    F1pp, rc, sigtp, siglp = self.christy507(wsqp, qsq)
+                    F1dp = self.resmodd(wsqp, qsq)
+                    F1d = F1d + F1dp * _FY07[ism]
+                    F1p = F1p + F1pp * _FY07[ism]
+                    sigt = sigt + sigtp * _FY07[ism]
+                    sigl = sigl + siglp * _FY07[ism]
+            rc = sigl / sigt if sigt > 0. else 0.
+            W1 = (2. * Z * F1d + (A - 2. * Z) * (2. * F1d - F1p)) / PM
+            W2 = W1 * (1. + rc) / (1. + nu * nu / qsq)
+        emcfac, _ = self.fitemc(div(qsq / 2. / PM, nu), float(A))   # fitemc07 = FITEMC
+        return PM * W1 * emcfac, nu * W2 * emcfac, rc
+
+    def quasielastic_F1F2_2007(self, Z, A, qsq, wsq):
+        """F1F2QE07 (F1F207.f): as F1F2QE09 but with the 2007 Fermi parameters, without the
+        final A > 2 correction, F1 >= 0 clamp and R; own SAVEd pzmin.  Standard variant only."""
+        if self.variant != STANDARD:
+            raise ValueError("F1F2QE07 exists only for the standard variant")
+        return self._quasielastic(Z, A, qsq, wsq, True)
+
     def quasielastic_F1F2(self, Z, A, qsq, wsq):
         """F1F2QE09 (lines 353-646): quasi-elastic F1, F2 per nucleus (zero for A = 1)."""
+        return self._quasielastic(Z, A, qsq, wsq, False)
+
+    def _quasielastic(self, Z, A, qsq, wsq, fit2007):
+        """Body of F1F2QE09 / F1F2QE07 (fit2007 = True)."""
         amp, amd = PROTON_MASS_F1F2, DEUTERON_MASS
         RMUP, RMUN = PROTON_MAGNETIC_MOMENT, NEUTRON_MAGNETIC_MOMENT
         dr = self.variant == DR
@@ -594,7 +712,7 @@ class ChristyBosted09:
                           - 1.77642 * Q4 * Q + 0.30100 * Q4 * qsq)
             GEP = 1. / (1. - 0.31453 * Q + 7.15389 * qsq - 14.42166 * Q3 + 23.33935 * Q4
                         - 14.67906 * Q4 * Q + 4.03066 * Q4 * qsq)
-        kf, Es = _fermi_parameters(IA)
+        kf, Es = _fermi_parameters_qe2007(IA) if fit2007 else _fermi_parameters(IA)
         if qv > 2. * kf or IA == 1:
             PAULI_SUP2 = 1.0
         else:
@@ -623,6 +741,7 @@ class ChristyBosted09:
         GT = max(0., GT)
         FY = 1.5576 / (1. + 1.7720 * 1.7720 * _sq(psip + 0.3014)) / (1. + exp(-2.4291 * psip)) / kf
         if IA == 2:
+            pzmin = self.pzmin07 if fit2007 else self.pzmin   # one SAVEd pzmin per routine
             pz = (qsq - 2. * amp * nuloc) / 2. / qvl
             izz = fint((pz + 1.0) / 0.01) + 1
             izz = min(200, max(1, izz))
@@ -649,16 +768,22 @@ class ChristyBosted09:
                 w2p = _sq(amd + nuloc - amp) - qvl * qvl + 2. * qvl * pz - AVP2_200[izz - 1]
                 if abs(w2p - amp * amp) < dwmin:
                     dwmin = abs(w2p - amp * amp)
-                    self.pzmin = pz
-            if dwmin >= 1.e6 or abs(pznom - self.pzmin) > 0.01:
+                    pzmin = pz
+            if dwmin >= 1.e6 or abs(pznom - pzmin) > 0.01:
                 print(f" error in dwmin,pzmin{izznom:4d}{izzmin:4d}{izz:4d}{qsq:7.3f}{wsq:7.3f}"
-                      f"{w2p:7.3f}{dwmin / 1.e6:7.3f}{self.pzmin:7.3f}{pznom:7.3f}")
-            if self.pzmin < pznom:
-                FY = FYD200[izz - 1] - (FYD200[izz - 2] - FYD200[izz - 1]) * (self.pzmin - pznom) / 0.01
+                      f"{w2p:7.3f}{dwmin / 1.e6:7.3f}{pzmin:7.3f}{pznom:7.3f}")
+            if pzmin < pznom:
+                FY = FYD200[izz - 1] - (FYD200[izz - 2] - FYD200[izz - 1]) * (pzmin - pznom) / 0.01
             else:
-                FY = FYD200[izz - 1] + (FYD200[izz] - FYD200[izz - 1]) * (self.pzmin - pznom) / 0.01
+                FY = FYD200[izz - 1] + (FYD200[izz] - FYD200[izz - 1]) * (pzmin - pznom) / 0.01
+            if fit2007:
+                self.pzmin07 = pzmin
+            else:
+                self.pzmin = pzmin
         F2 = nuloc * FY * (nuL * GL + nuT * GT)
         F1 = amp * FY * GT / 2.
+        if fit2007:
+            return F1, F2           # F1F2QE07 ends here
         if dr:
             F2 = F2 * _sqrt(fac)
             F1 = F1 * _sqrt(fac)

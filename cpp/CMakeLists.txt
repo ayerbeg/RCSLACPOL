@@ -17,15 +17,15 @@ add_compile_options(-Wall -Wextra -Wno-unused-parameter -ffp-contract=off)
 # Source layout: main.cpp at the top; headers in include/rcslacpol/<module>/, sources in
 # src/<module>/ (with the two table files private to one source).  Modules:
 #   core/      constants, shared run state (Context), gfortran-arithmetic helpers
-#   models/    structure functions, form factors, asymmetries (2012 model set)
+#   models/    structure functions, form factors, asymmetries (2012 and 2021 model sets)
 #   rc/        internal (Kukhto-Shumeiko) and external (Tsai) radiative corrections
 #   numerics/  integrators (adaptive Simpson, Runge-Kutta)
 #   target/    radiator models of the experiments and the integration over the target
 #   io/        run-file / control-file / kinematics input, result writers (+ ROOT writer)
 #   driver/    per-point calculation (Engine) and the run loop (program)
 set(RCSLACPOL_SOURCES
-    src/models/allm07.cpp src/models/christy_bosted09.cpp src/models/form_factors.cpp src/models/r1998.cpp
-    src/models/sf2012.cpp src/models/sf2012_deuteron.cpp
+    src/models/allm07.cpp src/models/christy_bosted09.cpp src/models/christy_kalantarians14.cpp src/models/christy21.cpp src/models/form_factors.cpp src/models/r1998.cpp
+    src/models/sf2012.cpp src/models/sf2012_deuteron.cpp src/models/sf2021.cpp
     src/rc/eloss.cpp src/rc/external_rc.cpp src/rc/internal_rc.cpp
     src/target/radiator_e143.cpp src/target/radiator_e155.cpp src/target/radiator_eg1.cpp
     src/target/target_integration.cpp
@@ -135,6 +135,7 @@ if(RCSLACPOL_ORACLE_TESTS AND EXISTS "${ORACLE_LIB}")
     endif()
   endforeach()
   file(GLOB ORACLE_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_*.cpp)
+  list(FILTER ORACLE_TESTS EXCLUDE REGEX "test_sf2021\\.cpp$")   # 2021 oracle: see below
   foreach(t ${ORACLE_TESTS})
     get_filename_component(name ${t} NAME_WE)
     add_executable(${name} ${t})
@@ -143,4 +144,26 @@ if(RCSLACPOL_ORACLE_TESTS AND EXISTS "${ORACLE_LIB}")
     target_compile_definitions(${name} PRIVATE RCSLACPOL_TESTDATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
     add_test(NAME ${name} COMMAND ${name} ${TESTRUN_DIR})
   endforeach()
+endif()
+
+# The 2021 model set (models.model_set = "2021") against the Fortran 2021 working copy
+# (newSFs.f of 1/19/2026 with the fixes of defects B55, B56; maintainers only): same routine
+# names as the 2012 oracle, hence its own library and executable.  Configure with
+#   -DRCSLACPOL_ORACLE_TESTS=ON -DORACLE_LIB_2021=/path/to/work/fortran_2021/build/librcslacpol_fortran.a
+set(ORACLE_LIB_2021 "" CACHE FILEPATH "Static library of the Fortran 2021 working copy (optional)")
+if(RCSLACPOL_ORACLE_TESTS AND EXISTS "${ORACLE_LIB_2021}")
+  set(TESTRUN_DIR ${CMAKE_CURRENT_BINARY_DIR}/testrun)
+  file(MAKE_DIRECTORY ${TESTRUN_DIR})
+  file(GLOB DATA_FILES ${RCSLACPOL_DATA}/*)
+  foreach(f ${DATA_FILES})
+    get_filename_component(fn ${f} NAME)
+    if(NOT EXISTS ${TESTRUN_DIR}/${fn})
+      file(CREATE_LINK ${f} ${TESTRUN_DIR}/${fn} SYMBOLIC)
+    endif()
+  endforeach()
+  add_executable(test_sf2021 tests/test_sf2021.cpp)
+  target_include_directories(test_sf2021 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+  target_link_libraries(test_sf2021 PRIVATE rcslacpol ${ORACLE_LIB_2021} gfortran m)
+  target_compile_definitions(test_sf2021 PRIVATE RCSLACPOL_TESTDATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+  add_test(NAME test_sf2021 COMMAND test_sf2021 ${TESTRUN_DIR})
 endif()

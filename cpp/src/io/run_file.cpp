@@ -331,11 +331,26 @@ const std::vector<Option>& options() {
                            "x_cut >= 1 skips f_rc (per-point value possible in the kinematics table)",
                            "XCUT (kinematics file)", false, [](auto& c) -> auto& { return c.rc.x_cut; }));
     // ---- [models] ----
+    t.push_back(opt_enum<ModelSet>(
+        "models", "model_set",
+        "structure-function model set: the 2012 RCSLACPOL code, or the 2021 one (newer F1/F2\n"
+        "fits, 2021 proton A1 fit; S. Kuhn 2026, validation pending)",
+        "(newSFs.f version)", false, {ModelSet::Y2012, ModelSet::Y2021},
+        [](auto& c) -> auto& { return c.models.model_set; }));
     t.push_back(opt_enum<UnpolarizedModel>(
         "models", "unpolarized",
-        "F1, F2: Christy-Bosted 2009 with the resonance R table, without it, or the 'dr' version", "SFchoice",
-        true, {UnpolarizedModel::CB09, UnpolarizedModel::CB09_NoRTable, UnpolarizedModel::CB09_DR},
+        "F1, F2: Christy-Bosted 2009 with the resonance R table, without it, or the 'dr' version;\n"
+        "model_set 2021 also: CB07 (Christy-Bosted 2007), CK14 (Christy-Kalantarians 2014, p/n/d),\n"
+        "Christy21 (Christy et al. 2021, p/n/d)", "SFchoice",
+        true, {UnpolarizedModel::CB09, UnpolarizedModel::CB09_NoRTable, UnpolarizedModel::CB09_DR,
+               UnpolarizedModel::CB07, UnpolarizedModel::CK14, UnpolarizedModel::Christy21},
         [](auto& c) -> auto& { return c.models.unpolarized; }));
+    t.push_back(opt_enum<OldResonanceFitsAboveQ2>(
+        "models", "old_fits_above_Q2_11",
+        "model_set 2021, CB07/CB09*: above Q2 = 11 GeV2 the 2007/2009 deuteron resonance fits vanish;\n"
+        "dis_only = DIS model alone there (agreed fix), unprotected = the 2021 file as received (B55)",
+        "-", false, {OldResonanceFitsAboveQ2::DisOnly, OldResonanceFitsAboveQ2::Unprotected},
+        [](auto& c) -> auto& { return c.models.old_fits_above_Q2_11; }));
     t.push_back(opt_enum<UnpolarizedVariation>(
         "models", "unpolarized_variation", "systematic variation of F1/F2: F2 + its error, or R - its error",
         "SFchoice", false,
@@ -351,9 +366,11 @@ const std::vector<Option>& options() {
          ResonanceAsymmetry::A2Column2, ResonanceAsymmetry::A2Column1},
         [](auto& c) -> auto& { return c.models.resonance_asymmetry; }));
     {
-      Option o = opt_string("models", "dis_A1", "DIS A1 fit (sek_me: Teama/Guler/Kuhn)", "IA1", true,
-                            [](auto& c) -> auto& { return c.models.dis_A1; });
-      o.allowed = "sek_me";
+      Option o = opt_string("models", "dis_A1",
+                            "DIS A1 fit (sek_me: Teama/Guler/Kuhn 2007; sek_2021: 2021 proton fit,\n"
+                            "model_set 2021 only, neutron A1 = 0)",
+                            "IA1", true, [](auto& c) -> auto& { return c.models.dis_A1; });
+      o.allowed = "sek_me | sek_2021";
       t.push_back(o);
     }
     t.push_back(opt_enum<DisA1Variation>("models", "dis_A1_variation", "one-sigma variation of the DIS A1 fit",

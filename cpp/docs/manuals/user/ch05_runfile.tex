@@ -179,15 +179,21 @@ kinematics table.
 \toprule
 \textsf{\bfseries Key} & \textsf{\bfseries Default} & \textsf{\bfseries Meaning} & \textsf{\bfseries Fortran}\\
 \midrule
+\key{model\_set} & \code{"2012"} & structure-function model set: \code{2012} (the 2012
+  RCSLACPOL code) or \code{2021} (S.~Kuhn's 2021 code, validation pending; see below) & ---\\
 \key{unpolarized} & \code{"CB09"} & $F_1,F_2$: \code{CB09} (Christy--Bosted 2009 + resonance
-  $R$ table), \code{CB09\_noRtable}, \code{CB09\_dr} & SFchoice\\
+  $R$ table), \code{CB09\_noRtable}, \code{CB09\_dr}; set 2021 also \code{CB07},
+  \code{CK14}, \code{Christy21} & SFchoice\\
+\key{old\_fits\_above\_Q2\_11} & \code{"dis\_only"} & set 2021, \code{CB07}/\code{CB09*}
+  above $Q^2=11$\,GeV$^2$: \code{dis\_only} or \code{unprotected} (defect B55) & ---\\
 \key{unpolarized\_variation} & \code{"nominal"} & \code{F2\_error}: $F_2$ + its error;
   \code{R\_error}: $R$ $-$ its error & SFchoice\\
 \key{suppress\_resonances} & \code{false} & remove the resonances from $F_1,F_2$ & NORES\\
 \key{resonance\_asymmetry} & \code{"nominal"} & which model column of the resonance
   $A_1,A_2$ tables: \code{nominal} (column 3), \code{A1\_column2}, \code{A1\_column1},
   \code{A2\_column2}, \code{A2\_column1} & AsymChoice\\
-\key{dis\_A1} & \code{"sek\_me"} & DIS $A_1$ fit (only the Teama--Guler--Kuhn fit exists) & IA1\\
+\key{dis\_A1} & \code{"sek\_me"} & DIS $A_1$ fit: \code{sek\_me} (Teama--Guler--Kuhn 2007);
+  set 2021 also \code{sek\_2021} (proton only) & IA1\\
 \key{dis\_A1\_variation} & \code{"nominal"} & \code{plus\_1sigma}, \code{minus\_1sigma} & IA1\\
 \key{g2} & \code{"wandzura\_wilczek"} & $g_2$ in DIS: \code{wandzura\_wilczek},
   \code{ww\_plus\_twist3}, \code{ww\_plus\_twist3\_q2}, \code{zero}, \code{A2\_zero},
@@ -218,6 +224,28 @@ The models are described in the \emph{Physics manual}; in short:
 \end{itemize}
 The variations exist to estimate the model dependence of the correction
 (chapter~\ref{ch:syst}).
+
+\paragraph{The 2021 model set.} \key{model\_set = "2021"} (or \code{--model-set=2021})
+uses the structure-function code that S.~Kuhn updated after 2012 (\code{newSFs.f} of
+1/19/2026, received in December 2026; some of its files are still to come, and its numerical
+validation and physics checks are pending, so the default stays \code{2012}). Differences:
+\begin{itemize}
+\item \key{unpolarized}: additionally \code{CB07} (Christy--Bosted 2007, SFchoice 10, no
+  variations), \code{CK14} (Christy--Kalantarians 2014, SFchoice 20--22) and
+  \code{Christy21} (Christy et al.\ 2021, SFchoice 23--25). \code{CK14} and \code{Christy21}
+  exist for proton and neutron only: deuteron targets use the smeared nucleons, $^3$He is
+  refused. The resonance region is blended into DIS over $8<Q^2<12$, $6<W^2<10$\,GeV$^2$
+  ($16$--$32$ for \code{Christy21}).
+\item \key{old\_fits\_above\_Q2\_11}: the 2007/2009 fits give zero deuteron resonance
+  structure functions above $Q^2=11$\,GeV$^2$ (defect B55); \code{dis\_only} (default, agreed
+  with S.~Kuhn) uses the DIS model alone there, \code{unprotected} reproduces the code as
+  received.
+\item \key{dis\_A1 = "sek\_2021"}: the 2021 proton fit of $A_1$ (nine parameters, IA1 7--9).
+  No neutron counterpart exists: the neutron DIS $A_1$ is then zero.
+\item the deuteron uses the convolution of the free nucleons, as in 2012 (defect B56), and
+  defect B02 is corrected in the 2021 code.
+\end{itemize}
+Old control files with SFchoice 10 or 20--25, or IA1 7--9, select the 2021 set automatically.
 
 \section{\texttt{[systematics]}, \texttt{[numerics]}, \texttt{[fixes]}}
 \begin{center}\small
@@ -272,6 +300,7 @@ The points are given by a file, by an inline list, or by a grid (chapter~\ref{ch
 \code{rcslacpol\_cpp CONTROL.file [high]} & run an old Fortran control file (chapter~\ref{ch:legacy})\\
 \code{--set section.key=value} & override one setting (repeatable; TOML files only)\\
 \code{--fix=ID} & enable the correction of defect \code{ID} (\code{all} = every one)\\
+\code{--model-set=2012|2021} & structure-function model set (same as \key{models.model\_set})\\
 \code{--force} & replace existing output files\\
 \code{--template [FILE]} & write the commented template\\
 \code{--convert CONTROL.file [FILE]} & translate an old control file into a run file\\

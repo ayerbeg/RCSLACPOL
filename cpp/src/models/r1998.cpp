@@ -4,7 +4,9 @@
  * C++ translation, version 0.2 (December 2026)
  *
  * Translated from: r1998.f, rdcorr.f (Fortran RCSLACPOL, 2012 version)
- *                  (fit of the E143 Collaboration, Phys. Lett. B 452 (1999) 194)
+ *                  (fit of the E143 Collaboration, Phys. Lett. B 452 (1999) 194);
+ *                  R1990, DR1990 from newSFs.f (2021 version, S. E. Kuhn; fit of
+ *                  L. W. Whitlow, SLAC-Report-357, 1990)
  * Translated by:   Carlos Ayerbe Gayoso <gayoso@jlab.org>
  *                  with Claude (Anthropic)
  */
@@ -12,6 +14,7 @@
 // double-precision values here (the Translation guide, numerical conventions).
 #include "rcslacpol/models/r1998.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "rcslacpol/core/fortran_compat.hpp"
@@ -71,6 +74,44 @@ double rdcorr(double w2, double /*q2*/) {
          a[7] * std::exp(-0.5 * ipow<2>((x - a[8]) / a[9])) +
          a[10] * std::exp(-0.5 * ipow<2>((x - a[11]) / a[12])) +
          a[13] / (1. + std::exp(a[14] * (x + a[15])));
+}
+
+// ---------------------------------------------------------------------------------
+// R1990, DR1990 (newSFs.f 2021, lines 2401-2535).  The DATA and the literals are REAL*4
+// in the Fortran; decimal values in double here.
+// ---------------------------------------------------------------------------------
+R1998Result r1990(double x, double q2) {
+  using fc::ipow;
+  const double a[4] = {0., .06723, .46714, 1.89794};  // [A]
+  const double b[4] = {0., .06347, .57468, -.35342};  // [B]
+  const double c[4] = {0., .05992, .50885, 2.10807};  // [C]
+  const double fac = 1 + 12. * (q2 / (1. + q2)) * (ipow<2>(.125) / (ipow<2>(x) + ipow<2>(.125)));
+  const double rlog = fac / std::log(q2 / .04);
+  const double q2thr = 5. * ipow<5>(1. - x);
+  const double r_a = a[1] * rlog + a[2] / std::sqrt(std::sqrt(ipow<4>(q2) + ipow<4>(a[3])));
+  const double r_b = b[1] * rlog + b[2] / q2 + b[3] / (ipow<2>(q2) + ipow<2>(.3));
+  const double r_c = c[1] * rlog + c[2] / std::sqrt(ipow<2>(q2 - q2thr) + ipow<2>(c[3]));
+  R1998Result res;
+  res.R = (r_a + r_b + r_c) / 3.;
+  const double R = res.R;
+  const double d1 = dr1990(x, q2);
+  const double d2 = std::sqrt((ipow<2>(r_a - R) + ipow<2>(r_b - R) + ipow<2>(r_c - R)) / 2.);
+  double d3 = .023 * (1. + .5 * R);
+  if (q2 < 1 || x < .1) d3 = 1.5 * d3;
+  res.dR = std::sqrt(ipow<2>(d1) + ipow<2>(d2) + ipow<2>(d3));
+  res.in_fit_range = !(q2 < .3);
+  return res;
+}
+
+double dr1990(double x, double q2) {
+  using fc::ipow;
+  const double qmax = 64.;
+  const double q = std::min(q2, qmax);
+  const double s = .006 + .03 * ipow<2>(x);
+  const double a = std::max(.05, 8.33 * x - .66);
+  const double xlow = .020 + std::fabs(s * std::log(q / a));
+  const double xhigh = .1 * ipow<20>(std::max(.1, x)) / (ipow<20>(.86) + ipow<20>(std::max(.1, x)));
+  return std::sqrt(ipow<2>(xlow) + ipow<2>(xhigh));
 }
 
 }  // namespace rcslacpol::models
