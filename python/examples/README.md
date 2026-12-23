@@ -44,10 +44,9 @@ explains every column.
 
 * **Example 1** writes `rc_plots.pdf` only if matplotlib is installed; otherwise remove
   `"pdf"` from `output_formats`.
-* **Example 2** prints a warning about the neutron DIS A1 fit: the archived neutron fit is
-  incomplete (`../rcslacpol/data/README.md`); it does not enter proton results.
-* **Example 3** stays below W = 1.85 GeV on purpose: with the archived tables, higher-W
-  deuteron points need the neutron DIS A1 fit and stop with an error.
+* **Example 3** stays below W = 1.85 GeV: it was written when the archived neutron DIS A1
+  fit was incomplete (defect B21) and higher-W deuteron points stopped. With the complete
+  fit now in the data folder they run as well.
 * **Example 5** uses the line-oriented control file of the original Fortran program:
 
       python -m rcslacpol eg1b_nh3.ctl                 # writes test.out, test.top
@@ -56,7 +55,8 @@ explains every column.
   Each line of the control file is read by position, so lines must not be added or
   removed. The comments after `AsymChoice` and `SFchoice` are those of the original file
   and describe older model choices; in this version only the values 11-15 (AsymChoice)
-  and 11-19 (SFchoice) are meaningful (User manual, "Legacy input").
+  and 11-19 (SFchoice; also 10 and 20-25, which select the 2021 model set) are meaningful
+  (User manual, "Legacy input").
 * **Example 6**: `python run_systematics.py` (all cores; `--jobs N` to use fewer). Most of
   the time is spent in the variation with the exact internal RC.
 * **Example 7**: `python custom_A1_model.py e143_nh3.toml --set run.output_dir=myA1_out`;

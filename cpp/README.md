@@ -74,11 +74,13 @@ original program, and `run_info.toml`, a complete re-runnable record of the run.
 | `docs/manuals/` | User manual, Physics manual, Developer manual, Translation guide (LaTeX) |
 | `third_party/` | toml++ 3.4 (header-only, MIT licence) |
 
-## Known limitation
+## Model sets
 
-The archived neutron DIS A1 fit has 6 instead of 7 parameters. Proton calculations are
-not affected; deuteron, ³He and neutron calculations in or near the DIS region need a
-valid fit (`data/README.md`).
+The default is the 2012 structure-function model set. S. Kuhn's 2021 set (newer F1/F2
+fits, 2021 proton A1 fit) can be selected with `models.model_set = "2021"` or
+`--model-set=2021`; its validation is still in progress (User manual, `[models]`).
+The neutron DIS A1 fit in `data/` is the complete fit supplied by S. Kuhn in 2026 (the
+archived one was incomplete, defect B21; `data/README.md`).
 
 ## Documentation
 

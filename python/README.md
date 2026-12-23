@@ -115,11 +115,13 @@ the regression run files of the C++ translation and compares every number of
 Fortran routines through `tests/oracle/` (build it with `tests/oracle/build_oracle.sh`;
 needs gfortran and the Fortran package `../fortran`).
 
-## Known limitation
+## Model sets
 
-The archived neutron DIS A1 fit has 6 instead of 7 parameters. Proton calculations are
-not affected; deuteron, ³He and neutron calculations in or near the DIS region need a
-valid fit (`rcslacpol/data/README.md`).
+The default is the 2012 structure-function model set. S. Kuhn's 2021 set (newer F1/F2
+fits, 2021 proton A1 fit) can be selected with `models.model_set = "2021"` or
+`--model-set=2021`; its validation is still in progress (User manual, `[models]`).
+The neutron DIS A1 fit in `rcslacpol/data/` is the complete fit supplied by S. Kuhn in 2026 (the
+archived one was incomplete, defect B21; `rcslacpol/data/README.md`).
 
 ## Documentation
 
