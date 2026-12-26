@@ -27,7 +27,7 @@ elastic, q.e. & \multicolumn{2}{l}{nucleon, deuteron, $^3$He form factors; Pauli
 \end{tabularx}
 \end{center}
 Appendix~\ref{app:models} lists where each model lives in the run file, the Fortran and
-this code.
+this code; appendix~\ref{app:abbrev} explains the names and abbreviations.
 
 % =====================================================================================
 \section{The resonance--DIS transition}
@@ -166,7 +166,7 @@ $W=1.1$~GeV, $Q^2=8$~GeV$^2$; figure~\ref{fig:R}b) and for $^3$He (median 0.02).
 \subsection{Deep-inelastic region}
 
 \begin{modelcard}{ALLM07 \quad $F_2$ of the proton}
-What & The ALLM parametrization~\cite{ALLM91} of $\sigma_\mathrm{tot}(\gamma^*p)$ as a
+What & The ALLM (Abramowicz--Levin--Levy--Maor) parametrization~\cite{ALLM91} of $\sigma_\mathrm{tot}(\gamma^*p)$ as a
 Pomeron plus a Reggeon term, refitted in 2007 by Gabbert and De Nardo~\cite{ALLM07}
 (23 parameters with their covariance matrix).\\
 Data & World data on $\sigma_{L+T}$ and $F_2$, with the cross sections reconstructed to
@@ -266,7 +266,7 @@ variations and the DIS $A_1$ fit dominate the uncertainty of $A_\mathrm{rc}$ in 
 systematic studies of the \emph{User manual}.\\
 \end{modelcard}
 
-\begin{modelcard}{sek\_me (Teama--Guler--Kuhn) \quad DIS $A_1^p$, $A_1^n$; default (IA1 4--6)}
+\begin{modelcard}{sek\_me (Teama--Guler--Kuhn, ``Millenium Edition'') \quad DIS $A_1^p$, $A_1^n$; default (IA1 4--6)}
 What & \parbox[t]{\linewidth}{\vspace{-\baselineskip}%
 \begin{gather*}
 A_1(\xi,Q^2) = \xi^{\,p_1+p_2\arctan(p_3^2Q^2)}\Bigl[1+\bigl(p_4+p_5\arctan(p_6^2Q^2)\bigr)\sin\bigl(\pi\xi^{p_7}\bigr)\Bigr],\\
@@ -321,7 +321,7 @@ its $1\sigma$ band.}
 \toprule
 setting & IPOL & model\\
 \midrule
-\code{wandzura\_wilczek} & 1 & $g_2=g_2^{WW}$ (nominal)\\
+\code{wandzura\_wilczek} & 1 & $g_2=g_2^{WW}$, Wandzura--Wilczek (nominal)\\
 \code{ww\_plus\_twist3} & 2 & $g_2=g_2^{WW}+\bar g_2$ (twist-3 fit to E155x)\\
 \code{ww\_plus\_twist3\_q2} & 3 & same, $\bar g_2$ scaled by $\sqrt{3/Q^2}$\\
 \code{zero} & 4 & $g_2=0$, $g_1=A_1F_1$\\

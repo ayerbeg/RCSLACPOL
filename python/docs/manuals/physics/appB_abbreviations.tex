@@ -1,0 +1,106 @@
+\chapter{Names and abbreviations}
+\label{app:abbrev}
+
+\section*{Models}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+name & meaning & see\\
+\midrule
+ALLM & Abramowicz--Levin--Levy--Maor parametrization of $\sigma_\mathrm{tot}(\gamma^*p)$
+  (Pomeron + Reggeon)~\cite{ALLM91}; ALLM91 the original, ALLM97 its 1997 refit (used inside
+  CK14), ALLM07 the 2007 refit by Gabbert and De Nardo~\cite{ALLM07} & \S\,\ref{sec:unpol}\\
+CB07, CB09 & Christy--Bosted fits of 2007 and 2009 (Fortran \fort{F1F207}, \fort{F1F209});
+  proton~\cite{ChristyBosted:2010}, deuteron and neutron~\cite{BostedChristy:2008} & \S\,\ref{sec:unpol}\\
+CB09\_dr & CB09 with E.~Christy's December 2011 update of $F_2^d$ and $R_d$ (file
+  \fort{f1f209\_dr.f}); the suffix is not explained in the code & \S\,\ref{sec:unpol}\\
+CB09\_noRtable & CB09 with its own $R$ instead of the ad-hoc $R$ table & \S\,\ref{sec:unpol}\\
+CK14 & Christy--Kalantarians fit of 2014 (no publication cited in the code) & \S\,\ref{sec:unpol}\\
+Christy21 & Christy, Kalantarians, Either, Melnitchouk fit of 2021 (Fortran \fort{F1F221}) & \S\,\ref{sec:unpol}\\
+R1990, R1998 & world fits of $R=\sigma_L/\sigma_T$ in DIS: Whitlow et al.~\cite{Whitlow:1990},
+  E143~\cite{E143R1998} & \S\,\ref{sec:unpol}\\
+$\sigma_n/\sigma_p$ & ratio of the neutron to the proton DIS cross section (parametrization in
+  the code) & \S\,\ref{sec:unpol}\\
+sek\_me & DIS $A_1$ fit of D.~Teama, N.~Guler and S.~E.~Kuhn (``SEK'');
+  ``me'' = ``Millenium Edition'' (comment in \fort{sek\_me.f}) & \S\,\ref{sec:pol}\\
+sek\_2021 & proton DIS $A_1$ fit of 2021 (``New 2021 version from Pushpa'') & \S\,\ref{sec:pol}\\
+WW & Wandzura--Wilczek relation $g_2^{WW}$~\cite{WandzuraWilczek:1977} & \S\,\ref{sec:g2}\\
+Kahn--Melnitchouk & deuteron smearing functions of Kahn, Melnitchouk and
+  Kulagin~\cite{KahnMelnitchouk:2009} & \S\,\ref{sec:nuclear}\\
+model 21, 22 & the ``true'' (Arrington-type) and the ``fudged'' (tuned to cross sections) nucleon
+  form factors of the code & \S\,\ref{sec:elastic}\\
+POLRAD & radiative-correction code of Akushevich et al.~\cite{POLRAD:1997} & ch.~\ref{ch:internal}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Switches of the Fortran control file}
+Run-file keys and their legacy equivalents; the \emph{User manual} lists all of them.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\toprule
+Fortran & run file & selects\\
+\midrule
+SFchoice & \key{models.unpolarized}, \key{unpolarized\_variation} & unpolarized fit and its variation (10--25)\\
+AsymChoice & \key{models.resonance\_asymmetry} & column of the resonance asymmetry tables (11--15)\\
+IA1 & \key{models.dis\_A1}, \key{dis\_A1\_variation} & DIS $A_1$ fit and $\pm1\sigma$ (4--9)\\
+IPOL & \key{models.g2} & $g_2$ model in DIS (1--7)\\
+IPAULI & \key{models.quasielastic\_suppression} & Pauli suppression of the quasi-elastic peak\\
+IFFMOD & --- & nucleon form-factor model (overwritten in the code, \bugref{B04})\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Identifiers such as \bugref{B30} are defects of the original code, described in the
+\emph{Translation guide}.
+
+\section*{Experiments, laboratories, instruments}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+name & meaning\\
+\midrule
+SLAC & Stanford Linear Accelerator Center; its End Station A hosted the polarized DIS
+  experiments below\\
+E80, E130 & the first SLAC polarized-proton DIS experiments (polarized butanol target); the
+  code keeps fixed radiator values for them\\
+E142, E154 & SLAC, polarized $^3$He gas target (neutron spin structure)\\
+E143 & SLAC, polarized NH$_3$ and ND$_3$; its final paper~\cite{E143:1998} describes the
+  radiative correction implemented here\\
+E155, E155x & SLAC, polarized NH$_3$ and $^6$LiD; E155x with transverse polarization ($g_2$)\\
+JLab, CEBAF & Thomas Jefferson National Accelerator Facility; its Continuous Electron Beam
+  Accelerator Facility\\
+CLAS & CEBAF Large Acceptance Spectrometer (JLab Hall B)\\
+EG1a, EG1b & CLAS experiments with polarized NH$_3$ and ND$_3$ targets\\
+E06-009 & JLab Hall C experiment: L/T-separated deuteron cross sections in the resonance region\\
+BONuS & ``Barely Off-shell Nucleon Structure'' (CLAS): DIS on deuterium with detection of the
+  slow spectator proton, giving nearly free-neutron data\\
+EMC, NMC, SMC & European, New and Spin Muon Collaborations (CERN muon beam); ``EMC effect'':
+  the modification of nucleon structure functions in nuclei found by EMC\\
+HERMES & DESY experiment with polarized internal gas targets in the HERA lepton ring\\
+ELSA & Electron Stretcher Accelerator, Bonn (photoproduction data at $Q^2=0$)\\
+TASSO & DESY PETRA $e^+e^-$ experiment; ``TASSO note 192'' is cited for the hadronic vacuum
+  polarization\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{General}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+DIS & deep-inelastic scattering ($W\gtrsim2$~GeV, $Q^2\gtrsim1$~GeV$^2$)\\
+RC & radiative correction; internal (in the field of the scattering nucleus) and external
+  (in the rest of the material)\\
+q.e. & quasi-elastic (scattering on a nucleon bound in a nucleus)\\
+L/T & longitudinal/transverse (separation of $\sigma_L$ and $\sigma_T$)\\
+IR & infrared (divergence of soft-photon emission)\\
+QED & quantum electrodynamics\\
+NMR & nuclear magnetic resonance (target polarimetry)\\
+MINUIT & CERN function-minimization package, used for the fits and their error matrices\\
+RMP & \emph{Reviews of Modern Physics}\\
+$f_\mathrm{rc}$, $A_\mathrm{rc}$ & radiative dilution and radiative correction to the asymmetry
+  (section~\ref{sec:anatomy})\\
+$t_b$, $t_a$ & radiation lengths before and after the vertex (chapter~\ref{ch:radiators})\\
+\bottomrule
+\end{tabularx}
+\end{center}
