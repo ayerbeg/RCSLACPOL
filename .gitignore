@@ -31,6 +31,9 @@ python/examples/test.top
 python/examples/run_info.toml
 */docs/manuals/physics/figures/*_out/
 */docs/manuals/physics/figures/*.log
+*/docs/manuals/physics/figures/model_tables/
+*/docs/manuals/physics/figures/model_tables.exe
+*/docs/manuals/physics/figures/__pycache__/
 
 # ---- not part of the distribution: originals, papers, working areas, project log ----
 /farm_copy/

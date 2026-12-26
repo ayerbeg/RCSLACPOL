@@ -1,7 +1,7 @@
 /*
  * make_figures.C
  * RCSLACPOL -- radiative corrections for polarized inclusive electron scattering
- * C++ translation, version 0.2 (December 2026)
+ * C++ translation, version 0.3 (December 2026)
  *
  * New code of the C++ translation (no Fortran counterpart).
  * Written by:      Carlos Ayerbe Gayoso <gayoso@jlab.org>
@@ -9,18 +9,23 @@
  */
 // make_figures.C -- figures of the Physics manual computed with rcslacpol_cpp.
 //
-// Reads the result tables of the two runs of this directory and writes
-//   fig_anatomy_res.pdf  (res_eg1b.toml: resonance region, versus W)
-//   fig_anatomy_dis.pdf  (dis_e155.toml: DIS region, versus x)
+// Reads the result tables of the four runs of this directory and writes
+//   fig_anatomy_res.pdf      (res_eg1b.toml: resonance region, versus W)
+//   fig_anatomy_dis.pdf      (dis_e155.toml: DIS region, versus x)
+//   fig_anatomy_nuclear.pdf  (res_eg1b_nd3.toml, dis_e142_he3.toml: deuteron and 3He)
+// The model figures are made by make_model_figures.C.
 //
-// Usage (from this directory, after the two runs):
+// Usage (from this directory, after the runs):
 //   rcslacpol_cpp res_eg1b.toml --force
 //   rcslacpol_cpp dis_e155.toml --force
+//   rcslacpol_cpp res_eg1b_nd3.toml --force    (about 15 min)
+//   rcslacpol_cpp dis_e142_he3.toml --force    (about 5 min)
 //   root -l -b -q make_figures.C
 //
 // Column numbers are those of the header of results.txt (1-based).
 
 #include <TCanvas.h>
+#include <TH1.h>
 #include <TGraph.h>
 #include <TAxis.h>
 #include <TLegend.h>
@@ -104,6 +109,16 @@ void label(const char* text) {
   t.SetNDC();
   t.SetTextSize(0.07);
   t.DrawLatex(0.16, 0.86, text);
+}
+
+// Axis settings of the four-panel nuclear figure: room for the y title, plain x labels.
+void tidy(TPad* pad) {
+  auto* h = static_cast<TH1*>(pad->GetListOfPrimitives()->FindObject("hframe"));
+  if (!h) return;
+  h->GetYaxis()->SetTitleOffset(1.25);
+  h->GetXaxis()->SetMoreLogLabels(pad->GetLogx());
+  h->GetXaxis()->SetNoExponent(true);
+  pad->Modified();
 }
 
 }  // namespace
@@ -231,5 +246,91 @@ void make_figures() {
     l3->Draw();
     label("(c)");
     c->Print("fig_anatomy_dis.pdf");
+  }
+
+  // ---------------------------------------------------------------- nuclear targets
+  {
+    const auto p = read_table("res_eg1b_out/results.txt");
+    const auto d = read_table("res_eg1b_nd3_out/results.txt");
+    const auto h = read_table("dis_e142_he3_out/results.txt");
+    auto* c = new TCanvas("nuc", "nuc", 1000, 860);
+    TPad* q[4];
+    for (int i = 0; i < 4; ++i) {
+      c->cd();
+      const double x0 = 0.5 * (i % 2), y1 = i < 2 ? 1.0 : 0.5;
+      q[i] = new TPad(Form("q%d", i), "", x0, y1 - 0.5, x0 + 0.5, y1);
+      q[i]->SetLeftMargin(0.20);
+      q[i]->SetRightMargin(0.03);
+      q[i]->SetTopMargin(0.04);
+      q[i]->SetBottomMargin(0.17);
+      q[i]->Draw();
+    }
+    // (a) ND3: Born (16), fully radiated (29), deuteron elastic tail (20), log scale
+    frame(q[0], 1.08, 2.0, 0.1, 3e4, "W (GeV)", "#sigma^{u} (nb/sr/GeV)");
+    tidy(q[0]);
+    q[0]->SetLogy();
+    auto* l = legend(0.42, 0.22, 0.97, 0.45);
+    auto* g0 = graph(d, 9, 16, kBlack, 1);
+    auto* gr = graph(d, 9, 29, copper, 1, 3);
+    auto* ge = graph(d, 9, 20, green, 3);
+    for (auto* g : {g0, gr, ge}) g->Draw("L");
+    l->AddEntry(g0, "Born #sigma_{0}", "l");
+    l->AddEntry(gr, "fully radiated #sigma_{R}", "l");
+    l->AddEntry(ge, "deuteron elastic tail", "l");
+    l->Draw();
+    TLatex().DrawLatexNDC(0.25, 0.87, "(a) ND_{3}");
+    // (b) f_rc (37) and 5 A_rc (38), NH3 and ND3
+    frame(q[1], 1.08, 2.0, -0.9, 1.35, "W (GeV)", "f_{rc},  5 #times A_{rc}");
+    tidy(q[1]);
+    TLine zero(1.08, 0, 2.0, 0);
+    zero.SetLineColor(grey);
+    zero.SetLineStyle(3);
+    zero.Draw();
+    auto* l2 = legend(0.52, 0.19, 0.97, 0.43);
+    auto* fp = graph(p, 9, 37, teal, 1);
+    auto* fd = graph(d, 9, 37, copper, 1);
+    auto* ap = graph(p, 9, 38, teal, 2, 2, 5.0);
+    auto* ad = graph(d, 9, 38, copper, 2, 2, 5.0);
+    for (auto* g : {fp, fd, ap, ad}) g->Draw("L");
+    l2->AddEntry(fp, "f_{rc} NH_{3}", "l");
+    l2->AddEntry(fd, "f_{rc} ND_{3}", "l");
+    l2->AddEntry(ap, "5 A_{rc} NH_{3}", "l");
+    l2->AddEntry(ad, "5 A_{rc} ND_{3}", "l");
+    l2->Draw();
+    TLatex().DrawLatexNDC(0.25, 0.87, "(b)");
+    // (c) 3He: Born (16), fully radiated (29), elastic (20) and quasi-elastic (22) tails
+    frame(q[2], 0.014, 0.45, 1e-3, 3e5, "x", "#sigma^{u} (nb/sr/GeV)", true);
+    tidy(q[2]);
+    q[2]->SetLogy();
+    auto* l3 = legend(0.22, 0.22, 0.75, 0.50);
+    auto* h0 = graph(h, 7, 16, kBlack, 1);
+    auto* hr = graph(h, 7, 29, copper, 1, 3);
+    auto* he = graph(h, 7, 20, green, 3);
+    auto* hq = graph(h, 7, 22, teal, 4);
+    for (auto* g : {h0, hr, he, hq}) g->Draw("L");
+    l3->AddEntry(h0, "Born #sigma_{0}", "l");
+    l3->AddEntry(hr, "fully radiated #sigma_{R}", "l");
+    l3->AddEntry(he, "^{3}He elastic tail", "l");
+    l3->AddEntry(hq, "quasi-elastic tail", "l");
+    l3->Draw();
+    TLatex().DrawLatexNDC(0.25, 0.87, "(c) ^{3}He");
+    // (d) f_rc (37), 100 A_rc (38), 100 A_0 (18)
+    frame(q[3], 0.014, 0.45, -1.6, 1.35, "x", "f_{rc},  100 #times A", true);
+    tidy(q[3]);
+    TLine zero2(0.014, 0, 0.45, 0);
+    zero2.SetLineColor(grey);
+    zero2.SetLineStyle(3);
+    zero2.Draw();
+    auto* l4 = legend(0.50, 0.22, 0.97, 0.45);
+    auto* hf = graph(h, 7, 37, teal, 1);
+    auto* ha = graph(h, 7, 38, copper, 1, 3, 100.0);
+    auto* hb = graph(h, 7, 18, kBlack, 2, 2, 100.0);
+    for (auto* g : {hf, ha, hb}) g->Draw("L");
+    l4->AddEntry(hf, "f_{rc}", "l");
+    l4->AddEntry(ha, "100 #times A_{rc}", "l");
+    l4->AddEntry(hb, "100 #times A_{0}", "l");
+    l4->Draw();
+    TLatex().DrawLatexNDC(0.25, 0.87, "(d)");
+    c->Print("fig_anatomy_nuclear.pdf");
   }
 }

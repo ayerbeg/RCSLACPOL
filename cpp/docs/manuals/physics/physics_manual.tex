@@ -1,7 +1,13 @@
 \documentclass[11pt,a4paper,twoside,openany]{book}
 \usepackage{rcslacpol-doc}
 \usetikzlibrary{decorations.pathmorphing,decorations.markings}
+% A "model card" (chapter Structure-function models): name, then label/text rows.
+\newenvironment{modelcard}[1]{%
+  \par\smallskip\noindent\tabularx{\linewidth}{@{}>{\raggedright\bfseries\small\leavevmode\color{rcaccent}}p{2.3cm}>{\small\leavevmode}X@{}}
+  \toprule \multicolumn{2}{@{}l}{\large\sffamily\bfseries\color{rcaccent}#1}\\ \midrule}%
+  {\bottomrule\endtabularx\par\smallskip}
 \renewcommand{\rcbooktitle}{RCSLACPOL \textperiodcentered{} Physics manual}
+\renewcommand{\rcdocversion}{version 0.3, December 2026}
 \hypersetup{pdftitle={RCSLACPOL C++ - Physics manual}}
 
 \begin{document}
@@ -10,9 +16,11 @@
 This manual describes the physics that \RCcpp computes: the kinematics and observables of
 polarized inclusive scattering, the internal radiative correction of Kukhto and Shumeiko,
 the external correction of Mo and Tsai, the description of the target material, and the
-structure-function and form-factor models of the 2012 configuration. Every formula given
-here was read off the code; where the code follows a paper, the paper is cited, and where
-it departs from it or contains a known defect, this is said.}
+structure-function and form-factor models (2021 and 2012 sets), with the data behind each
+model, its range of validity and its use, and the size of the correction for proton,
+deuteron and $^3$He targets. Every formula given here was read off the code; where the code
+follows a paper, the paper is cited, and where it departs from it or contains a known
+defect, this is said.}
 \tableofcontents
 \mainmatter
 \input{ch01_overview}
@@ -22,6 +30,8 @@ it departs from it or contains a known defect, this is said.}
 \input{ch05_radiators}
 \input{ch06_models}
 \input{ch07_corrections}
+\appendix
+\input{appA_models_in_code}
 \backmatter
 \bibliographystyle{unsrt}
 \bibliography{references}

@@ -1,0 +1,24 @@
+# Physics manual, figure fig:anatomy-nuclear (c, d): the correction for a 3He target in DIS.
+# E142 radiators, E = 22.66 GeV, theta = 4.5 deg, 2021 model set, nominal models and methods.
+# Run from this directory:  rcslacpol_cpp dis_e142_he3.toml   (about 5 min)
+[run]
+title          = "Physics manual: E142 3He, E = 22.66 GeV, theta = 4.5 deg"
+output_dir     = "dis_e142_he3_out"
+output_formats = ["table"]
+
+[target]
+material     = "3He"
+polarization = "longitudinal"
+fermi_momentum_GeV = 0.170
+[geometry]
+model           = "E142"
+vertex_sampling = "center"
+
+[radiative_correction]
+internal = "peaking"
+external = "peaking"
+
+[kinematics.grid]
+beam_energy_GeV = [22.66]
+theta_deg = [4.5]
+Eprime_GeV = {from = 4.0, to = 19.0, step = 3.0}

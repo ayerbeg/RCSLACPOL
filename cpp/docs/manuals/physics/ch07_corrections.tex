@@ -87,6 +87,43 @@ The two examples show the general pattern. The correction is large where the cro
 at the measured point is small compared with that at the kinematics reached by radiation:
 at high $y$ (low $x$ in a DIS experiment at fixed angle) and just above thresholds.
 
+\subsection{Nuclear targets}
+Figure~\ref{fig:anatomy-nuclear} shows the same quantities for a deuteron target (ND$_3$, the
+kinematics of figure~\ref{fig:anatomy-res}, $k_F=0.050$~GeV) and for $^3$He in DIS (E142
+radiators, $E=22.66$~GeV, $\theta=4.5^\circ$, $k_F=0.170$~GeV; files
+\file{res\_eg1b\_nd3.toml}, \file{dis\_e142\_he3.toml}).
+\begin{itemize}
+\item \textbf{Deuteron.} The coherent elastic tail is negligible near threshold (0.20 against
+  a Born cross section of 255 at $W=1.10$~GeV, where the proton elastic tail of NH$_3$ is
+  82 against 32) and grows only at high $y$ (49 of 568 at $W=1.98$~GeV, $f_\mathrm{rc}=0.91$).
+  The smearing makes the Born cross section near threshold larger and smoother than for the
+  proton, and $\delta_u$ at the $\Delta$ peak is $-0.20$. The values $f_\mathrm{rc}\approx0.99$
+  near threshold must \emph{not} be read as ``no tail contamination'': the quasi-elastic
+  peak is part of the deuteron structure functions, which are radiated only for
+  $M_X^2>1.1$~GeV$^2$, so most of the quasi-elastic radiative tail is never computed
+  (\bugref{B30}). For a deuteron measurement near threshold or at high $y$ this tail has to
+  be estimated separately.
+\item \textbf{$^3$He.} Both tails are computed. At the lowest $x$ of the scan ($x=0.016$,
+  $y=0.82$) the elastic and quasi-elastic tails are 122 and 171 of a fully radiated cross
+  section of 880 (Born 393): $\delta_u=1.24$, $f_\mathrm{rc}=0.69$. The quasi-elastic tail
+  dominates the elastic one everywhere in this scan and falls more slowly with $x$;
+  $f_\mathrm{rc}$ exceeds 0.95 above $x=0.06$. Because the asymmetry is small (the neutron
+  carries the spin), $A_\mathrm{rc}=-0.0032$ at $x=0.016$ is a quarter of $A_0=-0.012$. The E142 geometry sets $t_b=0$
+  (chapter~\ref{ch:radiators}): only the material after the vertex radiates externally.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_anatomy_nuclear.pdf}
+\caption{Nuclear targets. (a) ND$_3$, EG1b kinematics: Born and fully radiated unpolarized
+cross sections and the coherent (deuteron) elastic tail. (b) $f_\mathrm{rc}$ and
+$5\times A_\mathrm{rc}$ for ND$_3$ and NH$_3$; the ND$_3$ values omit most of the
+quasi-elastic tail (\bugref{B30}). (c) $^3$He, E142 kinematics: cross sections with the
+elastic and quasi-elastic tails. (d) $f_\mathrm{rc}$, $100\times A_\mathrm{rc}$ and
+$100\times A_0$ for $^3$He.}
+\label{fig:anatomy-nuclear}
+\end{figure}
+
 \section{Why two prescriptions}
 Split the radiated rate into the events that come from inelastic scattering at
 $x<x_\mathrm{cut}$ (fraction $f_\mathrm{rc}$) and those from the tails (fraction
@@ -133,19 +170,20 @@ limits and measuring how much the radiative correction changed'', and combined t
 variations in quadrature per $x$ bin~\cite{E143:1998}. The switches that \RC offers for this
 are:
 \begin{center}\small
-\begin{tabularx}{\linewidth}{@{}lX@{}}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
 \toprule
-Input & Variation\\
+input & variation & mainly affects\\
 \midrule
-$F_2$ & \key{models.unpolarized\_variation = "F2\_error"}: ALLM07 error; $+3\,\%$ in the resonance region\\
-$R$ & \key{models.unpolarized\_variation = "R\_error"}; \key{models.unpolarized} (table or not, ``dr'')\\
-resonance $A_1$, $A_2$ & \key{models.resonance\_asymmetry}: the alternative table columns\\
-DIS $A_1$ & \key{models.dis\_A1\_variation}: $\pm1\sigma$ of the fit (\bugref{B21} for the neutron)\\
-$g_2$ & \key{models.g2}: WW, WW + twist 3, 0, $A_2=0$, Soffer limit\\
-quasi-elastic & \key{models.quasielastic\_suppression}, \key{target.fermi\_momentum\_GeV}\\
-radiators & \key{systematics.radiator\_scale} (0.95, 1.05), \key{systematics.external\_Z}\\
+$F_2$ & \key{models.unpolarized\_variation = "F2\_error"}: ALLM07 error; $+3\,\%$ in the resonance region & $f_\mathrm{rc}$\\
+$R$ & \key{models.unpolarized\_variation = "R\_error"}; \key{models.unpolarized} with or without the $R$ table, ``dr'' & $f_\mathrm{rc}$\\
+resonance fit & \key{models.unpolarized}: CB09, CK14, Christy21 (neutron: real differences; proton: only Christy21) & d, $^3$He, high $Q^2$\\
+resonance $A_1$, $A_2$ & \key{models.resonance\_asymmetry}: the alternative table columns & $A_\mathrm{rc}$\\
+DIS $A_1$ & \key{models.dis\_A1\_variation}: $\pm1\sigma$ of the fit; \key{models.dis\_A1}: sek\_me or sek\_2021 (proton) & $A_\mathrm{rc}$\\
+$g_2$ & \key{models.g2}: WW, WW + twist 3, 0, $A_2=0$, Soffer limit & $A_\mathrm{rc}$\\
+quasi-elastic & \key{models.quasielastic\_suppression}, \key{target.fermi\_momentum\_GeV} & $^3$He, high $y$\\
+radiators & \key{systematics.radiator\_scale} (0.95, 1.05), \key{systematics.external\_Z} & $f_\mathrm{rc}$, $\delta$\\
 method & internal/external exact vs peaking, \key{systematics.external\_soft\_cut\_GeV},
-\key{numerics.integration\_tolerance}\\
+\key{numerics.integration\_tolerance} & small\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -155,6 +193,40 @@ defects'' and its sixth worked example) shows the size of each variation for thr
 points. There the resonance-region asymmetries and the DIS $A_1$ fit dominate the
 uncertainty of $A_\mathrm{rc}$ (up to $1.8\times10^{-3}$ each), and $F_2$, $R$ and the
 radiator thickness dominate that of $f_\mathrm{rc}$.
+
+\paragraph{What the variations mean}
+The ``error'' switches of $F_2$, $R$ and $A_1$ are the uncertainties of the fits; the
+alternative fits and the $g_2$ options are model choices. The difference between two good
+fits (sek\_me and sek\_2021 for the proton $A_1$, CB09 and Christy21 for the neutron) is
+often larger than either fit's stated error (chapter~\ref{ch:models}), and is then the more
+realistic estimate of the model uncertainty.
+
+\section{Practical choices}
+\label{sec:choices}
+Recommendations for a new analysis, based on the ranges of chapter~\ref{ch:models}:
+\begin{description}
+\item[Proton (NH$_3$)] The defaults (2021 set, CB09, sek\_me, WW). Christy21 and sek\_2021
+  as variations; the second is a newer proton fit.
+\item[Deuteron (ND$_3$)] The defaults. The deuteron is built from smeared nucleons in both
+  sets; vary the neutron through the resonance fits (CB09, CK14, Christy21). Do not use
+  sek\_2021 (neutron $A_1=0$). Most of the quasi-elastic tail is missing (\bugref{B30});
+  LiD double counts it above $M_X^2=1.1$~GeV$^2$ (\bugref{B31}).
+\item[$^3$He] CB09 (the newer fits are not available for $A=3$). Set
+  \key{target.fermi\_momentum\_GeV} (0.170 is the Fortran's suggestion) so that the
+  quasi-elastic tail is Pauli-suppressed. Check the external geometry (E142: $t_b=0$, and
+  $t_a$ defined only for $\theta<8.5^\circ$, \bugref{B16}; E154: fixed values in angle windows that do not
+  match the E154 spectrometers, \bugref{B44}); use \code{fixed} radiators with your own
+  values when in doubt.
+\item[High-$Q^2$ resonance region ($Q^2\gtrsim8$~GeV$^2$)] Beyond the CB09 proton data;
+  the 2021 limits and Christy21 are better suited. Check the step at $Q^2=11$~GeV$^2$ for
+  the neutron and $^3$He (\bugref{B55}).
+\item[Very low $Q^2$ ($Q^2\lesssim0.05$~GeV$^2$)] The asymmetry tables stop at
+  0.01~GeV$^2$ and $R$ is extrapolated; sek\_me is built to reach the photon point. Expect a
+  larger model dependence.
+\item[Method] The peaking approximations are adequate for production (differences usually
+  below $10^{-3}$ in the asymmetry, \emph{User manual}); run the exact calculation on a
+  subset to confirm it for your kinematics.
+\end{description}
 
 \section{Validity}
 The calculation is first order in $\alpha$ (with optional exponentiation of soft photons),

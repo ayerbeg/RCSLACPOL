@@ -1,0 +1,33 @@
+\chapter{Where each model lives}
+\label{app:models}
+
+The same model under its names in the run file (legacy control-file names in brackets),
+in the Fortran package (\file{fortran/src/}) and in this package (\file{rcslacpol/}).
+
+\begin{center}\scriptsize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright}p{2.2cm}>{\raggedright}p{3.6cm}>{\raggedright}p{3.3cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+model & run file & Fortran & Python\\
+\midrule
+model set & \key{models.model\_set} & \fort{newSFs.f}, \fort{newSFs\_2012.f} (\texttt{make MODELS=2012}) & \file{models/sf2021.py}, \file{models/sf2012.py}\\
+CB09, CB07 & \key{unpolarized} = CB09\ldots, CB07 [SFchoice 10--19] & \fort{F1F209.f}, \fort{f1f209\_dr.f}, \fort{F1F207.f} & \file{models/christy\_bosted09.py}\\
+CK14 & \key{unpolarized = "CK14"} [20--22] & \fort{newSFs.f} (RESCSP, RESCSN) & \file{models/christy\_kalantarians14.py}\\
+Christy21 & \key{unpolarized = "Christy21"} [23--25] & \fort{f1f221redux.f} (SF21) & \file{models/christy21.py}\\
+transition, $\sigma_n/\sigma_p$ & --- & \fort{newSFs.f} (F1F2new) & \code{unpolarized\_F1F2}\\
+ALLM07 & --- & \fort{f2allm.f} & \file{models/allm07.py}\\
+R1998, R1990 & --- & \fort{r1998.f} & \file{models/r1998.py}\\
+asymmetry tables & \key{resonance\_asymmetry} [AsymChoice 11--15] & \fort{newSFs.f} (G1G2new) & \code{polarized\_g1g2}\\
+sek\_me & \key{dis\_A1 = "sek\_me"} [IA1 4--6] & \fort{sek\_me.f} & \code{dis\_A1\_fit}\\
+sek\_2021 & \key{dis\_A1 = "sek\_2021"} [IA1 7--9] & \fort{sek\_2021.f} & \code{dis\_A1\_fit\_2021}\\
+$g_2$ & \key{g2} [IPOL 1--7] & \fort{newSFs.f} (G1G2DIS) & \code{dis\_g1g2}\\
+deuteron & automatic for ND$_3$, LiD & \fort{DSFs.f}, \fort{Yoni.f} & \code{deuteron\_structure\_functions}\\
+form factors & [IFFMOD, overwritten, \bugref{B04}] & \fort{newSFs.f} (ELASnew) & \file{models/form\_factors.py}\\
+Pauli suppression & \key{quasielastic\_suppression} [IPAULI] & \fort{newSFs.f} (PAULI\_SUPPnew) & \code{pauli\_suppression}\\
+internal RC & \key{radiative\_correction.internal} & \fort{sigmarNEW.f} & \file{rc/internal\_rc.py}\\
+external RC & \key{radiative\_correction.external} & \fort{externnew.f}, \fort{extern.f}, \fort{eloss\_prob.f} & \file{rc/external\_rc.py}, \file{rc/eloss.py}\\
+radiators & \key{geometry.model} & \fort{rle155.f}, \fort{rleg1*.f}, \fort{inte143.f}, \fort{inte155.f}, \fort{integ1*.f} & \file{target/radiators.py}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Methods without a file name are methods of \code{StructureFunctions2012} (in
+\file{models/sf2012.py}), overridden where needed in \code{StructureFunctions2021}.

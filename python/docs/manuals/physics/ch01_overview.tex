@@ -7,6 +7,32 @@ measured, why the measurement must be corrected, which processes are involved, a
 \ref{ch:internal}--\ref{ch:radiators} the two parts of the correction, chapter~\ref{ch:models}
 the models, and chapter~\ref{ch:corrections} how the results are used.
 
+\begin{rcnote}[The radiative correction in one page]
+\begin{itemize}[leftmargin=1.2em]
+\item An electron radiates easily. Before or after it scatters it can emit a hard photon, so
+  the scattering actually happened at a lower invariant mass $W$ than the one computed from
+  the measured $(E,E',\theta)$. Every measured point collects events from all lower $W$,
+  down to the elastic peak: the \emph{radiative tails}. Virtual loops and very soft photons
+  change the normalization by several percent.
+\item The \emph{internal} correction is the radiation in the field of the nucleus that
+  scatters, computed at order $\alpha$ (Kukhto and Shumeiko). The \emph{external}
+  correction is the bremsstrahlung in the rest of the target and in the windows (Mo and
+  Tsai). Both are equivalent to a few percent of a radiation length on each side of the
+  vertex; neither can be neglected.
+\item The calculation needs $F_1,F_2,g_1,g_2$ and the elastic form factors \emph{everywhere
+  below the measured point}: a DIS point at $x=0.03$ needs the resonance region and the
+  elastic peak at low $Q^2$ (section~\ref{sec:plane}). The models, not QED, limit the
+  accuracy (chapter~\ref{ch:models}).
+\item \RC returns the Born, internally radiated and fully radiated cross sections and
+  asymmetries, the additive correction $A_\mathrm{rc}=A_0-A_R$ and the radiative dilution
+  $f_\mathrm{rc}$, the fraction of the rate that does not come from the elastic and
+  quasi-elastic tails.
+\item The correction is large where the cross section at the measured point is small
+  compared with that at the kinematics reached by radiation: at high $y$ (low $x$ at fixed
+  angle) and just above a threshold (chapter~\ref{ch:corrections}).
+\end{itemize}
+\end{rcnote}
+
 \section{The measurement}
 In an \emph{inclusive} experiment a beam of electrons of energy $E$ scatters off a target
 and only the scattered electron is detected, with energy $E'$ at angle $\theta$. In the
@@ -291,6 +317,16 @@ elastic kinematics. At each vertex the internal tails extend the sampling furthe
 down to the elastic peak.}
 \label{fig:plane}
 \end{figure}
+
+\section{The two model sets}
+\label{sec:sets}
+The code carries two sets of structure-function models, chosen with
+\key{models.model\_set}: \code{2021} (the default), S.~E.~Kuhn's update of the model file
+(version of 19 January 2026) with three further unpolarized resonance fits, a wider
+resonance--DIS transition and a new proton DIS $A_1$ fit; and \code{2012}, the
+configuration of the EG1b analysis archived with the original program. With the default
+choices the two differ mainly in where the resonance fits hand over to the DIS model
+(section~\ref{sec:transition}); section~\ref{sec:models2021} lists all differences.
 
 \section{Where the pieces are}
 For readers who want to follow a formula into the code (paths relative to the package

@@ -1,6 +1,6 @@
 # Physics manual, figure fig:anatomy-res: anatomy of the correction in the resonance region.
 # Proton (NH3) target, CLAS EG1b radiators, E = 2.3 GeV, theta = 20 deg, nominal methods.
-# Run from this directory:  python -m rcslacpol res_eg1b.toml   (about 20 s)
+# Run from this directory:  python -m rcslacpol res_eg1b.toml   (about 7 min)
 [run]
 title          = "Physics manual: resonance region, EG1b NH3, E = 2.3 GeV, theta = 20 deg"
 output_dir     = "res_eg1b_out"

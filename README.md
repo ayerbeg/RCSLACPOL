@@ -27,7 +27,7 @@ and in Python. Both translations were validated against the Fortran.
 
 `cpp/` and `python/` each contain four PDF manuals in `docs/manuals/`:
 - **User manual:** installation, input, output, examples, RC systematics.
-- **Physics manual:** the formalism and the models as the code implements them.
+- **Physics manual:** the formalism and the models as the code implements them: what the correction has to handle, each model with its data, range of validity and use, and the size of the correction for proton, deuteron and ³He targets.
 - **Developer manual:** code structure; adding models and targets.
 - **Translation guide:** how the translation was done, its validation, and the defects in detail.
 

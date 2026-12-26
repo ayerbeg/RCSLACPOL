@@ -108,6 +108,46 @@ as in the resonance region at JLab, $A_2$ contributes significantly to $A_\paral
 That is why the $g_2$ (or $A_2$) model matters for the radiative correction of a
 longitudinal measurement, too.
 
+\section{The kinematic plane and the regions of the models}
+\label{sec:plane}
+As $W$ grows at fixed $Q^2$ the target is seen as a whole nucleus (elastic peak, $W=M_A$),
+as quasi-free nucleons (the quasi-elastic peak, $W\approx M$, broadened by Fermi motion),
+as nucleon resonances from the pion threshold $W=M+m_\pi=1.078$~GeV to $W\approx2$~GeV, and
+as quarks (DIS). Figure~\ref{fig:regions}(a) shows how the code divides the $(W^2,Q^2)$
+plane for the unpolarized structure functions: resonance fits below $W^2=6$ and
+$Q^2=8$~GeV$^2$ (2021 set), DIS parametrizations above $W^2=10$ or $Q^2=12$~GeV$^2$, a
+blend in between (section~\ref{sec:transition}). The markers are the kinematics of the
+test cases distributed with the package: the SLAC points at small angle lie in the DIS
+region, the EG1b points and the large-angle E154 test points in the resonance region or the
+blend.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_plane.pdf}
+\caption{(a) Regions of the unpolarized models: resonance fit only (copper), blend (blue)
+and DIS model only; solid lines are the 2021 limits, dashed the 2012 ones. The markers are
+the kinematics of the test cases of the package. (b) Kinematics sampled by the radiative
+tails of two measured points (dots) in the peaking approximation: radiation by the incident
+electron (s-peak: lower beam energy) and by the scattered electron (p-peak: higher
+scattered energy), down to the elastic limit $x=1$. The other lines are $W=1.2$ and
+$W=2$~GeV.}
+\label{fig:regions}
+\end{figure}
+
+\paragraph{Why a measurement needs the whole plane}
+A photon radiated before the scattering lowers the beam energy at the vertex; one radiated
+after it raises the scattered energy at the vertex. In both cases the vertex lies at larger
+$x$ and lower $W$ than the measured point. Figure~\ref{fig:regions}(b) shows the two lines
+of collinear emission for an E143 DIS point ($x=0.16$, $Q^2=5.2$~GeV$^2$) and for an EG1b
+resonance point ($x=0.16$, $Q^2=0.33$~GeV$^2$). Both lines run to $x=1$. Along the s-peak
+line $Q^2$ decreases, to 2.4~GeV$^2$ for the E143 point and 0.19~GeV$^2$ for the EG1b point;
+along the p-peak line it increases, to 10.3 and 0.56~GeV$^2$. The exact internal
+correction integrates over all photon directions and fills the region between the lines;
+the external correction folds this again with the energy losses in the material
+(figure~\ref{fig:plane}). The structure functions are therefore sampled over the whole
+resonance region and up to the elastic peak even for a DIS measurement, and the correction
+is only as good as the models there.
+
 \section{Spin vectors}
 \label{sec:spin}
 The calculation is covariant. In the laboratory frame ($z$ along the beam, scattering plane
